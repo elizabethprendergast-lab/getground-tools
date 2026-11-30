@@ -1245,13 +1245,13 @@ function campaignPageHtml(proj, sprintStart, hubspot) {
     </div>
     ${isClosed(proj) ? `<div class="closed-banner">This campaign is closed — kept here for reference. Any tasks still open in HubSpot are shown below.</div>` : ""}
     ${completionCardHtml(proj, sprintStart, hubspot)}
-    <div id="formleads-slot"></div>
     <div id="outcomes-slot"></div>
     <div id="meetings-slot"></div>
     <div id="deals-slot"></div>
     <div id="emails-slot"></div>
     <div id="segments-slot"></div>
     <div id="assets-slot"></div>
+    <div id="formleads-slot"></div>
     <footer id="footer-line"></footer>`;
 }
 
