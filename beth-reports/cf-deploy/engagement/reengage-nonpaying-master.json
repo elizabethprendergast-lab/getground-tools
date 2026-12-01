@@ -1,0 +1,56 @@
+{
+ "generatedAt": "2026-12-01T09:49:25.242Z",
+ "report": "mrr-nov-sprint",
+ "project": "reengage-nonpaying-master",
+ "rules": {
+  "clickDealWindowDays": 14,
+  "meetingWindowDays": 7
+ },
+ "emails": [
+  "485822676194"
+ ],
+ "firstDeliveredMs": 1791244800000,
+ "clickContacts": {
+  "9251051": {
+   "clicks": [
+    1791541856495,
+    1791705607778,
+    1791748011803
+   ],
+   "deals": [
+    "525515662536"
+   ]
+  },
+  "10886202": {
+   "clicks": [
+    1791322205797
+   ],
+   "deals": [
+    "525335467238"
+   ]
+  },
+  "13547702": {
+   "clicks": [
+    1791395512290,
+    1791489502876
+   ],
+   "deals": [
+    "526207545553"
+   ]
+  }
+ },
+ "meetings": [
+  {
+   "id": "526447461603",
+   "cid": "46865874881",
+   "bookedMs": 1791788645877,
+   "deliveredMs": 1791286556005
+  },
+  {
+   "id": "526603660504",
+   "cid": "13547702",
+   "bookedMs": 1791834761971,
+   "deliveredMs": 1791286555649
+  }
+ ]
+}

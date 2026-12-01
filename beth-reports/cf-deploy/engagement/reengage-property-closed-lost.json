@@ -1,0 +1,15 @@
+{
+ "generatedAt": "2026-12-01T09:49:55.102Z",
+ "report": "mrr-nov-sprint",
+ "project": "reengage-property-closed-lost",
+ "rules": {
+  "clickDealWindowDays": 14,
+  "meetingWindowDays": 7
+ },
+ "emails": [
+  "491653236932"
+ ],
+ "firstDeliveredMs": 1792540800000,
+ "clickContacts": {},
+ "meetings": []
+}

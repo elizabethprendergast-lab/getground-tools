@@ -1,0 +1,48 @@
+{
+ "generatedAt": "2026-12-01T09:49:41.655Z",
+ "report": "mrr-nov-sprint",
+ "project": "upsell-complete",
+ "rules": {
+  "clickDealWindowDays": 14,
+  "meetingWindowDays": 7
+ },
+ "emails": [
+  "478310806731",
+  "478067884226",
+  "480337566950"
+ ],
+ "firstDeliveredMs": 1790553600000,
+ "clickContacts": {},
+ "meetings": [
+  {
+   "id": "522658583779",
+   "cid": "37736558555",
+   "bookedMs": 1790615764032,
+   "deliveredMs": 1790606622698
+  },
+  {
+   "id": "522694609087",
+   "cid": "179213069515",
+   "bookedMs": 1790663544509,
+   "deliveredMs": 1790606622872
+  },
+  {
+   "id": "523678344390",
+   "cid": "10368101",
+   "bookedMs": 1790799209574,
+   "deliveredMs": 1790605833489
+  },
+  {
+   "id": "526601639160",
+   "cid": "30829201",
+   "bookedMs": 1791833469118,
+   "deliveredMs": 1791823912382
+  },
+  {
+   "id": "529319042257",
+   "cid": "4718105",
+   "bookedMs": 1792336811169,
+   "deliveredMs": 1791823866524
+  }
+ ]
+}

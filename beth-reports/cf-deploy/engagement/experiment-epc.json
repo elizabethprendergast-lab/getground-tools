@@ -1,0 +1,15 @@
+{
+ "generatedAt": "2026-12-01T09:49:49.023Z",
+ "report": "mrr-nov-sprint",
+ "project": "experiment-epc",
+ "rules": {
+  "clickDealWindowDays": 14,
+  "meetingWindowDays": 7
+ },
+ "emails": [
+  "489962820831"
+ ],
+ "firstDeliveredMs": 1791849600000,
+ "clickContacts": {},
+ "meetings": []
+}

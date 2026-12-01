@@ -1776,8 +1776,36 @@ function attributionStartMs(cfg, taskCreatedMs) {
 // in the list) belongs to the campaign whenever it was booked and whoever hosts it — the contact
 // can book before their call task exists.
 function isUtmMeeting(cfg, m) {
+  if (cfg && m && EMAIL_MEETING_IDS.get(cfg.key)?.has(String(m.hs_object_id))) return true;
   return !!(cfg && cfg.utmMeetings && m && cfg.utmMeetings.includes(m.utm_campaign_of_meeting));
 }
+
+// ---- Email click / email meeting attribution (1 Dec 2026) ----------------------------------
+// Beth: credit a campaign with a Plans deal when the contact CLICKED one of its emails and the
+// deal was opened/closed soon after (not opens), and with a meeting the contact booked
+// themselves within a week of being sent one of its emails — for every campaign that sends
+// emails, not just Black Friday. HubSpot only exposes clicks/deliveries per send (41k clicks in
+// 3 weeks), far past the 50-subrequest cap, so scripts/build-engagement.mjs precomputes the few
+// qualifying contacts/meetings (run by hand on request) into engagement/<key>.json (IDs
+// and timestamps only — public repo). Contacts enrolled only by a click count deals inside
+// [click, click + CLICK_DEAL_WINDOW_MS]; email meetings behave like utmMeetings bookings.
+const CLICK_DEAL_WINDOW_MS = 14 * 86400000; // keep in sync with build-engagement.mjs
+const EMAIL_MEETING_IDS = new Map(); // project key -> Set(meeting id), filled by loadEngagement
+async function loadEngagement(env, origin, key) {
+  try {
+    const r = await env.ASSETS.fetch(new Request(`${origin}/engagement/${key}.json`));
+    if (!r.ok) return null;
+    const eng = await r.json();
+    EMAIL_MEETING_IDS.set(key, new Set((eng.meetings || []).map((m) => String(m.id))));
+    return eng;
+  } catch {
+    return null;
+  }
+}
+const clickWindowOk = (eng, cid, ms) => {
+  const row = eng && eng.clickContacts && eng.clickContacts[cid];
+  return !!row && row.clicks.some((t) => ms >= t && ms <= t + CLICK_DEAL_WINDOW_MS);
+};
 
 // The meetings outcomeForEnrollmentTask would count for this task (same window + rep/host rule).
 function campaignMeetingsForTask(p, ctx) {
@@ -2156,18 +2184,27 @@ async function outcomes(url, env) {
       const enrollTasks = completedTasks.filter((p) => enrollmentKeys.has(classifyProject(report, p)));
       // Meetings booked from a campaign email's booking link (projects with utmMeetings), found by
       // UTM so they show even when the contact has no done call task (~3 subrequests).
-      const utmProjects = (report.projects || []).filter((c) => c.outcomeMatching === "enrollment" && c.utmMeetings && c.utmMeetings.length);
+      const utmProjects = (report.projects || []).filter((c) => c.outcomeMatching === "enrollment");
       const utmMeetingContacts = {}; // project key -> [{ id, cid }]
       for (const c of utmProjects) {
-        try {
-          const found = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
-            filterGroups: [{ filters: [{ propertyName: "utm_campaign_of_meeting", operator: "IN", values: c.utmMeetings }] }],
-            properties: ["hs_createdate"], limit: 200 }) });
-          const ids = (found.results || []).map((m) => m.id);
-          const m2c = await batchAssociations(API, H, "meetings", "contacts", ids);
-          utmMeetingContacts[c.key] = ids.map((id) => ({ id, cid: (m2c[id] || [])[0] })).filter((x) => x.cid);
-        } catch (e) {
-          console.log(`outcomes: utm meetings fetch skipped for ${c.key} (${e})`);
+        if (c.utmMeetings && c.utmMeetings.length) {
+          try {
+            const found = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
+              filterGroups: [{ filters: [{ propertyName: "utm_campaign_of_meeting", operator: "IN", values: c.utmMeetings }] }],
+              properties: ["hs_createdate"], limit: 200 }) });
+            const ids = (found.results || []).map((m) => m.id);
+            const m2c = await batchAssociations(API, H, "meetings", "contacts", ids);
+            utmMeetingContacts[c.key] = ids.map((id) => ({ id, cid: (m2c[id] || [])[0] })).filter((x) => x.cid);
+          } catch (e) {
+            console.log(`outcomes: utm meetings fetch skipped for ${c.key} (${e})`);
+          }
+        }
+        // Self-booked within a week of being sent the campaign's email (see loadEngagement).
+        const eng = await loadEngagement(env, url.origin, c.key);
+        if (eng && (eng.meetings || []).length) {
+          const list = (utmMeetingContacts[c.key] ||= []);
+          const have = new Set(list.map((x) => String(x.id)));
+          for (const m of eng.meetings) if (!have.has(String(m.id))) list.push({ id: String(m.id), cid: String(m.cid) });
         }
       }
       const utmCids = [...new Set(Object.values(utmMeetingContacts).flat().map((x) => x.cid))];
@@ -2515,6 +2552,30 @@ async function dealAttribution(url, env) {
       }
     }
 
+    // Email clickers who opened/closed a Plans deal soon after, and email-booked meetings (see
+    // loadEngagement). Click-only contacts are limited to their click windows by dateOk below.
+    const clickOnly = {}; // project key -> { eng, cids: Set }
+    for (const c of report.projects || []) {
+      if (!computedKeys.has(c.key)) continue;
+      const eng = await loadEngagement(env, url.origin, c.key);
+      if (!eng) continue;
+      const map = (projectContacts[c.key] ||= new Map());
+      for (const m of eng.meetings || []) {
+        const at = m.bookedMs - 3600 * 1000, cid = String(m.cid);
+        const prev = map.get(cid);
+        if (prev === undefined || at < prev) map.set(cid, at);
+      }
+      const cids = new Set();
+      for (const [cid, row] of Object.entries(eng.clickContacts || {})) {
+        if (map.has(cid) || !(row.clicks || []).length) continue;
+        map.set(cid, row.clicks[0]);
+        cids.add(cid);
+      }
+      clickOnly[c.key] = { eng, cids };
+    }
+    const isClickOnly = (key, cid) => !!(clickOnly[key] && clickOnly[key].cids.has(cid));
+    const dateOk = (key, cid, ms, enrolledMs) => (isClickOnly(key, cid) ? clickWindowOk(clickOnly[key].eng, cid, ms) : ms >= enrolledMs);
+
     const allContactIds = [...new Set(Object.values(projectContacts).flatMap((m) => [...m.keys()]))];
     const contactToDeals = await batchAssociations(API, H, "contacts", "deals", allContactIds);
     const dealIds = [...new Set(Object.values(contactToDeals).flat())];
@@ -2536,7 +2597,7 @@ async function dealAttribution(url, env) {
 
     // Every deal (any pipeline) a contact in this project opened ON OR AFTER they were enrolled
     // (and inside the date range, by createdate) — opened / still open / won / lost per pipeline.
-    const buildDealActivity = (contactMap) => {
+    const buildDealActivity = (contactMap, key) => {
       const seen = new Set();
       const byPipeline = new Map();
       const list = [];
@@ -2547,7 +2608,7 @@ async function dealAttribution(url, env) {
           // Plans pipeline only (Core/Complete) — Beth doesn't want Accounting & Tax etc. here.
           if (d.pipeline !== PLANS_PIPELINE_ID) continue;
           const created = Date.parse(d.createdate);
-          if (!(created >= enrolledMs) || !inRange(created)) continue;
+          if (!dateOk(key, cid, created, enrolledMs) || !inRange(created)) continue;
           seen.add(did);
           const st = stageInfo.stages[d.dealstage] || {};
           const status = st.won ? "won" : st.lost ? "lost" : "open";
@@ -2564,20 +2625,22 @@ async function dealAttribution(url, env) {
       return { rows, total, deals: list };
     };
 
-    const buildProject = (contactMap) => {
+    const buildProject = (contactMap, key) => {
       const buckets = {};
       let contactsWithDeal = 0;
       const noDealContacts = [];
+      const wonCids = new Set();
       for (const [cid, enrolledMs] of contactMap) {
         const dealsForContact = (contactToDeals[cid] || [])
           .map((did) => deals[did])
           .filter(isClosedPlansDeal)
-          .filter((d) => Date.parse(d.closedate) >= enrolledMs && inRange(Date.parse(d.closedate)));
+          .filter((d) => dateOk(key, cid, Date.parse(d.closedate), enrolledMs) && inRange(Date.parse(d.closedate)));
         const c = contacts[cid];
         const migration = migrationEvents[cid];
-        const validMigration = migration && migration.occurredMs >= enrolledMs && inRange(migration.occurredMs);
+        const validMigration = migration && dateOk(key, cid, migration.occurredMs, enrolledMs) && inRange(migration.occurredMs);
         if (dealsForContact.length) {
           contactsWithDeal++;
+          wonCids.add(cid);
           for (const d of dealsForContact) {
             const productType = d.plans___product_type || "Unknown plan";
             const label = `${productType} — ${d.p_p___upsell === "true" ? "Upsell" : "New"}`;
@@ -2587,13 +2650,14 @@ async function dealAttribution(url, env) {
           }
         } else if (validMigration) {
           contactsWithDeal++;
+          wonCids.add(cid);
           const plan = migration.planType.replace(/\s*Restricted\s*/i, "").replace(/\s*Plan\s*$/i, "").trim() || "plan";
           const mrrLive = !!c.hs_active_contracts_mrr;
           const label = `Migrated to ${plan} (${mrrLive ? "MRR live" : "trial — MRR not started"})`;
           const b = (buckets[label] ||= { count: 0, contacts: [] });
           b.count++;
           b.contacts.push({ id: cid, name: contactLabel(contacts[cid]), at: migration.occurredMs || 0 });
-        } else {
+        } else if (!isClickOnly(key, cid)) {
           noDealContacts.push({ id: cid, name: contactLabel(contacts[cid]) });
         }
       }
@@ -2601,7 +2665,9 @@ async function dealAttribution(url, env) {
       const rows = Object.entries(buckets)
         .map(([label, v]) => ({ label, count: v.count, contacts: v.contacts }))
         .sort((a, b) => b.count - a.count);
-      return { totalContacts: contactMap.size, contactsWithClosedDeal: contactsWithDeal, rows };
+      // Click-only contacts are only "in" the campaign when their click led to a closed deal.
+      const idle = [...contactMap.keys()].filter((cid) => isClickOnly(key, cid) && !wonCids.has(cid)).length;
+      return { totalContacts: contactMap.size - idle, contactsWithClosedDeal: contactsWithDeal, rows };
     };
 
     // Same deal/migration rule as buildProject, per segment value (projects with segmentBy).
@@ -2614,9 +2680,9 @@ async function dealAttribution(url, env) {
         const v = segmentValue(cfg, [cid], contacts);
         const s = map.get(v) || { contacts: 0, closedWon: 0 };
         s.contacts++;
-        const won = (contactToDeals[cid] || []).some((did) => isClosedPlansDeal(deals[did]) && Date.parse(deals[did].closedate) >= enrolledMs && inRange(Date.parse(deals[did].closedate)));
+        const won = (contactToDeals[cid] || []).some((did) => isClosedPlansDeal(deals[did]) && dateOk(cfg.key, cid, Date.parse(deals[did].closedate), enrolledMs) && inRange(Date.parse(deals[did].closedate)));
         const migration = migrationEvents[cid];
-        if (won || (migration && migration.occurredMs >= enrolledMs && inRange(migration.occurredMs))) s.closedWon++;
+        if (won || (migration && dateOk(cfg.key, cid, migration.occurredMs, enrolledMs) && inRange(migration.occurredMs))) s.closedWon++;
         if (engagement) {
           const e = engagement.byContact[cid] || {};
           for (const f of ["delivered", "opened", "clicked", "replied"]) s[f] = (s[f] || 0) + (e[f] ? 1 : 0);
@@ -2631,9 +2697,9 @@ async function dealAttribution(url, env) {
       const contactMap = projectContacts[cfg.key] || new Map();
       const segments = cfg.segmentBy ? await segmentDeals(cfg, contactMap) : undefined;
       // See outcomes() for what `computed: false` means (project outside this request's search).
-      projects.push({ key: cfg.key, label: cfg.label, computed: computedKeys.has(cfg.key), ...buildProject(contactMap), dealActivity: buildDealActivity(contactMap), segments });
+      projects.push({ key: cfg.key, label: cfg.label, computed: computedKeys.has(cfg.key), ...buildProject(contactMap, cfg.key), dealActivity: buildDealActivity(contactMap, cfg.key), segments });
     }
-    const other = buildProject(projectContacts.other || new Map());
+    const other = buildProject(projectContacts.other || new Map(), "other");
 
     return json({
       generatedAt: new Date().toISOString(),
@@ -2641,7 +2707,7 @@ async function dealAttribution(url, env) {
       portalId: PORTAL_ID,
       projects,
       other,
-      method: "Every contact ever associated with a task in this sequence (any task status) — plus, for campaigns whose email has a tagged booking link, everyone who booked from it (enrolled from an hour before booking) — is checked for a Closed Won deal in the \"Plans\" HubSpot pipeline that closed ON OR AFTER the date they were first enrolled in that sequence (their earliest task's creation date there) — a deal that closed before they were ever put into the sequence doesn't count. Where the campaign email went out before the call tasks (Nonpaying final followup: 6 Oct 11:35 UTC, for the first 22 contacts; EPC list experiment: first send 13 Oct 20:30 UTC), enrollment is the email send instead. The EPC list experiment's contacts and conversions are also split by epc_bucket, with email engagement per bucket: delivered/opened/clicked from HubSpot's email events for that email (falling back to the contact's last marketing email open/click date on or after enrollment if those events can't be read), and replied = an incoming email on the contact with the campaign's subject, on or after enrollment. Bucketed by plan type (plans___product_type: Core/Complete) and whether it was flagged an upsell (p_p___upsell). A contact can appear in more than one bucket if they closed more than one qualifying deal (e.g. closed Core shortly after enrolling, then upsold to Complete later) — both are real outcomes. SEPARATELY, contacts with no qualifying deal are checked against the \"Packs and Plans confirmed\" behavioral event (is_migration=true) — migrations never create a Plans deal, per the team, so they'd otherwise be invisible here. This event carries a real timestamp, so — same as deals — only an event that fired ON OR AFTER enrollment counts. Migration rows show whether MRR has actually started (hs_active_contracts_mrr) since these customers are usually still on trial.",
+      method: "Every contact ever associated with a task in this sequence (any task status) — plus, for campaigns whose email has a tagged booking link, everyone who booked from it, and anyone who booked a meeting themselves within 7 days of being sent one of the campaign's emails (both enrolled from an hour before booking) — is checked for a Closed Won deal in the \"Plans\" HubSpot pipeline that closed ON OR AFTER the date they were first enrolled in that sequence (their earliest task's creation date there) — a deal that closed before they were ever put into the sequence doesn't count. Contacts who CLICKED one of the campaign's emails (opens don't count), or whose associated contact did (e.g. a partner lead linked to the clicker), also count, but only for a deal opened or closed within 14 days of a click. Where the campaign email went out before the call tasks (Nonpaying final followup: 6 Oct 11:35 UTC, for the first 22 contacts; EPC list experiment: first send 13 Oct 20:30 UTC), enrollment is the email send instead. The EPC list experiment's contacts and conversions are also split by epc_bucket, with email engagement per bucket: delivered/opened/clicked from HubSpot's email events for that email (falling back to the contact's last marketing email open/click date on or after enrollment if those events can't be read), and replied = an incoming email on the contact with the campaign's subject, on or after enrollment. Bucketed by plan type (plans___product_type: Core/Complete) and whether it was flagged an upsell (p_p___upsell). A contact can appear in more than one bucket if they closed more than one qualifying deal (e.g. closed Core shortly after enrolling, then upsold to Complete later) — both are real outcomes. SEPARATELY, contacts with no qualifying deal are checked against the \"Packs and Plans confirmed\" behavioral event (is_migration=true) — migrations never create a Plans deal, per the team, so they'd otherwise be invisible here. This event carries a real timestamp, so — same as deals — only an event that fired ON OR AFTER enrollment counts. Migration rows show whether MRR has actually started (hs_active_contracts_mrr) since these customers are usually still on trial.",
     }, 200);
   } catch (e) {
     return json({ error: String(e) }, 502);
