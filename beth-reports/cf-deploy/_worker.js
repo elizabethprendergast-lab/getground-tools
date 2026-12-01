@@ -4265,8 +4265,21 @@ const BF_PAGES = {
   bannerButton: "black_friday_banner",
   // Meetings booked straight from the BF emails' own link (not via the page), shown for context.
   emailCampaigns: ["bf_reengage_1126", "bf"],
+  // One-off WhatsApp send via Twilio (30 Nov 2026, 10:00 UK) to 2,000 BF reengage contacts, with a
+  // "Book a free review" button to the plan-ics link tagged utm_source=whatsapp,
+  // utm_medium=twilio_whatsapp, utm_campaign=bf26. Meetings are found live by that utm_medium.
+  // The worker has no Twilio access, so the send figures are a hand-copied snapshot from the Twilio
+  // API (aggregates only — this repo is public). Delivered includes read.
+  whatsapp: {
+    utmMedium: "twilio_whatsapp",
+    sentAt: "2026-11-30T10:00:00Z",
+    asOf: "2026-12-01",
+    sent: 1997, delivered: 1704, read: 1038, awaitingReceipt: 80,
+    undelivered: 213, notOnWhatsApp: 165, heldByMeta: 50,
+    repliers: 22, costUsd: 108.05,
+  },
 };
-const BF_CACHE_VERSION = "v1";
+const BF_CACHE_VERSION = "v2";
 const BF_KEEP = ["time", "distinct_id", "$current_url", "$referrer", "$initial_referrer", "utm_source", "utm_medium", "utm_campaign", "button_id", "$user_id", "$device_id"];
 
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (_) { return ""; } }
@@ -4312,7 +4325,7 @@ async function bfPagesReport(url, env, ctx) {
   const API = "https://api.hubapi.com";
   const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
   const today = londonDay(Date.now());
-  const out = { startDay: BF_PAGES.startDay, pages: BF_PAGES.pages.map((p) => ({ key: p.key, path: p.path, label: p.label, utmMedium: p.utmMedium })), generatedAt: new Date().toISOString(), errors: {} };
+  const out = { startDay: BF_PAGES.startDay, whatsapp: BF_PAGES.whatsapp, pages: BF_PAGES.pages.map((p) => ({ key: p.key, path: p.path, label: p.label, utmMedium: p.utmMedium })), generatedAt: new Date().toISOString(), errors: {} };
   const ms = (e) => (e.properties.time || 0) * 1000;
   const pageOf = (u) => {
     let path; try { path = new URL(u).pathname.replace(/\/$/, ""); } catch (_) { return null; }
@@ -4421,9 +4434,15 @@ async function bfPagesReport(url, env, ctx) {
       { propertyName: "utm_campaign_of_meeting", operator: "IN", values: BF_PAGES.emailCampaigns },
       { propertyName: "hs_createdate", operator: "GTE", value: since },
     ] }]);
+    const waMeetings = await search([{ filters: [
+      { propertyName: "utm_medium_of_meeting", operator: "EQ", value: BF_PAGES.whatsapp.utmMedium },
+      { propertyName: "hs_createdate", operator: "GTE", value: since },
+    ] }]);
     const pageIds = new Set(pageMeetings.map((m) => m.id));
-    const emailOnly = emailMeetings.filter((m) => !pageIds.has(m.id));
-    const all = [...pageMeetings, ...emailOnly];
+    const waIds = new Set(waMeetings.map((m) => m.id));
+    const emailOnly = emailMeetings.filter((m) => !pageIds.has(m.id) && !waIds.has(m.id));
+    const waOnly = waMeetings.filter((m) => !pageIds.has(m.id));
+    const all = [...pageMeetings, ...emailOnly, ...waOnly];
     const m2c = all.length ? await batchAssociations(API, H, "meetings", "contacts", all.map((m) => m.id)) : {};
     const cids = [...new Set(Object.values(m2c).flat())];
     const contacts = await batchRead(API, H, "contacts", cids, ["firstname", "lastname", "email"]);
@@ -4431,7 +4450,7 @@ async function bfPagesReport(url, env, ctx) {
     // Plans bought: a Closed won Plans-pipeline deal on the contact, created from an hour before the booking.
     const won = await btlWonStages(API, H);
     const c2d = cids.length ? await batchAssociations(API, H, "contacts", "deals", cids) : {};
-    const deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())], ["pipeline", "dealstage", "createdate"]);
+    const deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())], ["pipeline", "dealstage", "createdate", "dealname"]);
     const bought = (cid, atMs) => (c2d[cid] || []).some((id) => { const d = deals[id]; return d && d.pipeline === BTL.plansPipeline && won.has(d.dealstage) && Date.parse(d.createdate) >= atMs - 3600e3; });
     const row = (m) => {
       const p = m.properties, at = Date.parse(p.hs_createdate), cid = (m2c[m.id] || [])[0] || null;
@@ -4440,6 +4459,16 @@ async function bfPagesReport(url, env, ctx) {
     };
     out.meetings = pageMeetings.map(row).sort((a, b) => b.bookedAt.localeCompare(a.bookedAt));
     out.emailMeetings = emailOnly.map(row).sort((a, b) => b.bookedAt.localeCompare(a.bookedAt));
+    // WhatsApp bookings also list every deal opened on the contact from an hour before booking,
+    // so the campaign page can count deals opened (any stage), not only Plans bought.
+    const stageInfo = waOnly.length ? await dealStageInfo(API, H) : { pipelines: {}, stages: {} };
+    out.whatsappMeetings = waOnly.map((m) => {
+      const r = row(m), at = Date.parse(r.bookedAt);
+      r.deals = (c2d[r.contactId] || []).map((id) => deals[id] && { ...deals[id], id }).filter((d) => d && Date.parse(d.createdate) >= at - 3600e3)
+        .map((d) => { const st = stageInfo.stages[d.dealstage] || {};
+          return { id: d.id, name: d.dealname, createdate: d.createdate, pipeline: stageInfo.pipelines[d.pipeline] || d.pipeline, stage: st.label || d.dealstage, status: st.won ? "won" : st.lost ? "lost" : "open" }; });
+      return r;
+    }).sort((a, b) => b.bookedAt.localeCompare(a.bookedAt));
   } catch (e) { out.errors.meetings = String(e); }
 
   const res = json(out, 200);
