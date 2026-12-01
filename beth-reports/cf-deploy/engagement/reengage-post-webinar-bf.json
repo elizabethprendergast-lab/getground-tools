@@ -1,0 +1,15 @@
+{
+ "generatedAt": "2026-12-01T09:52:13.843Z",
+ "report": "mrr-nov-sprint",
+ "project": "reengage-post-webinar-bf",
+ "rules": {
+  "clickDealWindowDays": 14,
+  "meetingWindowDays": 7
+ },
+ "emails": [
+  "506510187755"
+ ],
+ "firstDeliveredMs": 1793750400000,
+ "clickContacts": {},
+ "meetings": []
+}

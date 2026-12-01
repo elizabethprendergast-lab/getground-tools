@@ -1,0 +1,15 @@
+{
+ "generatedAt": "2026-12-01T09:51:56.990Z",
+ "report": "mrr-nov-sprint",
+ "project": "rent-anniversary",
+ "rules": {
+  "clickDealWindowDays": 14,
+  "meetingWindowDays": 7
+ },
+ "emails": [
+  "501489227985"
+ ],
+ "firstDeliveredMs": 1793145600000,
+ "clickContacts": {},
+ "meetings": []
+}
