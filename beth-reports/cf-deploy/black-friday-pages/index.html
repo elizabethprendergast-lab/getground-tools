@@ -322,10 +322,12 @@ function renderPage() {
   const table = (list, withPage) => `<table><thead><tr><th>Booked</th><th>Contact</th>${withPage ? "<th>Page</th>" : ""}<th>Source</th><th>Campaign</th><th>Call</th><th>Plan</th></tr></thead><tbody>${list.map((m) => `
     <tr><td>${fmtTime(m.bookedAt)}</td><td>${m.contactId ? hsContact(m.contactId, m.name) : "—"}</td>${withPage ? `<td>${esc(pageLabel(m))}</td>` : ""}<td>${esc(m.utmSource || "—")}</td><td>${esc(m.utmCampaign || "—")}</td><td>${fmtTime(m.startsAt)}</td><td>${m.plan ? `<span class="pill good">Bought</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
   const em = d.emailMeetings || [];
+  const wm = d.whatsappMeetings || [];
   document.getElementById("meetings-sub").textContent = d.errors.meetings ? "" : `Booked through the page's booking button (tagged ${medium ? medium : "black_friday_page / bf_cost_comparison"}).`;
   mEl.innerHTML = d.errors.meetings ? `<p class="err">HubSpot data unavailable: ${esc(d.errors.meetings)}</p>`
     : (meetings.length ? table(meetings, PAGE === "all") : `<p class="sub">No bookings through the page yet. The booking buttons have been tagged since 17 Nov, 12:47.</p>`)
-      + (em.length ? `<details style="margin-top:14px"><summary class="sub" style="cursor:pointer;margin:0">For comparison: ${em.length} meeting${em.length === 1 ? "" : "s"} booked straight from the Black Friday emails’ own link (not via the page)</summary>${table(em, false)}</details>` : "");
+      + (em.length ? `<details style="margin-top:14px"><summary class="sub" style="cursor:pointer;margin:0">For comparison: ${em.length} meeting${em.length === 1 ? "" : "s"} booked straight from the Black Friday emails’ own link (not via the page)</summary>${table(em, false)}</details>` : "")
+      + (wm.length ? `<details style="margin-top:14px"><summary class="sub" style="cursor:pointer;margin:0">For comparison: ${wm.length} meeting${wm.length === 1 ? "" : "s"} booked from the WhatsApp send’s button (30 Nov, not via the page)</summary>${table(wm, false)}</details>` : "");
 
   // Checkout
   const c = d.checkout;
@@ -347,7 +349,7 @@ function render(d) {
   document.getElementById("tiles").innerHTML = [
     tile("Visitors (both pages)", mp ? sum("visitors") : "—", mp ? d.pages.map((p) => `${p.label.split(" (")[0]}: ${p.visitors}`).join(" · ") : esc(d.errors.mixpanel)),
     tile("Clicked “Book a call”", mp ? sum("book") : "—", mp ? `${pct(sum("book"), sum("visitors"))} of visitors` : ""),
-    tile("Meetings booked from the pages", d.errors.meetings ? "—" : meetings.length, d.errors.meetings ? "unavailable" : `${(d.emailMeetings || []).length} more straight from BF emails`),
+    tile("Meetings booked from the pages", d.errors.meetings ? "—" : meetings.length, d.errors.meetings ? "unavailable" : `${(d.emailMeetings || []).length} more straight from BF emails · ${(d.whatsappMeetings || []).length} from WhatsApp`),
     tile("Plans bought", d.errors.meetings ? "—" : meetings.filter((m) => m.plan).length, "after booking from the pages"),
     tile("Banner clicks (sitewide)", mp && d.bannerClicks ? d.bannerClicks.clicks : "—", mp && d.bannerClicks ? `${d.bannerClicks.visitors} visitors` : ""),
     tile("Checkouts with the BF code", mp && d.checkout ? d.checkout.complete : "—", mp && d.checkout ? `${d.checkout.checkout} reached checkout` : ""),

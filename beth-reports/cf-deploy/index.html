@@ -1194,7 +1194,7 @@ function sectionPageHtml(stats, secKey) {
 // Live campaign-type projects not listed here get a one-part page of their own automatically.
 const INITIATIVES = [
   { key: "black-friday", label: "Black Friday", parts: ["black-friday", "black-friday-reengage", "reengage-post-webinar-bf"], web: "bf-pages", webLink: "/black-friday-pages/",
-    desc: "Everything running for Black Friday: ads leads, the database reengage emails, the post-webinar email, the /black-friday pages and the calls behind them.",
+    desc: "Everything running for Black Friday: ads leads, the database reengage emails, the post-webinar email, the WhatsApp send (30 Nov), the /black-friday pages and the calls behind them.",
     leadsFrom: "black-friday", since: "2026-10-15",
     // Paid leads = Meta lead-form submissions (50% v2, 50% v1, Free company setup) since 15 Oct.
     leadForms: ["1849f51c-141c-44fe-ac8f-d44e99314412", "6dfcc829-72f8-4155-970d-0a3c38588cb5", "5c4b486a-df2a-4338-9ac0-3d7a0a8a37b9"], leadConv: "BlackFriday", leadSrc: "friday",
@@ -1243,7 +1243,7 @@ function meetingOutcomeText(m) {
   return String(m.result || m.status || "No outcome logged").replace(/^Yet to happen$/i, "Upcoming");
 }
 const TONE_LABEL = { win: "Positive / deal / won", fail: "Cancelled / no-show / not interested", pending: "Upcoming", unknown: "Happened, no outcome logged" };
-const CHANNELS = { Ads: "#f2a516", Email: "#18b8bc", "Web page": "#5fd4d7", Webinar: "#d55181", Calls: "#7b5cf0", Other: "#8593a0" };
+const CHANNELS = { Ads: "#f2a516", Email: "#18b8bc", WhatsApp: "#2fb36b", "Web page": "#5fd4d7", Webinar: "#d55181", Calls: "#7b5cf0", Other: "#8593a0" };
 const isPaidSource = (s) => /paid|meta|facebook|google ads|cpc|ppc|chatgpt/i.test(s || "");
 
 function initiativePageHtml(stats, ini) {
@@ -1294,6 +1294,11 @@ function initiativePageHtml(stats, ini) {
   const mtg = new Map();
   const add = (id, m) => { if (!mtg.has(String(id))) mtg.set(String(id), m); };
   const chOf = (k) => (ini.channels && ini.channels[k]) || "Other";
+  // WhatsApp-button bookings first (UTM-tagged, so the strongest evidence), so a contact who also
+  // has a call task is still credited to WhatsApp for that meeting.
+  const waMeetings = ((web && web.whatsappMeetings) || []).filter((m) => inR(Date.parse(m.bookedAt)));
+  for (const m of waMeetings) add(m.id, { contactId: m.contactId, name: m.name, bookedAt: m.bookedAt, startTime: m.startsAt, status: Date.parse(m.startsAt) > Date.now() ? "Upcoming" : "",
+    result: m.plan ? "Closed won" : (m.deals || []).length ? "Deal opened" : "", via: "booked from the WhatsApp button", part: "WhatsApp send", channel: "WhatsApp" });
   for (const pt of parts) for (const m of ((pt.o && pt.o.meetings) || [])) add(m.meetingId, { contactId: m.contactId, name: m.name, bookedAt: m.bookedAt, startTime: m.startTime, status: m.status, result: m.result, via: m.fromEmail ? "booked from email link" : "booked on a call", partKey: pt.key, part: NAV_SHORT[pt.key] || pt.p.label, host: m.host, channel: chOf(pt.key) });
   for (const m of ((cohort && cohort.meetings) || [])) if (inR(Date.parse(m.bookedAt))) add(m.meetingId, { contactId: m.contactId, name: m.name, bookedAt: m.bookedAt, startTime: m.startTime, status: m.status, result: m.result, via: m.fromLink ? "booked from link" : "booked by rep", part: ini.label, host: m.host, channel: ini.cohortChannel || "Other" });
   if (web) {
@@ -1307,7 +1312,10 @@ function initiativePageHtml(stats, ini) {
   const dealMap = new Map();
   for (const pt of parts) for (const d of ((pt.dRaw && pt.dRaw.dealActivity && pt.dRaw.dealActivity.deals) || [])) if (isPlansDeal(d) && inR(d.createdMs)) dealMap.set(String(d.id), { ...d, channel: chOf(pt.key), partKey: pt.key });
   for (const m of ((cohort && cohort.meetings) || [])) for (const d of m.deals || []) if (inR(Date.parse(d.createdate))) dealMap.set(d.id ? String(d.id) : `c:${m.contactId}:${d.name}`, { channel: ini.cohortChannel || "Other", ...(dealMap.get(String(d.id)) || {}), id: d.id, name: d.name, pipeline: d.pipeline, stage: d.stage, status: d.status || "open", createdMs: Date.parse(d.createdate), contactName: m.name, contactId: m.contactId });
+  // Deals opened (any pipeline) by WhatsApp bookers from an hour before they booked.
+  for (const m of waMeetings) for (const d of m.deals || []) if (inR(Date.parse(d.createdate))) dealMap.set(String(d.id), { id: d.id, name: d.name, pipeline: d.pipeline, stage: d.stage, status: d.status || "open", createdMs: Date.parse(d.createdate), contactName: m.name, contactId: m.contactId, channel: "WhatsApp" });
   const won = new Map();
+  for (const m of waMeetings) if (m.plan && m.contactId) won.set(String(m.contactId), { id: m.contactId, name: m.name, plan: "Plan bought after WhatsApp booking" });
   for (const pt of parts) for (const r of ((pt.d && pt.d.rows) || [])) if (!/^\(no /.test(r.label || "")) for (const c of r.contacts || []) won.set(String(c.id), { ...c, plan: r.label });
   const webVisitors = web && web.pages && web.pages.some((pg) => pg.visitors != null) ? web.pages.reduce((n, pg) => n + (pg.visitors || 0), 0) : null;
   const webCheckouts = web && web.checkout ? web.checkout.complete : null;
@@ -1330,7 +1338,9 @@ function initiativePageHtml(stats, ini) {
     C(chOf(pt.key)).plans += wonRows.some((r) => r.count > (r.contacts || []).length) ? (pt.d.contactsWithClosedDeal || listed) : listed;
   }
   if (webCheckouts != null) C("Web page").plans += webCheckouts;
-  const chOrder = ["Ads", "Email", "Web page", "Webinar", "Other"].filter((k) => ch[k]);
+  const wa = web && web.whatsapp;
+  if (wa) { const c = C("WhatsApp"); c.reach = wa.sent; c.reachLabel = `WhatsApp sends · ${wa.read.toLocaleString()} read`; c.plans += waMeetings.filter((m) => m.plan).length; }
+  const chOrder = ["Ads", "Email", "WhatsApp", "Web page", "Webinar", "Other"].filter((k) => ch[k]);
   const channelHtml = chOrder.length ? `<div class="ch-grid">${chOrder.map((k) => { const c = ch[k]; return `<div class="ch-card" style="--c:${CHANNELS[k] || CHANNELS.Other}">
       <div class="ch-name">${esc(k)}</div>
       <div class="ch-reach">${c.reach == null ? "–" : c.reach.toLocaleString()}<span>${esc(c.reachLabel || "")}</span></div>
@@ -1347,6 +1357,8 @@ function initiativePageHtml(stats, ini) {
       .map((x) => `${kfmt(x.n)} ${String(x.l).replace(/^\(?[AB]\)?\s*/, "").replace(/\s*[—|-]\s*\d{4}$/, "").slice(0, 34)}`).join(" · ");
     stages.push({ k: "Email sends", n: es.sent, loading: emailsLoading, c: "var(--teal)", sub: `${emails.length} email${emails.length === 1 ? "" : "s"} (sends, not unique people): ${split}<br>${pct(es.opened, es.delivered)} opened · ${pct(es.clicked, es.opened)} CTR · ${pct(es.unsubscribed, es.delivered)} unsubscribed` });
   }
+  if (wa) stages.push({ k: "WhatsApp sends", n: wa.sent, loading: webLoading, c: CHANNELS.WhatsApp,
+    sub: `one send, ${new Date(wa.sentAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${wa.delivered.toLocaleString()} delivered (${pct(wa.delivered, wa.sent)}) · ${wa.read.toLocaleString()} read (${pct(wa.read, wa.delivered)} of delivered) · ${wa.undelivered} not delivered (${wa.notOnWhatsApp} not on WhatsApp) · ${wa.repliers} replied · $${Math.round(wa.costUsd)} · ${waMeetings.length} booked from the button<br><span class="muted">Twilio figures as of ${esc(wa.asOf)}</span>` });
   if (ini.webinar) {
     stages.push({ k: "Registered", n: registered, loading: wbLoading, c: "var(--series-8)", sub: `signed up for the ${esc(ini.webinar.date)} webinar` });
     stages.push({ k: "Attended", n: attended, loading: wbLoading, c: "#d55181", sub: `${registered && attended != null ? pct(attended, registered) : "–"} show-up rate · matched from Zoom names, so approximate` });
@@ -1354,7 +1366,7 @@ function initiativePageHtml(stats, ini) {
   if (ini.web) stages.push({ k: "Web visitors", n: webVisitors, loading: webLoading, c: "var(--series-5)", sub: webCheckouts != null ? `${webCheckouts} checkouts completed` : "visits unavailable right now" });
   stages.push({ k: "Calls made", n: tasks.done, loading: false, c: "var(--purple)", sub: `${tasks.done.toLocaleString()} of ${tasks.total.toLocaleString()} call tasks done · ${callsLoading ? "…" : reached.toLocaleString()} people reached` });
   stages.push({ k: "Meetings booked", n: meetings.length, loading: callsLoading || webLoading || cohortLoading, c: "var(--series-4)", sub: [[toneCount.win, "went well"], [toneCount.pending, "upcoming"], [toneCount.unknown, "no outcome logged yet"], [toneCount.fail, "cancelled / no-show"]].filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(" · ") || "none yet" });
-  stages.push({ k: "Deals opened", n: dealMap.size, loading: callsLoading || cohortLoading, c: "var(--series-7)", sub: "Plans deals opened after they entered the campaign (call task or email booking)" });
+  stages.push({ k: "Deals opened", n: dealMap.size, loading: callsLoading || cohortLoading, c: "var(--series-7)", sub: "Plans deals opened after they entered the campaign (call task, email or WhatsApp booking)" });
   stages.push({ k: "Plans won", n: won.size, loading: callsLoading, c: "var(--teal-ink)", sub: "closed Plans deals" });
   const maxN = Math.max(1, ...stages.map((x) => x.n || 0));
   const w = (n) => n ? Math.max(3, Math.round(100 * Math.log10(n + 1) / Math.log10(maxN + 1))) : 0;
