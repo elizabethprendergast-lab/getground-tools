@@ -3073,7 +3073,10 @@ const repSlots = (ids = {}) => [
     ];
 const REP_PLANS = {
   "78571230": { slots: repSlots() }, // Ryan Welby — simple version: buttons open his "Ryan Active" view by campaign, no queues (Beth, 24 Nov)
-  "35666443": { slots: repSlots({ freshQ: "26605608", freshV: "163734977", reQ: "26605687", reV: "163745482", fuQ: "26605688", fuV: "163745472" }) }, // Billy Hunt
+  "35666443": { slots: repSlots({ freshQ: "26605608", freshV: "163734977", reQ: "26605687", reV: "163745482", fuQ: "26605688", fuV: "163745472",
+    // Landlord savings calculator + Unprofitable Landlord go to the top of his slots, so their follow-ups
+    // aren't stuck behind 170+ older Black Friday ones; Black Friday fills the rest, oldest due first (Adam, 2 Dec).
+    priority: (t) => /Landlord savings calculator|Unprofitable Landlord/i.test(t.name) }) }, // Billy Hunt
   // Carlos: 24 Nov only (Beth) — Black Friday #1s in a #1-only evening slot. From 25 Nov he's back
   // to the normal day like Billy (Black Friday treated as any other active campaign) unless asked.
   "30035011": { slots: repSlots({
