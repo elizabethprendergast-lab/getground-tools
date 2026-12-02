@@ -771,14 +771,16 @@ const REPORTS = {
       {
         key: "best-setup-btl",
         label: "Active — Best Setup For BTL VSL (Property)",
-        // /btl-consult VSL, HubSpot form "Best Setup For BTL Form [P1]" (Adam, 27 Nov). No call tasks yet: the subject is assumed from Carlos's other P campaigns — update `match` once the workflow's first task appears. Counted from the form meanwhile (FORM_LEADS in index.html).
-        match: (s) => s.includes("Best Setup For BTL"),
-        namePattern: "Call | Active | Best Setup For BTL - Property",
-        searchTerm: "Best Setup For BTL",
+        // /btl-consult VSL, HubSpot form "Best Setup For BTL Form [P1]" (Adam, 27 Nov). Real subject (first tasks
+        // ~1 Dec): "Call | Active | Best Setup VSL - Property" — not the "Best Setup For BTL" guessed on 27 Nov.
+        // Meetings are still counted from the form (FORM_LEADS in index.html).
+        match: (s) => s.includes("Best Setup"),
+        namePattern: "Call | Active | Best Setup VSL - Property",
+        searchTerm: "Best Setup VSL",
         context: "Leads from the /btl-consult VSL (Best Setup For BTL Form [P1]); £30k+ deposits can book a call themselves.",
-        // 27 Nov: "Best" AND "Setup" AND "BTL" matches 0 tasks portal-wide (none created yet), so no
-        // other campaign's tasks can be pulled in. Re-check once real tasks exist.
-        attributionSearch: { tokens: ["Best", "Setup", "BTL"], ownerFiltered: false },
+        // Verified against real data (2 Dec): "Best" AND "Setup" returns exactly the 4 tasks of this
+        // campaign, portal-wide, and no others.
+        attributionSearch: { tokens: ["Best", "Setup"], ownerFiltered: false },
         outcomeMatching: "enrollment",
         campaignRepsOnly: true,
         campaignRepIds: ["76256251", "1297173186", "29178925", "35666443", "30345554", "30035011"], // Asya, Chey, Yoana, Billy Hunt, Iglesias Ang, Carlos Lam

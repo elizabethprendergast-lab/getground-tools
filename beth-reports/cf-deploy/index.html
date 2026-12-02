@@ -444,6 +444,70 @@
   .acq-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; padding: 10px 14px; }
   .acq-row + .acq-row { border-top: 1px solid var(--gridline); }
   .acq-lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sec-ink); }
+  a.acq-lbl { text-decoration: none; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; margin: -6px -8px; border-radius: 8px; transition: background .15s; }
+  a.acq-lbl:hover, a.acq-lbl.on { background: var(--sec-soft); }
+  .acq-go { font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+  a.acq-lbl.on .acq-go, a.acq-lbl:hover .acq-go { color: var(--sec-ink); }
+  /* Platform / Property meetings overview (2 Dec) */
+  :root { --camp-1: #257de0; --camp-2: #f47230; --camp-3: #00b894; --camp-4: #f2a600; --camp-5: #ee7fac; }
+  @media (prefers-color-scheme: dark) { :root { --camp-1: #338ced; --camp-2: #e76624; --camp-3: #00a888; --camp-4: #d28e05; --camp-5: #e24d8b; } }
+  .gov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; flex: none; }
+  .gov-dot.c1, .gov-seg.c1 { background: var(--camp-1); } .gov-dot.c2, .gov-seg.c2 { background: var(--camp-2); }
+  .gov-dot.c3, .gov-seg.c3 { background: var(--camp-3); } .gov-dot.c4, .gov-seg.c4 { background: var(--camp-4); }
+  .gov-dot.c5, .gov-seg.c5 { background: var(--camp-5); }
+  .gov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .gov-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 4px 0 18px; }
+  .gov-pills, .gov-views { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gov-views { padding: 3px; background: var(--gridline); border-radius: 999px; }
+  .gov-views .gov-pill { border-color: transparent; background: transparent; }
+  .gov-views .gov-pill.on { background: var(--surface-1); color: var(--sec-ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .gov-pill { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); cursor: pointer; }
+  .gov-pill:hover { border-color: var(--sec); color: var(--text-primary); }
+  .gov-pill.on { background: var(--sec-soft); border-color: var(--sec); color: var(--sec-ink); }
+  .gov-custom { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+  .gov-custom input { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); }
+  .gov-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+  .gov-tiles .stat-tile { min-width: 0; padding: 10px 12px; }
+  .gov-tiles .stat-tile .label { font-size: 10px; }
+  .gov-tiles .stat-tile .value { font-size: 24px; }
+  .gov-chart { display: flex; align-items: flex-end; gap: 10px; padding: 8px 0 0; border-bottom: 1px solid var(--baseline); overflow-x: auto; }
+  .gov-bar { flex: 1 1 0; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 6px 2px 0; border-radius: 10px 10px 0 0; cursor: pointer; font: inherit; color: var(--text-primary); }
+  .gov-bar:hover, .gov-bar.sel { background: var(--sec-soft); }
+  .gov-total { font-size: 15px; font-weight: 700; min-height: 18px; font-variant-numeric: tabular-nums; }
+  .gov-col { width: min(56px, 70%); display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+  .gov-seg { display: block; min-height: 4px; }
+  .gov-x { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--text-muted); padding: 6px 0 8px; line-height: 1.3; }
+  .gov-x b { font-size: 13px; color: var(--text-secondary); }
+  .gov-bar.today .gov-x b, .gov-bar.today .gov-x { color: var(--sec-ink); }
+  .gov-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+  .gov-legend span { display: inline-flex; align-items: center; }
+  .gov-legend b { margin-left: 5px; color: var(--text-primary); }
+  .gov-legend .off { opacity: .45; }
+  .gov-table td.num, .gov-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .gov-table th { white-space: normal; line-height: 1.25; vertical-align: bottom; }
+  .gov-table th.num { width: 9%; }
+  .gov-table td.camp { white-space: nowrap; font-weight: 600; }
+  .gov-table td.camp a { color: var(--text-primary); text-decoration: none; }
+  .gov-table td.camp a:hover { text-decoration: underline; }
+  .gov-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--gridline) 45%, transparent); }
+  .gov-table tr.tot td { font-weight: 700; border-top: 1px solid var(--baseline); background: transparent !important; }
+  .gov-table td.z { color: var(--text-muted); opacity: .6; }
+  .gov-table td.pos { color: var(--good); font-weight: 700; }
+  .gov-table td.neg { color: var(--critical); font-weight: 700; }
+  .gov-table td.warn { color: var(--warning); font-weight: 700; }
+  .gov-table .won { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+  .gov-list { table-layout: fixed; min-width: 760px; }
+  .gov-list td { vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
+  .gov-list th:nth-child(1) { width: 6%; } .gov-list th:nth-child(2) { width: 16%; } .gov-list th:nth-child(3) { width: 24%; }
+  .gov-list th:nth-child(4) { width: 12%; } .gov-list th:nth-child(5) { width: 12%; } .gov-list th:nth-child(6) { width: 10%; }
+  .gov-list td:nth-child(5) { overflow: visible; }
+  .gov-day, .gov-week { margin-top: 18px; }
+  .gov-day:first-of-type { margin-top: 6px; }
+  .gov-day h3, .gov-week h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .gov-day h3 .ph-note, .gov-week h3 .ph-note { font-weight: 500; }
+  .gov-week details { margin-top: 8px; }
+  .gov-week summary { cursor: pointer; font-size: 13px; color: var(--sec-ink); font-weight: 600; }
+  .gov-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); white-space: nowrap; }
   @media (max-width: 600px) { .acq-row { grid-template-columns: 1fr; gap: 6px; } }
   /* SDR overview rep switcher (27 Nov) */
   .rep-switch { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1364,6 +1428,192 @@ function landingHtml(stats) {
 }
 
 // A section's own page: deliberately empty (Beth, 18 Nov: no overview cards) — pick from the tabs above.
+// ---- Acquisition group overview (Adam, 2 Dec) -------------------------------------------
+// /?section=acquisition&group=platform|property: every meeting from that row's campaigns, week by
+// week (by when the meeting takes place), with outcomes per campaign. Same meeting rows as each
+// campaign's Meetings card: form-based campaigns (FORM_LEADS) from /api/form-leads, the rest from
+// the campaign's /api/outcomes meetings.
+const currentAcqGroup = () => { const g = new URLSearchParams(location.search).get("group"); return g === "platform" || g === "property" ? g : null; };
+function ensureFormLeads(key) {
+  const cfg = FORM_LEADS[key];
+  if (!cfg || key in formLeadsByKey) return;
+  formLeadsByKey[key] = undefined;
+  fetch(`/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}`).then((r) => r.json()).catch(() => null)
+    .then((res) => { formLeadsByKey[key] = res; if (currentCampaignKey() === key || currentAcqGroup()) render(); });
+}
+function groupMeetingRows(key) {
+  if (FORM_LEADS[key]) {
+    ensureFormLeads(key);
+    const d = formLeadsByKey[key];
+    if (d === undefined) return { loading: true };
+    if (!d || d.error) return { error: (d && d.error) || "network error", rows: [] };
+    return { rows: formLeadMeetingRows(d) };
+  }
+  const { data, loading } = resolveScoped("outcomes", key, {});
+  if (loading) return { loading: true };
+  return { rows: (data && data.meetings) || [] };
+}
+// Filter + view state for the overview (kept for the visit only). Opens on This week.
+let gov = { preset: "week", from: "", to: "", day: null, view: "days" };
+const GOV_PRESETS = [["week", "This week"], ["nextweek", "Next week"], ["lastweek", "Last week"], ["month", "This month"], ["lastmonth", "Last month"], ["all", "All time"], ["custom", "Custom"]];
+const ldnKey = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d));
+const keyAdd = (k, n) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const keyDow = (k) => { const [y, m, d] = k.split("-").map(Number); return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; }; // Mon = 0
+const keyMon = (k) => keyAdd(k, -keyDow(k));
+const keyFmt = (k, o) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { timeZone: "UTC", ...o }); };
+function govRange() {
+  const t = ldnKey(Date.now()), mon = keyMon(t);
+  switch (gov.preset) {
+    case "today": return [t, t];
+    case "week": return [mon, keyAdd(mon, 6)];
+    case "nextweek": return [keyAdd(mon, 7), keyAdd(mon, 13)];
+    case "lastweek": return [keyAdd(mon, -7), keyAdd(mon, -1)];
+    case "month": { const m1 = t.slice(0, 8) + "01"; return [m1, keyAdd(keyAdd(m1, 31).slice(0, 8) + "01", -1)]; }
+    case "lastmonth": { const m1 = t.slice(0, 8) + "01", p1 = keyAdd(m1, -1).slice(0, 8) + "01"; return [p1, keyAdd(m1, -1)]; }
+    case "custom": return [gov.from || null, gov.to || null];
+    default: return [null, null];
+  }
+}
+// Campaign colours: fixed slot per campaign in the row's order (validated, light + dark).
+const GOV_SLOTS = 5;
+const GOV_STAT = [
+  ["Meetings", () => true, ""],
+  ["Upcoming", (r) => r.status === "Upcoming", ""],
+  ["Happened", (r) => r.status === "Happened", ""],
+  ["No-show / cancel", (r) => r.status === "No-show" || r.status === "Cancelled", "neg"],
+  ["Positive", (r) => r.status === "Happened" && r.tone === "positive", "pos"],
+  ["Negative", (r) => r.status === "Happened" && r.tone === "negative", "neg"],
+  ["No outcome", (r) => r.status === "Happened" && r.result === "No outcome logged", "warn"],
+  ["Deals opened", (r) => /^(Deal opened|Closed won)/.test(r.result || ""), "pos"],
+];
+const isWon = (r) => /^Closed won/.test(r.result || "");
+function govTableHtml(rows, order, labels, totalLabel) {
+  const keys = order.filter((k) => rows.some((r) => r.camp === k));
+  if (!keys.length) return "";
+  const cell = (rs, [, f, cls], i) => { const n = rs.filter(f).length; const won = i === GOV_STAT.length - 1 ? rs.filter(isWon).length : 0;
+    return `<td class="num ${n ? cls : "z"}">${n}${won ? `<span class="won"> · ${won} won</span>` : ""}</td>`; };
+  return `<div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Campaign</th>${GOV_STAT.map(([l]) => `<th class="num">${l}</th>`).join("")}</tr></thead><tbody>
+    ${keys.map((k) => { const rs = rows.filter((r) => r.camp === k); return `<tr><td class="camp"><span class="gov-dot c${order.indexOf(k) % GOV_SLOTS + 1}"></span><a href="/?campaign=${k}&view=calls&in=acquisition">${esc(labels[k])}</a></td>${GOV_STAT.map((c, i) => cell(rs, c, i)).join("")}</tr>`; }).join("")}
+    ${keys.length > 1 ? `<tr class="tot"><td>${esc(totalLabel)}</td>${GOV_STAT.map((c, i) => cell(rows, c, i)).join("")}</tr>` : ""}
+  </tbody></table></div>`;
+}
+function govMeetingTable(rows, order, labels, portalId) {
+  return `<div class="mtg-table-wrap"><table class="mtg-table gov-list"><thead><tr><th>Time</th><th>Contact</th><th>Campaign</th><th>With</th><th>Booked by</th><th>Status</th><th>Result</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr>
+      <td class="nowrap">${r.startTime ? new Date(r.startTime).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${r.contactId}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
+      <td class="nowrap"><span class="gov-dot c${order.indexOf(r.camp) % GOV_SLOTS + 1}"></span>${esc(labels[r.camp])}</td>
+      <td class="nowrap">${esc(r.host || "—")}</td>
+      <td class="nowrap">${r.selfBooked ? `<span class="fl-self">Self-booked</span>` : r.fromEmail ? `<span class="fl-rep">From email</span>` : `<span class="fl-rep">Rep</span>`}</td>
+      <td><span class="mtg-status s-${esc(r.status.toLowerCase().replace(/[^a-z]/g, ""))}">${esc(r.status)}</span></td>
+      <td class="mtg-result t-${esc(r.tone)}">${esc(r.status === "Upcoming" ? "—" : r.result)}</td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+// Stacked bars, one per day (or per week for long ranges), segments by campaign. Click a bar to
+// list just that day. Totals are printed above each bar, so no value relies on colour alone.
+function govChartHtml(rows, order, labels, from, to) {
+  const t = ldnKey(Date.now());
+  let lo = from, hi = to;
+  if (gov.preset === "today") { lo = keyMon(t); hi = keyAdd(lo, 6); }
+  if (!lo || !hi) { const ks = rows.map((r) => r.key).sort(); lo = lo || ks[0]; hi = hi || ks[ks.length - 1]; }
+  if (!lo || !hi) return "";
+  const span = Math.round((Date.parse(hi) - Date.parse(lo)) / 864e5) + 1;
+  const weekly = span > 31;
+  const buckets = [];
+  if (weekly) { for (let k = keyMon(lo); k <= hi; k = keyAdd(k, 7)) buckets.push({ key: k, end: keyAdd(k, 6), label: keyFmt(k, { day: "numeric", month: "short" }), sub: "week" }); }
+  else for (let k = lo; k <= hi; k = keyAdd(k, 1)) buckets.push({ key: k, end: k, label: keyFmt(k, { weekday: "short" }), sub: keyFmt(k, { day: "numeric", month: "short" }) });
+  for (const b of buckets) b.rows = rows.filter((r) => r.key >= b.key && r.key <= b.end);
+  // Weekends only when something is booked on them.
+  const shown = buckets.filter((b) => weekly || keyDow(b.key) < 5 || b.rows.length);
+  const max = Math.max(1, ...shown.map((b) => b.rows.length));
+  const H = 150;
+  const bars = shown.map((b) => {
+    const n = b.rows.length, isToday = !weekly && b.key === t, sel = gov.day === b.key;
+    const segs = order.map((k, i) => ({ k, i, n: b.rows.filter((r) => r.camp === k).length })).filter((s) => s.n);
+    const tip = `${weekly ? "Week of " + b.label : keyFmt(b.key, { weekday: "long", day: "numeric", month: "short" })}: ${n} meeting${n === 1 ? "" : "s"}` + segs.map((s) => `\n${labels[s.k]}: ${s.n}`).join("");
+    return `<button class="gov-bar${sel ? " sel" : ""}${isToday ? " today" : ""}" data-gov-day="${weekly ? "" : b.key}" ${weekly ? `data-gov-week="${b.key}"` : ""} title="${esc(tip)}">
+      <span class="gov-total">${n || ""}</span>
+      <span class="gov-col" style="height:${Math.round(n / max * H)}px">${segs.map((s) => `<span class="gov-seg c${s.i % GOV_SLOTS + 1}" style="flex:${s.n}"></span>`).join("")}</span>
+      <span class="gov-x"><b>${esc(b.label)}</b>${esc(isToday ? "Today" : b.sub)}</span></button>`;
+  }).join("");
+  return `<div class="gov-chart" style="--h:${H}px">${bars}</div>`;
+}
+function groupOverviewHtml(stats, grp) {
+  const title = grp === "platform" ? "Platform" : "Property";
+  const g = groupsFor(sortedByPriority(stats.projects || []).filter((p) => !isClosed(p) && inSection(p, "acquisition")), "acquisition").find((x) => x.title === title);
+  const items = g ? g.items : [];
+  const order = items.map((p) => p.key);
+  const labels = Object.fromEntries(items.map((p) => [p.key, NAV_SHORT[p.key] || p.label]));
+  const portalId = "25516403";
+  const loadingKeys = [], errors = [], seen = new Set(), all = [];
+  for (const p of items) {
+    const r = groupMeetingRows(p.key);
+    if (r.loading) { loadingKeys.push(p.key); continue; }
+    if (r.error) errors.push(`${labels[p.key]}: ${r.error}`);
+    for (const m of r.rows) {
+      // Same person + same meeting time from two campaigns counts once (first campaign in the row wins).
+      const id = `${m.contactId}|${m.startTime || m.bookedAt}`;
+      if (seen.has(id)) continue;
+      seen.add(id); all.push({ ...m, camp: p.key, key: ldnKey(m.startTime || m.bookedAt) });
+    }
+  }
+  const [from, to] = govRange();
+  const rows = all.filter((r) => (!from || r.key >= from) && (!to || r.key <= to)).sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""));
+  const rangeTxt = from && to ? (from === to ? keyFmt(from, { weekday: "long", day: "numeric", month: "short" }) : `${keyFmt(from, { day: "numeric", month: "short" })} – ${keyFmt(to, { day: "numeric", month: "short", year: "numeric" })}`) : from ? `from ${keyFmt(from, { day: "numeric", month: "short" })}` : to ? `up to ${keyFmt(to, { day: "numeric", month: "short" })}` : "All time";
+  const controls = `<div class="gov-controls">
+      <div class="gov-pills">${GOV_PRESETS.map(([k, l]) => `<button class="gov-pill${gov.preset === k ? " on" : ""}" data-gov-preset="${k}">${l}</button>`).join("")}</div>
+      ${gov.preset === "custom" ? `<div class="gov-custom"><input type="date" data-gov-from value="${esc(gov.from)}"> to <input type="date" data-gov-to value="${esc(gov.to)}"></div>` : ""}
+      <div class="gov-views">${[["days", "Day by day"], ["weeks", "Week by week"]].map(([k, l]) => `<button class="gov-pill${gov.view === k ? " on" : ""}" data-gov-view="${k}">${l}</button>`).join("")}</div>
+    </div>`;
+  const status = `${loadingKeys.length ? `<p class="sub warn-t">Still loading: ${loadingKeys.map((k) => esc(labels[k])).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}`;
+  const legend = `<div class="gov-legend">${order.map((k, i) => { const n = rows.filter((r) => r.camp === k).length; return `<span class="${n ? "" : "off"}"><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(labels[k])} <b>${n}</b></span>`; }).join("")}</div>`;
+  const tiles = GOV_STAT.map(([l, f, c]) => [l, rows.filter(f).length, c === "pos" ? "done" : c === "neg" ? "neg" : c]);
+  const top = `<section class="card">
+    <div class="gov-head"><div><h2>${title} meetings</h2><p class="sub">${esc(rangeTxt)} · every meeting from the ${title} campaigns, by the day it takes place. Click a day to list just that day.</p></div></div>
+    ${controls}${status}
+    ${!all.length ? `<div class="empty-state">${loadingKeys.length ? "Loading meetings…" : "No meetings yet."}</div>` : `
+    <div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div>
+    ${rows.length ? govChartHtml(rows, order, labels, from, to) + legend : `<div class="empty-state">No meetings in this period.</div>`}`}
+  </section>`;
+  if (!rows.length) return top;
+  const byCamp = `<section class="card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Positive, negative and no outcome count meetings that happened. Click a campaign to open it.</p>${govTableHtml(rows, order, labels, "All " + title)}</section>`;
+  let detail;
+  if (gov.view === "weeks") {
+    const weeks = [...new Set(rows.map((r) => keyMon(r.key)))].sort().reverse();
+    const thisMon = keyMon(ldnKey(Date.now()));
+    detail = `<section class="card"><h2>Week by week</h2><p class="sub">Newest week first. Open a week to see each meeting.</p>${weeks.map((w) => {
+      const wr = rows.filter((r) => keyMon(r.key) === w);
+      return `<div class="gov-week"><h3>${keyFmt(w, { day: "numeric", month: "short" })} – ${keyFmt(keyAdd(w, 6), { day: "numeric", month: "short" })}${w === thisMon ? ` <span class="gov-tag">This week</span>` : w > thisMon ? ` <span class="gov-tag">Coming up</span>` : ""}<span class="ph-note">${wr.length} meeting${wr.length === 1 ? "" : "s"}</span></h3>
+        ${govTableHtml(wr, order, labels, "All " + title)}
+        <details><summary>Show the ${wr.length} meeting${wr.length === 1 ? "" : "s"}</summary>${govMeetingTable(wr, order, labels, portalId)}</details></div>`;
+    }).join("")}</section>`;
+  } else {
+    const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows;
+    const days = [...new Set(list.map((r) => r.key))];
+    const t = ldnKey(Date.now());
+    detail = `<section class="card"><div class="gov-head"><div><h2>Meetings</h2><p class="sub">${gov.day ? `Just ${esc(keyFmt(gov.day, { weekday: "long", day: "numeric", month: "short" }))}` : esc(rangeTxt)} · ${list.length} meeting${list.length === 1 ? "" : "s"}, in time order. Click a name to open them in HubSpot.</p></div>
+      ${gov.day ? `<button class="gov-pill" data-gov-day="">Show all days</button>` : ""}</div>
+      ${days.length ? days.map((d) => { const dr = list.filter((r) => r.key === d); return `<div class="gov-day"><h3>${esc(keyFmt(d, { weekday: "long", day: "numeric", month: "short" }))}${d === t ? ` <span class="gov-tag">Today</span>` : ""}<span class="ph-note">${dr.length} meeting${dr.length === 1 ? "" : "s"}</span></h3>${govMeetingTable(dr, order, labels, portalId)}</div>`; }).join("") : `<div class="empty-state">No meetings on this day.</div>`}
+    </section>`;
+  }
+  return top + byCamp + detail;
+}
+// One listener for the overview's controls (the page is re-rendered on each change).
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-gov-preset],[data-gov-view],[data-gov-day],[data-gov-week]");
+  if (!b || !currentAcqGroup()) return;
+  if (b.dataset.govPreset) { gov.preset = b.dataset.govPreset; gov.day = null; }
+  else if (b.dataset.govView) gov.view = b.dataset.govView;
+  else if (b.dataset.govWeek) { gov.preset = "custom"; gov.from = b.dataset.govWeek; gov.to = keyAdd(b.dataset.govWeek, 6); gov.day = null; }
+  else gov.day = b.dataset.govDay && gov.day !== b.dataset.govDay ? b.dataset.govDay : null;
+  render();
+});
+document.addEventListener("change", (e) => {
+  if (!currentAcqGroup() || !e.target.matches("[data-gov-from],[data-gov-to]")) return;
+  if (e.target.matches("[data-gov-from]")) gov.from = e.target.value; else gov.to = e.target.value;
+  gov.day = null; render();
+});
+
 function sectionPageHtml(stats, secKey) {
   return `<p class="pick-hint">${secKey === "calls" || isAcqSec(secKey) ? "Pick a call queue above." : secKey === "reps" ? "Pick a rep above." : "Pick a campaign above."}</p>`;
 }
@@ -2153,7 +2403,8 @@ function renderNav(stats, activeKey) {
     sub = `<div class="sub-group"><span class="grp">Campaigns</span><div class="sub-items">${initiativesList(stats).map((i) => `<a href="/?initiative=${i.key}" class="${i.key === iniKey || (!iniKey && i.parts.includes(activeKey)) ? "on" : ""}">${esc(i.label)}</a>`).join("")}</div></div>`
 ;
   } else if (sec === "acquisition") {
-    sub = `<div class="acq-rows">${groupsFor(liveIn(sec), sec).map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g.title)}</span><div class="sub-items">`
+    const grpOn = currentAcqGroup();
+    sub = `<div class="acq-rows">${groupsFor(liveIn(sec), sec).map((g) => `<div class="acq-row"><a class="acq-lbl${grpOn === g.title.toLowerCase() ? " on" : ""}" href="/?section=acquisition&group=${g.title.toLowerCase()}" title="All ${esc(g.title)} meetings by week">${esc(g.title)} <span class="acq-go">Overview →</span></a><div class="sub-items">`
       + g.items.map((p) => `<a href="${projectHref(p, sec)}" class="${p.key === activeKey ? "on" : ""}">${esc(NAV_SHORT[p.key] || p.label)}</a>`).join("") + `</div></div>`).join("")}</div>`;
   } else if (sec === "reps") {
     // SDR overview (Adam, 27 Nov): one row of rep buttons with initials, not a box inside the bar.
@@ -2532,7 +2783,7 @@ async function fetchScoped(kind, key) {
     scopedInFlight.delete(flightKey);
     scopedRefreshing.delete(flightKey);
     const cur = currentCampaignKey();
-    if (cur === (MERGED_INTO[key] || key) || (OUTCOME_BENCHMARKS[cur] && OUTCOME_BENCHMARKS[cur].key === key) || currentInitiativeKey()) render();
+    if (cur === (MERGED_INTO[key] || key) || (OUTCOME_BENCHMARKS[cur] && OUTCOME_BENCHMARKS[cur].key === key) || currentInitiativeKey() || currentAcqGroup()) render();
   }
 }
 
@@ -2598,6 +2849,8 @@ function render() {
   const ini = iniKey && initiativesList(statsRes).find((x) => x.key === iniKey);
   if (!key && ini) {
     main.innerHTML = initiativePageHtml(statsRes, ini);
+  } else if (!key && secParam === "acquisition" && currentAcqGroup()) {
+    main.innerHTML = groupOverviewHtml(statsRes, currentAcqGroup());
   } else if (!key && secParam && SECTIONS.some((x) => x.key === secParam)) {
     main.innerHTML = sectionPageHtml(statsRes, secParam);
   } else if (!key) {
