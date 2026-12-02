@@ -3325,27 +3325,60 @@ async function formLeads(url, env) {
   const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
   const forms = (url.searchParams.get("forms") || "").split(",").filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 3);
   const sinceMs = Date.parse(`${url.searchParams.get("since") || ""}T00:00:00Z`) || 0;
+  // ?until=YYYY-MM-DD (exclusive): same forms, different offer from that day (Black Friday -> End of Year ads, 2 Dec).
+  const untilMs = Date.parse(`${url.searchParams.get("until") || ""}T00:00:00Z`) || Infinity;
+  const conv = (url.searchParams.get("conv") || "").replace(/[^A-Za-z0-9_]/g, "");
   if (!forms.length || !sinceMs) return json({ error: "forms and since required" }, 400);
   // 1. Submissions -> each email's first fill (needs the token's forms scope, as btlCalcReport).
-  const firstFill = {}; let submissions = 0;
+  const firstFill = {}; let submissions = 0; const noExport = [];
   for (const f of forms) {
     let after;
-    do {
+    try { do {
       const j = await hsFetch(`${API}/form-integrations/v1/submissions/forms/${f}?limit=50${after ? `&after=${after}` : ""}`, { headers: H });
       for (const sub of j.results || []) {
-        if (sub.submittedAt < sinceMs) continue;
+        if (sub.submittedAt < sinceMs || sub.submittedAt >= untilMs) continue;
         const em = ((sub.values || []).find((v) => v.name === "email") || {}).value;
         if (!em) continue;
         submissions++; const k = em.trim().toLowerCase();
         if (!firstFill[k] || sub.submittedAt < firstFill[k]) firstFill[k] = sub.submittedAt;
       }
       after = j.paging && j.paging.next && j.paging.next.after;
-    } while (after);
+    } while (after); } catch (e) {
+      // Meta lead-ad forms: "Submissions can't be exported for this form." Found below from contacts instead.
+      if (/can't be exported/i.test(String(e.message || e))) noExport.push(f); else throw e;
+    }
+  }
+  // 1b. Lead-ad forms: contacts whose first/latest conversion name contains ?conv= (e.g. "BlackFriday",
+  // "Meta_Property_Form") and were touched since `since`, kept only if hs_calculated_form_submissions
+  // has one of these forms in the window (same approach as campaignLeads).
+  if (noExport.length) {
+    if (!conv) return json({ error: "lead-ad form: conv required" }, 400);
+    const seenC = new Set(); // a contact can come back from both searches
+    for (const prop of ["recent_conversion_event_name", "first_conversion_event_name"]) {
+      let after;
+      do {
+        const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters: [
+          { propertyName: prop, operator: "CONTAINS_TOKEN", value: `*${conv}*` }, { propertyName: "lastmodifieddate", operator: "GTE", value: new Date(sinceMs).toISOString() }] }],
+          properties: ["email", "hs_calculated_form_submissions"], limit: 200, ...(after ? { after } : {}) }) });
+        for (const r of j.results || []) {
+          const em = String(r.properties.email || "").trim().toLowerCase();
+          if (!em || seenC.has(r.id)) continue;
+          seenC.add(r.id);
+          for (const [f, ts] of String(r.properties.hs_calculated_form_submissions || "").split(";").map((e) => e.split("::"))) {
+            const t = Number(ts);
+            if (!noExport.includes(f) || !(t >= sinceMs) || t >= untilMs) continue;
+            submissions++;
+            if (!firstFill[em] || t < firstFill[em]) firstFill[em] = t;
+          }
+        }
+        after = j.paging && j.paging.next && j.paging.next.after;
+      } while (after);
+    }
   }
   // 2. Contacts by email.
   const contacts = {};
   for (const c of chunk(Object.keys(firstFill), 100)) {
-    const j = await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ idProperty: "email", inputs: c.map((id) => ({ id })), properties: ["firstname", "lastname", "email", "lifecyclestage"] }) });
+    const j = await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ idProperty: "email", inputs: c.map((id) => ({ id })), properties: ["firstname", "lastname", "email", "lifecyclestage", "hs_analytics_source"] }) });
     for (const r of j.results || []) contacts[r.id] = { ...r.properties, filledAt: firstFill[String(r.properties.email || "").toLowerCase()] };
   }
   const ids = Object.keys(contacts);
@@ -3381,7 +3414,8 @@ async function formLeads(url, env) {
     const at = won ? ["won", `Closed won — ${won.stage}`] : open ? ["deal", `Deal open — ${open.stage}`] : deals.length ? ["lost", "Deal lost"]
       : last ? (last.status === "Upcoming" ? ["upcoming", "Meeting booked (upcoming)"] : last.verdict ? ["met", `Met — ${last.verdict}`] : /No-show|Cancel/i.test(last.status) ? ["noshow", `Meeting ${last.status.toLowerCase()}`] : ["met", "Met — no outcome logged"])
       : ["none", "No meeting yet"];
-    return { contactId: id, name: [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || id, filledAt: new Date(from).toISOString(), lifecycle: c.lifecyclestage || "", meetings, deals, at: at[0], atLabel: at[1] };
+    return { contactId: id, name: [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || id, filledAt: new Date(from).toISOString(), lifecycle: c.lifecyclestage || "",
+      source: SOURCE_LABELS[c.hs_analytics_source] || (c.hs_analytics_source ? c.hs_analytics_source.replace(/_/g, " ").toLowerCase().replace(/^./, (x) => x.toUpperCase()) : ""), meetings, deals, at: at[0], atLabel: at[1] };
   });
   const order = { won: 0, deal: 1, upcoming: 2, met: 3, noshow: 4, lost: 5, none: 6 };
   leads.sort((a, b) => order[a.at] - order[b.at] || b.filledAt.localeCompare(a.filledAt));

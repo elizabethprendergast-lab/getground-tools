@@ -507,6 +507,22 @@
   .gov-day h3 .ph-note, .gov-week h3 .ph-note { font-weight: 500; }
   .gov-week details { margin-top: 8px; }
   .gov-week summary { cursor: pointer; font-size: 13px; color: var(--sec-ink); font-weight: 600; }
+  .gov-head > div:first-child { flex: 1 1 420px; min-width: 0; }
+  .gov-kind { display: flex; padding: 3px; background: var(--gridline); border-radius: 10px; gap: 2px; }
+  .gov-kind a { padding: 7px 18px; border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--text-secondary); text-decoration: none; }
+  .gov-kind a.on { background: var(--surface-1); color: var(--sec-ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .gov-kind a:not(.on):hover { color: var(--text-primary); }
+  .gov-pct { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-left: 6px; }
+  .gov-dayrow { border-top: 1px solid var(--gridline); }
+  .gov-dayrow:first-of-type { margin-top: 8px; }
+  .gov-dayrow summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 11px 4px; font-size: 14px; }
+  .gov-dayrow summary:hover { background: var(--sec-soft); }
+  .gov-daysum { color: var(--text-secondary); font-size: 13px; }
+  .gov-daycamps { display: inline-flex; gap: 12px; margin-left: auto; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .gov-daycamps > span { display: inline-flex; align-items: center; }
+  .gov-dayrow[open] summary { border-bottom: 1px solid var(--gridline); }
+  .gov-dayrow .mtg-table-wrap { margin: 6px 0 14px; }
+  .gov-leads th:nth-child(4) { width: 11%; } .gov-leads th:nth-child(5) { width: 20%; } .gov-leads th:nth-child(6) { width: auto; }
   .gov-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); white-space: nowrap; }
   @media (max-width: 600px) { .acq-row { grid-template-columns: 1fr; gap: 6px; } }
   /* SDR overview rep switcher (27 Nov) */
@@ -1511,7 +1527,7 @@ function govMeetingTable(rows, order, labels, portalId) {
 }
 // Stacked bars, one per day (or per week for long ranges), segments by campaign. Click a bar to
 // list just that day. Totals are printed above each bar, so no value relies on colour alone.
-function govChartHtml(rows, order, labels, from, to) {
+function govChartHtml(rows, order, labels, from, to, noun = "meeting") {
   const t = ldnKey(Date.now());
   let lo = from, hi = to;
   if (gov.preset === "today") { lo = keyMon(t); hi = keyAdd(lo, 6); }
@@ -1530,7 +1546,7 @@ function govChartHtml(rows, order, labels, from, to) {
   const bars = shown.map((b) => {
     const n = b.rows.length, isToday = !weekly && b.key === t, sel = gov.day === b.key;
     const segs = order.map((k, i) => ({ k, i, n: b.rows.filter((r) => r.camp === k).length })).filter((s) => s.n);
-    const tip = `${weekly ? "Week of " + b.label : keyFmt(b.key, { weekday: "long", day: "numeric", month: "short" })}: ${n} meeting${n === 1 ? "" : "s"}` + segs.map((s) => `\n${labels[s.k]}: ${s.n}`).join("");
+    const tip = `${weekly ? "Week of " + b.label : keyFmt(b.key, { weekday: "long", day: "numeric", month: "short" })}: ${n} ${noun}${n === 1 ? "" : "s"}` + segs.map((s) => `\n${labels[s.k]}: ${s.n}`).join("");
     return `<button class="gov-bar${sel ? " sel" : ""}${isToday ? " today" : ""}" data-gov-day="${weekly ? "" : b.key}" ${weekly ? `data-gov-week="${b.key}"` : ""} title="${esc(tip)}">
       <span class="gov-total">${n || ""}</span>
       <span class="gov-col" style="height:${Math.round(n / max * H)}px">${segs.map((s) => `<span class="gov-seg c${s.i % GOV_SLOTS + 1}" style="flex:${s.n}"></span>`).join("")}</span>
@@ -1538,12 +1554,141 @@ function govChartHtml(rows, order, labels, from, to) {
   }).join("");
   return `<div class="gov-chart" style="--h:${H}px">${bars}</div>`;
 }
-function groupOverviewHtml(stats, grp) {
+function govItems(stats, grp) {
   const title = grp === "platform" ? "Platform" : "Property";
   const g = groupsFor(sortedByPriority(stats.projects || []).filter((p) => !isClosed(p) && inSection(p, "acquisition")), "acquisition").find((x) => x.title === title);
   const items = g ? g.items : [];
-  const order = items.map((p) => p.key);
-  const labels = Object.fromEntries(items.map((p) => [p.key, NAV_SHORT[p.key] || p.label]));
+  return { title, items, order: items.map((p) => p.key), labels: Object.fromEntries(items.map((p) => [p.key, NAV_SHORT[p.key] || p.label])) };
+}
+const govRangeTxt = (from, to) => from && to ? (from === to ? keyFmt(from, { weekday: "long", day: "numeric", month: "short" }) : `${keyFmt(from, { day: "numeric", month: "short" })} – ${keyFmt(to, { day: "numeric", month: "short", year: "numeric" })}`) : from ? `from ${keyFmt(from, { day: "numeric", month: "short" })}` : to ? `up to ${keyFmt(to, { day: "numeric", month: "short" })}` : "All time";
+function govControlsHtml() {
+  return `<div class="gov-controls">
+      <div class="gov-pills">${GOV_PRESETS.map(([k, l]) => `<button class="gov-pill${gov.preset === k ? " on" : ""}" data-gov-preset="${k}">${l}</button>`).join("")}</div>
+      ${gov.preset === "custom" ? `<div class="gov-custom"><input type="date" data-gov-from value="${esc(gov.from)}"> to <input type="date" data-gov-to value="${esc(gov.to)}"></div>` : ""}
+      <div class="gov-views">${[["days", "Day by day"], ["weeks", "Week by week"]].map(([k, l]) => `<button class="gov-pill${gov.view === k ? " on" : ""}" data-gov-view="${k}">${l}</button>`).join("")}</div>
+    </div>`;
+}
+// Title row with the Meetings / Leads switch (links, so each view has its own URL).
+function govHeadHtml(grp, title, kind, sub) {
+  return `<div class="gov-head"><div><h2>${title} ${kind}</h2><p class="sub">${sub}</p></div>
+    <div class="gov-kind">${[["meetings", "Meetings"], ["leads", "Leads"]].map(([k, l]) => `<a class="${kind === k ? "on" : ""}" href="/?section=acquisition&group=${grp}${k === "leads" ? "&show=leads" : ""}">${l}</a>`).join("")}</div></div>`;
+}
+// ---- Leads view of the same overview (Adam, 2 Dec): every form lead from the row's campaigns by the
+// day they first filled the form in, and whether they've booked a meeting / opened a deal since.
+// Form campaigns reuse FORM_LEADS; the Meta lead-ad ones are read from contacts (?conv=, see formLeads
+// in _worker.js). The Black Friday ad forms switched to the End of Year offer on 2 Dec.
+const BF_LEAD_FORMS = ["1849f51c-141c-44fe-ac8f-d44e99314412", "6dfcc829-72f8-4155-970d-0a3c38588cb5", "5c4b486a-df2a-4338-9ac0-3d7a0a8a37b9"];
+const LEAD_SOURCES = {
+  "black-friday": { forms: BF_LEAD_FORMS, conv: "BlackFriday", since: "2026-10-15", until: "2026-12-02", formName: "Black Friday Meta lead forms (to 1 Dec)" },
+  "end-of-year": { forms: BF_LEAD_FORMS, conv: "BlackFriday", since: "2026-12-02", formName: "Same Meta lead forms, End of Year offer (from 2 Dec)" },
+  // Meta_Property_Form + _v2 (created 26 Nov), behind the "New Meta Form BTL" call tasks.
+  "new-meta-form-btl": { forms: ["b725cb05-be67-4e65-9078-e3d3061e91d9", "e8d88ef5-f96f-461e-864d-ec1f1f1bc462"], conv: "Meta_Property_Form", since: "2026-11-26", formName: "Meta_Property_Form (+ v2)" },
+};
+const leadSourceOf = (k) => LEAD_SOURCES[k] || FORM_LEADS[k];
+const govLeads = {}; // url -> payload (undefined = loading)
+const currentGovKind = () => new URLSearchParams(location.search).get("show") === "leads" ? "leads" : "meetings";
+function groupLeadRows(key) {
+  const cfg = leadSourceOf(key);
+  if (!cfg) return { none: true, rows: [] };
+  const url = `/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}${cfg.until ? `&until=${cfg.until}` : ""}${cfg.conv ? `&conv=${cfg.conv}` : ""}`;
+  if (!(url in govLeads)) {
+    govLeads[url] = undefined;
+    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup()) render(); });
+  }
+  const d = govLeads[url];
+  if (d === undefined) return { loading: true };
+  if (!d || d.error) return { error: (d && d.error) || "network error", rows: [] };
+  return { rows: d.leads };
+}
+const LEAD_STAT = [
+  ["Leads", () => true, ""],
+  ["Booked a meeting", (l) => l.meetings.length > 0, "pos"],
+  ["Self-booked", (l) => l.meetings.some((m) => m.selfBooked), ""],
+  // Booked, but only ever by a rep (so Self-booked + Booked by rep = Booked a meeting).
+  ["Booked by rep", (l) => l.meetings.length > 0 && !l.meetings.some((m) => m.selfBooked), ""],
+  ["No meeting yet", (l) => !l.meetings.length, "warn"],
+  ["Deal opened", (l) => l.deals.length > 0, "pos"],
+  ["Closed won", (l) => l.at === "won", "pos"],
+];
+const pctOf = (n, d) => d ? Math.round(n / d * 100) + "%" : "–";
+function leadTableHtml(rows, order, labels, totalLabel) {
+  const keys = order.filter((k) => rows.some((r) => r.camp === k));
+  if (!keys.length) return "";
+  const line = (rs) => { const n = rs.length, bk = rs.filter(LEAD_STAT[1][1]).length;
+    return LEAD_STAT.map(([, f, cls], i) => { const v = rs.filter(f).length; return `<td class="num ${v ? (i ? cls : "") : "z"}">${v}</td>${i === 1 ? `<td class="num">${pctOf(bk, n)}</td>` : ""}`; }).join(""); };
+  return `<div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Campaign</th>${LEAD_STAT.map(([l], i) => `<th class="num">${l}</th>${i === 1 ? `<th class="num">% booked</th>` : ""}`).join("")}</tr></thead><tbody>
+    ${keys.map((k) => `<tr><td class="camp"><span class="gov-dot c${order.indexOf(k) % GOV_SLOTS + 1}"></span><a href="/?campaign=${k}&view=calls&in=acquisition">${esc(labels[k])}</a></td>${line(rows.filter((r) => r.camp === k))}</tr>`).join("")}
+    ${keys.length > 1 ? `<tr class="tot"><td>${esc(totalLabel)}</td>${line(rows)}</tr>` : ""}
+  </tbody></table></div>`;
+}
+function leadListHtml(rows, order, labels, portalId) {
+  const mtg = (l) => { const m = l.meetings[l.meetings.length - 1]; if (!m) return `<span class="fl-none">—</span>`;
+    return `<span class="mtg-status s-${esc(m.status.toLowerCase().replace(/[^a-z]/g, ""))}">${esc(m.status)}</span> <span class="muted">${m.startTime ? fmtDate(m.startTime) : ""}${m.host ? " · " + esc(m.host) : ""}</span>`; };
+  const atCls = (l) => l.at === "met" && /no outcome/i.test(l.atLabel) ? "nolog" : l.at;
+  return `<div class="mtg-table-wrap"><table class="mtg-table gov-list gov-leads"><thead><tr><th>Time</th><th>Contact</th><th>Campaign</th><th>Source</th><th>Meeting</th><th>Where they're at</th></tr></thead><tbody>
+    ${rows.map((l) => `<tr>
+      <td class="nowrap">${new Date(l.filledAt).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${l.contactId}" target="_blank" rel="noopener">${esc(l.name)}</a></td>
+      <td class="nowrap"><span class="gov-dot c${order.indexOf(l.camp) % GOV_SLOTS + 1}"></span>${esc(labels[l.camp])}</td>
+      <td class="nowrap muted">${esc(l.source || "—")}</td>
+      <td class="nowrap">${mtg(l)}</td>
+      <td><span class="fl-at a-${atCls(l)}">${esc(l.atLabel.replace(/^Deal open — .*/, "Deal open").replace(/^Met — /, "Met · "))}</span></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+function groupLeadsHtml(stats, grp) {
+  const { title, order, labels } = govItems(stats, grp);
+  const portalId = "25516403";
+  const loadingKeys = [], errors = [], noSource = [], all = [];
+  for (const k of order) {
+    const r = groupLeadRows(k);
+    if (r.none) { noSource.push(k); continue; }
+    if (r.loading) { loadingKeys.push(k); continue; }
+    if (r.error) errors.push(`${labels[k]}: ${r.error}`);
+    for (const l of r.rows) all.push({ ...l, camp: k, key: ldnKey(l.filledAt) });
+  }
+  const [from, to] = govRange();
+  const rows = all.filter((r) => (!from || r.key >= from) && (!to || r.key <= to)).sort((a, b) => a.filledAt.localeCompare(b.filledAt));
+  const rangeTxt = govRangeTxt(from, to);
+  const status = `${loadingKeys.length ? `<p class="sub warn-t">Still loading: ${loadingKeys.map((k) => esc(labels[k])).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}${noSource.length ? `<p class="sub">No lead form set up yet for ${noSource.map((k) => esc(labels[k])).join(", ")}.</p>` : ""}`;
+  const legend = `<div class="gov-legend">${order.map((k, i) => { const n = rows.filter((r) => r.camp === k).length; return `<span class="${n ? "" : "off"}"><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(labels[k])} <b>${n}</b></span>`; }).join("")}</div>`;
+  const booked = rows.filter(LEAD_STAT[1][1]).length;
+  const tiles = LEAD_STAT.map(([l, f, c], i) => [l, rows.filter(f).length + (i === 1 && rows.length ? `<span class="gov-pct">${pctOf(booked, rows.length)}</span>` : ""), c === "pos" ? "done" : c]);
+  const top = `<section class="card">
+    ${govHeadHtml(grp, title, "leads", `${esc(rangeTxt)} · everyone who filled in a ${title} campaign form, by the day they first filled it in, and what's happened since. Click a day to list just that day.`)}
+    ${govControlsHtml()}${status}
+    ${!all.length ? `<div class="empty-state">${loadingKeys.length ? "Loading leads…" : "No leads yet."}</div>` : `
+    <div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div>
+    ${rows.length ? govChartHtml(rows, order, labels, from, to, "lead") + legend : `<div class="empty-state">No leads in this period.</div>`}`}
+  </section>`;
+  if (!rows.length) return top;
+  const byCamp = `<section class="card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Leads by the day they filled the form in; a meeting or deal counts whenever it happened after that. Click a campaign to open it.</p>${leadTableHtml(rows, order, labels, "All " + title)}</section>`;
+  const thisMon = keyMon(ldnKey(Date.now())), t = ldnKey(Date.now());
+  let detail;
+  if (gov.view === "weeks") {
+    const weeks = [...new Set(rows.map((r) => keyMon(r.key)))].sort().reverse();
+    detail = `<section class="card"><h2>Week by week</h2><p class="sub">Newest week first. Open a week to see each lead.</p>${weeks.map((w) => {
+      const wr = rows.filter((r) => keyMon(r.key) === w);
+      return `<div class="gov-week"><h3>${keyFmt(w, { day: "numeric", month: "short" })} – ${keyFmt(keyAdd(w, 6), { day: "numeric", month: "short" })}${w === thisMon ? ` <span class="gov-tag">This week</span>` : ""}<span class="ph-note">${wr.length} lead${wr.length === 1 ? "" : "s"}</span></h3>
+        ${leadTableHtml(wr, order, labels, "All " + title)}
+        <details><summary>Show the ${wr.length} lead${wr.length === 1 ? "" : "s"}</summary>${leadListHtml(wr, order, labels, portalId)}</details></div>`;
+    }).join("")}</section>`;
+  } else {
+    const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows;
+    const days = [...new Set(list.map((r) => r.key))].reverse();
+    detail = `<section class="card"><div class="gov-head"><div><h2>Leads by day</h2><p class="sub">${gov.day ? `Just ${esc(keyFmt(gov.day, { weekday: "long", day: "numeric", month: "short" }))}` : esc(rangeTxt)} · newest day first. Open a day to see each lead; click a name to open them in HubSpot.</p></div>
+      ${gov.day ? `<button class="gov-pill" data-gov-day="">Show all days</button>` : ""}</div>
+      ${days.map((d) => { const dr = list.filter((r) => r.key === d); const bk = dr.filter(LEAD_STAT[1][1]).length;
+        return `<details class="gov-dayrow"${gov.day ? " open" : ""}><summary><b>${esc(keyFmt(d, { weekday: "long", day: "numeric", month: "short" }))}</b>${d === t ? ` <span class="gov-tag">Today</span>` : ""}
+          <span class="gov-daysum">${dr.length} lead${dr.length === 1 ? "" : "s"} · ${bk} booked a meeting</span>
+          <span class="gov-daycamps">${order.map((k, i) => { const n = dr.filter((r) => r.camp === k).length; return n ? `<span><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${n}</span>` : ""; }).join("")}</span></summary>
+          ${leadListHtml(dr, order, labels, portalId)}</details>`; }).join("")}
+    </section>`;
+  }
+  return top + byCamp + detail;
+}
+function groupOverviewHtml(stats, grp) {
+  if (currentGovKind() === "leads") return groupLeadsHtml(stats, grp);
+  const { title, items, order, labels } = govItems(stats, grp);
   const portalId = "25516403";
   const loadingKeys = [], errors = [], seen = new Set(), all = [];
   for (const p of items) {
@@ -1559,17 +1704,13 @@ function groupOverviewHtml(stats, grp) {
   }
   const [from, to] = govRange();
   const rows = all.filter((r) => (!from || r.key >= from) && (!to || r.key <= to)).sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""));
-  const rangeTxt = from && to ? (from === to ? keyFmt(from, { weekday: "long", day: "numeric", month: "short" }) : `${keyFmt(from, { day: "numeric", month: "short" })} – ${keyFmt(to, { day: "numeric", month: "short", year: "numeric" })}`) : from ? `from ${keyFmt(from, { day: "numeric", month: "short" })}` : to ? `up to ${keyFmt(to, { day: "numeric", month: "short" })}` : "All time";
-  const controls = `<div class="gov-controls">
-      <div class="gov-pills">${GOV_PRESETS.map(([k, l]) => `<button class="gov-pill${gov.preset === k ? " on" : ""}" data-gov-preset="${k}">${l}</button>`).join("")}</div>
-      ${gov.preset === "custom" ? `<div class="gov-custom"><input type="date" data-gov-from value="${esc(gov.from)}"> to <input type="date" data-gov-to value="${esc(gov.to)}"></div>` : ""}
-      <div class="gov-views">${[["days", "Day by day"], ["weeks", "Week by week"]].map(([k, l]) => `<button class="gov-pill${gov.view === k ? " on" : ""}" data-gov-view="${k}">${l}</button>`).join("")}</div>
-    </div>`;
+  const rangeTxt = govRangeTxt(from, to);
+  const controls = govControlsHtml();
   const status = `${loadingKeys.length ? `<p class="sub warn-t">Still loading: ${loadingKeys.map((k) => esc(labels[k])).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}`;
   const legend = `<div class="gov-legend">${order.map((k, i) => { const n = rows.filter((r) => r.camp === k).length; return `<span class="${n ? "" : "off"}"><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(labels[k])} <b>${n}</b></span>`; }).join("")}</div>`;
   const tiles = GOV_STAT.map(([l, f, c]) => [l, rows.filter(f).length, c === "pos" ? "done" : c === "neg" ? "neg" : c]);
   const top = `<section class="card">
-    <div class="gov-head"><div><h2>${title} meetings</h2><p class="sub">${esc(rangeTxt)} · every meeting from the ${title} campaigns, by the day it takes place. Click a day to list just that day.</p></div></div>
+    ${govHeadHtml(grp, title, "meetings", `${esc(rangeTxt)} · every meeting from the ${title} campaigns, by the day it takes place. Click a day to list just that day.`)}
     ${controls}${status}
     ${!all.length ? `<div class="empty-state">${loadingKeys.length ? "Loading meetings…" : "No meetings yet."}</div>` : `
     <div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div>
