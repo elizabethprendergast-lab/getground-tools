@@ -465,8 +465,12 @@ const REPORTS = {
         // yet on 26 Oct). First tasks 23 Oct from "Testing | Growth | Black Friday post ad flow -
         // Calls only | 1026". Last year's "#1 | Call | High Priority | Black Friday Stock" tasks
         // don't end in "Core Plans", so they don't match.
-        match: (s) => s.includes("Call | Black Friday |") && s.includes("Core Plans"),
-        namePattern: "Call | Black Friday | 50% off 6 month - Core Plans / Free Company - Core Plans",
+        // From 23 Nov the subjects gained "Active": "Call | Active | Black Friday | 50% off 6 month -
+        // Core Plans" (314 tasks by 30 Nov, which the old "Call | Black Friday |" match missed) and,
+        // from 1 Dec, "Call | Active | Black Friday Ads - Core Plans". Match any of them. The
+        // reengage tab's "Interest:" subjects don't contain "Core Plans", so they stay out.
+        match: (s) => s.includes("Black Friday") && s.includes("Core Plans"),
+        namePattern: "Call | Active | Black Friday | 50% off 6 month - Core Plans / Black Friday Ads - Core Plans",
         searchTerm: "Black Friday",
         context: "Ad leads for the Black Friday offer on Core Plans (50% off for 6 months, or a free company): emails plus call tasks after the post-ad flow. The database re-engagement is its own tab (Black Friday — Reengage).",
         // Verified against real data (2026-10-26): "Black" AND "Friday" AND "Core" AND "Plans" returns
@@ -481,6 +485,26 @@ const REPORTS = {
         // Display only. Sent at the same moment as each #1 task (7 of 7 contacts, 26 Oct). It has
         // no meeting-booking button, so noCampaignEmail stays true (self-booked = "by rep").
         emails: [{ id: 495692031170 }],
+      },
+      {
+        key: "end-of-year",
+        label: "End of Year offer — Ads",
+        // The Black Friday offer ended 1 Dec 2026 and the ads flow (same workflows as Black Friday —
+        // Ads) was switched to the End of Year offer. Subject per the team (2 Dec, none created yet):
+        // "#1 | Call | Active | Core Plans - End of Year offer". Only tasks with this subject count;
+        // earlier tasks keep their Black Friday subject and stay on that tab.
+        match: (s) => s.includes("End of Year offer"),
+        namePattern: "Call | Active | Core Plans - End of Year offer",
+        searchTerm: "End of Year offer",
+        context: "Ad leads for the End of Year offer on Core Plans (follows the Black Friday ads), called by the SDR team.",
+        // Checked 2 Dec: "End" AND "Year" AND "offer" matches no existing task, portal-wide.
+        attributionSearch: { tokens: ["End", "Year", "offer"], ownerFiltered: false },
+        // Same flow and team as Black Friday — Ads, so the same rules.
+        outcomeMatching: "enrollment",
+        campaignRepsOnly: true,
+        campaignRepIds: ["76256251", "1297173186", "29178925", "35666443", "30345554", "30035011"], // Asya, Chey, Yoana, Billy Hunt, Iglesias Ang, Carlos Lam
+        noCampaignEmail: true,
+        meetingsAnyHost: true,
       },
       {
         key: "black-friday-reengage",
@@ -1586,6 +1610,7 @@ const CAMPAIGN_WORKFLOWS = {
   "experiment-epc": ["5096773821"],
   "reengage-property-closed-lost": ["5154829523"],
   "black-friday": ["5161774322", "5163907314"],
+  "end-of-year": ["5161774322", "5163907314"],
   "black-friday-reengage": ["5336168655", "5163907314"],
   "properties-outside": ["5193566402"],
   "rent-anniversary": ["5209072844"],
