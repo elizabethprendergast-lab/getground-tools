@@ -51,6 +51,7 @@ Never send from hello@, info@ or team@.
 | Card padding | 32px 24px |
 | Either side of a divider | 40px |
 | Before "Any questions? Just reply…" | extra 16px |
+| Between "Got a question? Just reply…" and the sign-off name | 36px (own text block, `spaceAfter: 36`) |
 | Below sign-off | **≥64px**, then a **32px** spacer before the footer |
 
 Spacer row: `<td style="height:Npx;line-height:Npx;font-size:1px" class="dm-bg">&nbsp;</td>`
@@ -185,7 +186,7 @@ utm_source=email&utm_medium=gg_hubspot&utm_campaign=<team>_<initiative>_<MMYY>&u
 
 - Disclaimers go **only** in footer module `module_17603721630922` as 12px `<h2 style="font-size:12px;line-height:175%;font-weight:normal">` paragraphs. Never put a T&Cs block in the body.
 - Wording: exact text from the Notion [Required disclaimers](https://app.notion.com/p/2701ded8cfd2801ca104d4999890931d) page.
-- Offer/partner T&Cs are appended to the footer.
+- Offer/partner T&Cs, savings-example assumptions ("based on 3 properties at…", "your figures will vary") and any other small print go in the footer too, as extra 12px paragraphs after the disclaimers, via the spec field `footerNotes` (string or list). **Never put small print under the sign-off or anywhere in the body.**
 - Include every disclaimer that applies and **remove** any that don't (watch for lines cloned from older emails):
 
 | Disclaimer | Include when the email mentions… | Review |
