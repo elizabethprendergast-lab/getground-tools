@@ -382,6 +382,41 @@ const REPORTS = {
         ],
       },
       {
+        key: "reengage-off-platform",
+        label: "Re-engage — Off-platform properties",
+        // Real subject: "Call | Re-engage | Off-platform properties" — no "#N |" prefix: ONE call task
+        // per contact, no #2/#3 follow-ups (call automation fields not set). ~267 tasks created by
+        // API on 3 Dec 2026 for Ryan, Chey, Yoana, Asya and Tristan. "Re-engage"/"Reengage" alone is
+        // shared with other projects, so match the specific phrase only (case-insensitive).
+        match: (s) => /off-platform properties/i.test(s),
+        singleCall: true, // no "#N |" in the title: hides the per-attempt table on the page
+        namePattern: "Call | Re-engage | Off-platform properties",
+        searchTerm: "Off-platform properties",
+        context: "Customers with properties held outside the GetGround platform, called once to re-engage them and move those properties onto a plan.",
+        // Verified 3 Dec (before any tasks existed): "platform" AND "properties" returns 0 tasks
+        // since the sprint start, portal-wide. HubSpot splits hyphenated words into tokens (as with
+        // "Post-webinar" -> "webinar" above), so "Off-platform" is searchable as "platform". Re-check
+        // the dashboard's "other" count once the tasks exist.
+        attributionSearch: { tokens: ["platform", "properties"], ownerFiltered: false },
+        outcomeMatching: "enrollment",
+        campaignRepsOnly: true,
+        campaignRepIds: ["78571230", "1297173186", "29178925", "76256251", "454086197"], // Ryan Welby, Chey Pienaar, Yoana Chung, Asya Wu, Tristan Webel
+        onlyActualReps: true,
+        repNames: { "78571230": "Ryan Welby", "454086197": "Tristan Webel" },
+        // Calls only for now. If a campaign email is added later: list it in `emails: [{ id, label }]`
+        // (display + click attribution, see build-engagement.mjs), or use `campaignEmail: { id, sentAt }`
+        // if the send should open the attribution window — and drop noCampaignEmail. Add any
+        // workflow to CAMPAIGN_WORKFLOWS below.
+        noCampaignEmail: true,
+        meetingsAnyHost: true,
+        // ~267 tasks / contacts: live outcomes + deals will need more than Cloudflare's 50 subrequests
+        // (blank on the live site). Once the tasks exist run
+        //   node beth-reports/scripts/build-snapshot.mjs reengage-off-platform
+        // then uncomment these two lines (the files must exist first, or the cards 502):
+        // outcomesSnapshot: "reengage-off-platform/outcomes-snapshot.v2.json",
+        // dealsSnapshot: "reengage-off-platform/deals-snapshot.v2.json",
+      },
+      {
         key: "reengage-ltd-freemium",
         closed: true, // Moved under "Closed" on the dashboard (14 Oct) — data still computed/shown.
         label: "Reengage — LTD freemium",
@@ -1328,6 +1363,7 @@ async function stats(url, env) {
         closed: !!cfg.closed,
         taskViewQuery: cfg.searchTerm || "",
         taskNamePattern: cfg.namePattern || "",
+        singleCall: !!cfg.singleCall,
         hasEmails: projectEmails(cfg).length > 0,
         tasks: { total: b.total, done: b.done, notDone: b.total - b.done, reps: b.reps, byCallNumber, byMonth, priorityBreakdown, taskRows: b.taskRows || [] },
       };
@@ -1657,6 +1693,7 @@ const CAMPAIGN_WORKFLOWS = {
   "hapi-areas": ["4196785376"],
   "rra-cantonese-webinar": ["5263564020", "5263566032", "4196785376"],
   "plan-close-month-end": ["4196785376"],
+  // "reengage-off-platform": tasks created by API (3 Dec), no workflow yet — add its workflow ID(s) here if one is built.
 };
 // Emails not sent by one of the workflows above (sent by hand / one-off sends).
 const CAMPAIGN_EXTRA_EMAILS = { "reengage-post-webinar-bf": ["506510187755"] };
