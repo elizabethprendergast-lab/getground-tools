@@ -1078,6 +1078,7 @@ export default {
     if (url.pathname === "/api/form-leads") return formLeads(url, env);
     if (url.pathname === "/api/meta-creatives") return metaCreatives(url, env, ctx);
     if (url.pathname === "/api/meta-preview") return metaPreview(url, env);
+    if (url.pathname === "/api/meta-spend") return metaSpend(url, env, ctx);
     if (url.pathname === "/api/watchlist") return TOOLS_LIB.toolsApi(url, env);
     if (url.pathname === "/api/list-sizes") return listSizes(url, env);
     if (url.pathname === "/api/rep-queue") return repQueue(url, env);
@@ -1106,7 +1107,9 @@ function getReport(url) {
 // pages" and silently truncates counts instead of failing loudly — verified this happening
 // (Pack companies read as 3 total instead of 73, Unmigrated as 0 instead of 175) before this
 // fix, with no error surfaced anywhere.
+let HS_CALLS = 0; // diagnostic: HubSpot calls made (form-leads reports it, to watch the 50-subrequest cap)
 async function hsFetch(url, opts, attempt = 0) {
+  HS_CALLS++;
   const r = await fetch(url, opts);
   if (r.status === 429 && attempt < 5) {
     const retryAfterS = Number(r.headers.get("Retry-After")) || 1;
@@ -2566,6 +2569,10 @@ async function dealStageInfo(API, H) {
 // deal plainly predates and is unrelated to that sequence, yet the first version of this
 // endpoint (no date check at all) counted it anyway.
 const PLANS_PIPELINE_ID = "1882997999";
+// New Build | Direct (Property, Adam 3 Dec): stages in order; "reached" = furthest stage the deal ever entered
+// (from hs_v2_date_entered_*), so a deal that skipped a stage or later went Closed lost still counts.
+const NB_DIRECT_ID = "42285537";
+const NB_STAGES = ["115740887", "115740888", "287701699", "115740890", "4197194965", "115740891", "259281106", "115771368", "195324645", "195324646", "115771369", "4954943714", "428063480"]; // Nurture … Property Completed (Closed lost left out)
 const PLANS_CLOSED_WON_STAGE_ID = "2561311959";
 // Shared with outcomes() (enrollment-matched projects) so its "Closed won" rows use exactly
 // the Deals card's rule.
@@ -3415,6 +3422,32 @@ async function metaPreview(url, env) {
   if (!src) return json({ error: "no preview" }, 502);
   return json({ src: src.replace(/&amp;/g, "&"), width: w, height: h });
 }
+// /api/meta-spend?since=&until= — Ads Overview (3 Dec): Meta spend per campaign per day, so the page
+// can match it to our campaigns by name (and split Black Friday / End of Year by date). Read-only.
+async function metaSpend(url, env, ctx) {
+  if (!env.META_TOKEN) return json({ error: "META_TOKEN not set" }, 500);
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "";
+  if (!day.test(since) || !day.test(until) || since > until) return json({ error: "since/until required (YYYY-MM-DD)" }, 400);
+  const cacheKey = new Request(`https://cache.local/meta-spend/v1/${since}/${until}`);
+  if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  try {
+    const H = { Authorization: `Bearer ${env.META_TOKEN}` };
+    let u = `https://graph.facebook.com/v21.0/${META_AD_ACCOUNT}/insights?${new URLSearchParams({ level: "campaign", time_increment: "1", time_range: JSON.stringify({ since, until }), fields: "campaign_id,campaign_name,spend,impressions,clicks,actions", limit: "500" })}`;
+    const rows = [];
+    for (let i = 0; u && i < 20; i++) {
+      const d = await (await fetch(u, { headers: H })).json();
+      if (d.error) throw new Error(d.error.message || "Meta API error");
+      for (const r of d.data || []) rows.push({ date: r.date_start, campaign: r.campaign_name, campaignId: r.campaign_id, spend: Number(r.spend || 0),
+        metaLeads: Number(((r.actions || []).find((a) => a.action_type === "lead") || {}).value || 0) });
+      u = d.paging && d.paging.next;
+    }
+    const res = json({ generatedAt: new Date().toISOString(), since, until, rows });
+    const cached = new Response(res.clone().body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, cached)); else await caches.default.put(cacheKey, cached);
+    return res;
+  } catch (e) { return json({ error: String(e.message || e) }, 502); }
+}
 async function metaCreatives(url, env, ctx) {
   if (!env.META_TOKEN) return json({ error: "META_TOKEN not set" }, 500);
   const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -3500,6 +3533,7 @@ async function formLeads(url, env) {
   const API = "https://api.hubapi.com";
   const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
   const forms = (url.searchParams.get("forms") || "").split(",").filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 3);
+  HS_CALLS = 0;
   const sinceMs = Date.parse(`${url.searchParams.get("since") || ""}T00:00:00Z`) || 0;
   // ?until=YYYY-MM-DD (exclusive): same forms, different offer from that day (Black Friday -> End of Year ads, 2 Dec).
   const untilMs = Date.parse(`${url.searchParams.get("until") || ""}T00:00:00Z`) || Infinity;
@@ -3530,11 +3564,26 @@ async function formLeads(url, env) {
   if (noExport.length) {
     if (!conv) return json({ error: "lead-ad form: conv required" }, 400);
     const seenC = new Set(); // a contact can come back from both searches
-    for (const prop of ["recent_conversion_event_name", "first_conversion_event_name"]) {
+    // (a) latest conversion is this lead form (catches older, non-ads contacts who just filled it);
+    // (b) Meta-sourced contacts who converted since `since` (3 Dec: a Black Friday buyer was missed because
+    //     they filled another form the next day, so neither their first nor latest conversion said "BlackFriday").
+    const since = new Date(sinceMs).toISOString();
+    // ?bounded=1 (high-volume forms, e.g. the MQL Company Guide, ~900 leads a month): both searches are
+    // fenced by date on both sides so they stay under HubSpot's 10,000-result search cap; call it per
+    // half-month window. Misses only returning contacts whose latest conversion was something else.
+    const until = Number.isFinite(untilMs) ? new Date(untilMs).toISOString() : null;
+    const win = (prop) => [{ propertyName: prop, operator: "GTE", value: since }].concat(until ? [{ propertyName: prop, operator: "LT", value: until }] : []);
+    const searches = url.searchParams.get("bounded") === "1" ? [
+      [{ propertyName: "first_conversion_event_name", operator: "CONTAINS_TOKEN", value: `*${conv}*` }, ...win("createdate")],
+      [{ propertyName: "recent_conversion_event_name", operator: "CONTAINS_TOKEN", value: `*${conv}*` }, ...win("recent_conversion_date")],
+    ] : [
+      [{ propertyName: "recent_conversion_event_name", operator: "CONTAINS_TOKEN", value: `*${conv}*` }, { propertyName: "lastmodifieddate", operator: "GTE", value: since }],
+      [{ propertyName: "hs_analytics_source", operator: "EQ", value: "PAID_SOCIAL" }, { propertyName: "recent_conversion_date", operator: "GTE", value: since }],
+    ];
+    for (const filters of searches) {
       let after;
       do {
-        const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters: [
-          { propertyName: prop, operator: "CONTAINS_TOKEN", value: `*${conv}*` }, { propertyName: "lastmodifieddate", operator: "GTE", value: new Date(sinceMs).toISOString() }] }],
+        const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters }],
           properties: ["email", "hs_calculated_form_submissions"], limit: 200, ...(after ? { after } : {}) }) });
         for (const r of j.results || []) {
           const em = String(r.properties.email || "").trim().toLowerCase();
@@ -3566,7 +3615,7 @@ async function formLeads(url, env) {
   const mp = await batchRead(API, H, "meetings", [...new Set(Object.values(mOf).flat())], ["hs_meeting_title", "hs_createdate", "hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome", "hs_meeting_source"]);
   // 4. Deals created on/after the first fill (a failed deals read leaves deals empty, not a 500).
   let dOf = {}, dp = {}, stageInfo = { pipelines: {}, stages: {} }, dealsError = null;
-  try { dOf = await assoc("deals"); dp = await batchRead(API, H, "deals", [...new Set(Object.values(dOf).flat())], ["dealname", "dealstage", "pipeline", "createdate", "closedate"]); stageInfo = await dealStageInfo(API, H); }
+  try { dOf = await assoc("deals"); dp = await batchRead(API, H, "deals", [...new Set(Object.values(dOf).flat())], ["dealname", "dealstage", "pipeline", "createdate", "closedate", "amount", "plans___product_type", ...NB_STAGES.map((id) => `hs_v2_date_entered_${id}`)]); stageInfo = await dealStageInfo(API, H); }
   catch (e) { dealsError = String(e.message || e).slice(0, 200); }
   const owners = {};
   try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
@@ -3584,7 +3633,10 @@ async function formLeads(url, env) {
           selfBooked: m.hs_meeting_source === "MEETINGS_PUBLIC" }; });
     const deals = (dOf[id] || []).map((d) => dp[d] && { id: d, ...dp[d] }).filter((d) => d && Date.parse(d.createdate) >= from)
       .map((d) => { const st = stageInfo.stages[d.dealstage] || {};
-        return { id: d.id, name: d.dealname, createdate: d.createdate, pipeline: stageInfo.pipelines[d.pipeline] || d.pipeline, stage: st.label || d.dealstage, status: isClosedPlansDeal(d) || st.won ? "won" : st.lost ? "lost" : "open" }; });
+        return { id: d.id, name: d.dealname, createdate: d.createdate, pipeline: stageInfo.pipelines[d.pipeline] || d.pipeline, stage: st.label || d.dealstage, status: isClosedPlansDeal(d) || st.won ? "won" : st.lost ? "lost" : "open",
+          // For the Ads Overview (3 Dec): Plans pipeline flag, Core/Complete, deal amount, close date.
+          plans: d.pipeline === PLANS_PIPELINE_ID, product: d.plans___product_type || "", amount: Number(d.amount) || 0, closedate: d.closedate || "",
+          nb: d.pipeline === NB_DIRECT_ID, nbReach: d.pipeline === NB_DIRECT_ID ? Math.max(NB_STAGES.indexOf(d.dealstage), ...NB_STAGES.map((id, i) => (d[`hs_v2_date_entered_${id}`] ? i : -1))) : -1 }; });
     // Where they're at: furthest step reached.
     const won = deals.find((d) => d.status === "won"), open = deals.find((d) => d.status === "open"), last = meetings[meetings.length - 1];
     const at = won ? ["won", `Closed won — ${won.stage}`] : open ? ["deal", `Deal open — ${open.stage}`] : deals.length ? ["lost", "Deal lost"]
@@ -3595,7 +3647,7 @@ async function formLeads(url, env) {
   });
   const order = { won: 0, deal: 1, upcoming: 2, met: 3, noshow: 4, lost: 5, none: 6 };
   leads.sort((a, b) => order[a.at] - order[b.at] || b.filledAt.localeCompare(a.filledAt));
-  return json({ generatedAt: new Date().toISOString(), forms, since: url.searchParams.get("since"), submissions, dealsError,
+  return json({ generatedAt: new Date().toISOString(), forms, since: url.searchParams.get("since"), submissions, dealsError, hubspotCalls: HS_CALLS,
     totals: { leads: leads.length, withMeeting: leads.filter((l) => l.meetings.length).length, meetings: leads.reduce((n, l) => n + l.meetings.length, 0),
       selfBooked: leads.reduce((n, l) => n + l.meetings.filter((m) => m.selfBooked).length, 0),
       withDeal: leads.filter((l) => l.deals.length).length, deals: leads.reduce((n, l) => n + l.deals.length, 0), won: leads.filter((l) => l.at === "won").length }, leads });

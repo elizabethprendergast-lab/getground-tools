@@ -427,12 +427,12 @@
   details.closed-list summary { color: var(--text-secondary); }
 
   /* Section identity (18 Nov): Campaigns = teal overview, Call tasks = purple task detail. */
-  body[data-sec="campaigns"], body[data-sec="creatives"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
+  body[data-sec="campaigns"], body[data-sec="creatives"], body[data-sec="ads"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   body[data-sec="calls"], body[data-sec="reps"] { --sec: var(--purple); --sec-ink: var(--purple); --sec-soft: var(--purple-soft); }
   body[data-sec="home"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   .tabs a.on { color: var(--sec-ink); border-bottom-color: var(--sec); }
   body[data-sec="calls"] header, body[data-sec="reps"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--purple) 5%, var(--surface-1))); }
-  body[data-sec="campaigns"] header, body[data-sec="creatives"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
+  body[data-sec="campaigns"] header, body[data-sec="creatives"] header, body[data-sec="ads"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
   /* Sub-nav groups as separate boxes. */
   .subnav { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px 0 14px; }
   .sub-group { display: flex; flex-direction: column; gap: 8px; align-items: stretch; background: var(--surface-1); border: 1px solid var(--border); border-top: 3px solid var(--sec); border-radius: 12px; padding: 10px 12px 12px; }
@@ -449,13 +449,13 @@
   .acq-go { font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
   a.acq-lbl.on .acq-go, a.acq-lbl:hover .acq-go { color: var(--sec-ink); }
   /* Platform / Property meetings overview (2 Dec) */
-  :root { --camp-1: #257de0; --camp-2: #f47230; --camp-3: #00b894; --camp-4: #f2a600; --camp-5: #ee7fac; --camp-6: #008a17; --camp-7: #6a4ce2; }
-  @media (prefers-color-scheme: dark) { :root { --camp-1: #338ced; --camp-2: #e76624; --camp-3: #00a888; --camp-4: #d28e05; --camp-5: #e24d8b; --camp-6: #0aac23; --camp-7: #9887ef; } }
+  :root { --camp-1: #257de0; --camp-2: #f47230; --camp-3: #00b894; --camp-4: #f2a600; --camp-5: #ee7fac; --camp-6: #008a17; --camp-7: #6a4ce2; --camp-8: #ec4647; }
+  @media (prefers-color-scheme: dark) { :root { --camp-1: #338ced; --camp-2: #e76624; --camp-3: #00a888; --camp-4: #d28e05; --camp-5: #e24d8b; --camp-6: #0aac23; --camp-7: #9887ef; --camp-8: #eb6263; } }
   .gov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; flex: none; }
   .gov-dot.c1, .gov-seg.c1 { background: var(--camp-1); } .gov-dot.c2, .gov-seg.c2 { background: var(--camp-2); }
   .gov-dot.c3, .gov-seg.c3 { background: var(--camp-3); } .gov-dot.c4, .gov-seg.c4 { background: var(--camp-4); }
   .gov-dot.c5, .gov-seg.c5 { background: var(--camp-5); } .gov-dot.c6, .gov-seg.c6 { background: var(--camp-6); }
-  .gov-dot.c7, .gov-seg.c7 { background: var(--camp-7); }
+  .gov-dot.c7, .gov-seg.c7 { background: var(--camp-7); } .gov-dot.c8, .gov-seg.c8 { background: var(--camp-8); }
   .gov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .gov-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 4px 0 18px; }
   .gov-pills, .gov-views { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -474,6 +474,84 @@
   .gov-chart { display: flex; align-items: flex-end; gap: 10px; padding: 8px 0 0; border-bottom: 1px solid var(--baseline); overflow-x: auto; }
   .gov-bar { flex: 1 1 0; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 6px 2px 0; border-radius: 10px 10px 0 0; cursor: pointer; font: inherit; color: var(--text-primary); }
   .gov-bar:hover, .gov-bar.sel { background: var(--sec-soft); }
+  /* Ads Overview (3 Dec) */
+  .ao-page .card h2 { margin: 0 0 4px; }
+  .ao-page .card > .sub { margin: 0 0 14px; }
+  .ao-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .ao-titlebox { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .ao-titlebox h2 { margin: 0; font-size: 22px; }
+  .ao-meta { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
+  .ao-meta b { color: var(--text-secondary); font-weight: 600; }
+  .ao-presets { margin: 10px 0 4px; }
+  .ao-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 14px; }
+  .ao-filters .ao-presets { margin: 0; }
+  .ao-dd { position: relative; }
+  .ao-dd summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-1); font-size: 13px; font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+  .ao-dd summary::-webkit-details-marker { display: none; }
+  .ao-dd[open] summary, .ao-dd summary:hover { border-color: var(--sec); }
+  .ao-dd-l { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .ao-dd-c { font-size: 11px; color: var(--text-muted); }
+  .ao-dd-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 260px; max-height: 340px; overflow: auto; padding: 6px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.14); }
+  .ao-dd-menu label { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  .ao-dd-menu label:hover { background: var(--page-plane); }
+  .ao-dd-menu .gov-dot { margin: 0; }
+  .ao-dd-all { border-bottom: 1px solid var(--gridline); border-radius: 8px 8px 0 0 !important; margin-bottom: 4px; font-weight: 600; }
+  .ao-h { margin: 22px 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .ao-h0 { margin-top: 0; }
+  .ao-grid { display: grid; gap: 10px; }
+  .ao-g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ao-g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ao-g6 .ao-v { font-size: clamp(18px, 1.9vw, 25px); }
+  .ao-g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 980px) { .ao-g4, .ao-g5, .ao-g6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .ao-g4, .ao-g5, .ao-g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ao-tile { display: grid; grid-template-rows: 30px auto 30px; align-items: start; gap: 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(180deg, var(--surface-1), var(--page-plane)); min-width: 0; }
+  .ao-l { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ao-v { font-family: var(--head-font); font-size: clamp(20px, 2.2vw, 28px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary); }
+  .ao-v.bad { color: var(--critical); }
+  .ao-s { font-size: 11.5px; color: var(--text-muted); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ao-dates { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-left: auto; }
+  .ao-dates label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .ao-dates input { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); }
+  .ao-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .ao-tiles .stat-tile .sub2 { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .ao-tiles .value.bad { color: var(--critical); }
+  .ao-chart { display: flex; align-items: flex-end; gap: 10px; padding: 10px 4px 0; border-bottom: 1px solid var(--baseline); overflow-x: auto; }
+  .ao-wk { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+  .ao-bars { display: flex; align-items: flex-end; gap: 3px; height: 190px; }
+  .ao-bar { width: clamp(8px, 2.2vw, 26px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .ao-bar span { font-size: 11px; font-weight: 700; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+  .ao-bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; min-height: 2px; }
+  .ao-x { font-size: 11px; color: var(--text-secondary); padding: 8px 0; text-align: center; line-height: 1.35; }
+  .ao-k1 { background: var(--camp-1); } .ao-k2 { background: var(--camp-3); } .ao-k3 { background: var(--camp-4); } .ao-k4 { background: var(--camp-5); }
+  .ao-table { font-size: 13px; width: 100%; }
+  .ao-table th, .ao-table td { padding-left: 4px; padding-right: 4px; } .ao-table th { font-size: 11px; white-space: normal; }
+  .ao-table td.camp { white-space: normal; min-width: 120px; }
+  .ao-trends { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  @media (max-width: 980px) { .ao-trends { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .ao-trends { grid-template-columns: 1fr; } }
+  .ao-trend { border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 6px; }
+  .ao-trend h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ao-trend .ao-tick { font-size: 13px; }
+  .ao-svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .ao-grid { stroke: var(--gridline); stroke-width: 1; }
+  .ao-tick { font-size: 10px; fill: var(--text-muted); }
+  .ao-line { fill: none; stroke: var(--camp-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ao-dot { fill: var(--camp-1); stroke: var(--surface-1); stroke-width: 2; cursor: default; }
+  .ao-line2 { stroke: var(--camp-7); } .ao-dot2 { fill: var(--camp-7); }
+  .ao-base { stroke: var(--baseline); stroke-width: 1; } .ao-ptitle { font-weight: 700; }
+  .ao-svg rect.ao-k5 { fill: var(--camp-2); } .ao-svg rect.ao-k6 { fill: var(--camp-6); } .gov-dot.ao-k5 { background: var(--camp-2); } .gov-dot.ao-k6 { background: var(--camp-6); }
+  .ao-svg rect.ao-k1 { fill: var(--camp-1); } .ao-svg rect.ao-k2 { fill: var(--camp-3); } .ao-svg rect.ao-k3 { fill: var(--camp-4); } .ao-svg rect.ao-k4 { fill: var(--camp-5); }
+  .ao-spendcard .ao-bars { height: 140px; }
+  .ao-hit { fill: transparent; cursor: crosshair; }
+  .ao-hit.on { fill: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+  .ao-wk[data-tip] { cursor: crosshair; border-radius: 8px; }
+  .ao-wk[data-tip]:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+  #ao-tip { position: fixed; z-index: 200; display: none; pointer-events: none; max-width: 300px; padding: 8px 11px; border-radius: 9px; background: var(--text-primary); color: var(--surface-1); font-size: 12.5px; line-height: 1.5; box-shadow: 0 6px 20px rgba(0,0,0,.25); font-variant-numeric: tabular-nums; }
+  #ao-tip b { display: block; font-weight: 700; margin-bottom: 2px; }
+  .ao-svg .ao-dot, .ao-svg .ao-line, .ao-svg rect:not(.ao-hit) { pointer-events: none; }
+  .ao-ytick { font-size: 12px; } .ao-val { font-size: 12px; font-weight: 700; fill: var(--text-primary); } .ao-xl { font-size: 12px; fill: var(--text-secondary); }
+  .ao-note { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
   /* Creatives tab (3 Dec) */
   .cr-controls { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 18px; }
   .cr-controls > div { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
@@ -1449,6 +1527,7 @@ function homeRowHtml(p, sec) {
 function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
+    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
     if (sec.key === "campaigns") {
@@ -1463,6 +1542,7 @@ function landingHtml(stats) {
     return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=${sec.key}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${rows || '<p class="sub">Nothing live.</p>'}</section>`;
   };
   const hero = (sec) => {
+    if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
     if (sec.key === "campaigns") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=campaigns"><div class="k">${sec.label}</div><div class="v">${initiativesList(stats).length}</div><div class="s">live campaigns</div></a>`;
@@ -1539,7 +1619,7 @@ function govRange() {
   }
 }
 // Campaign colours: fixed slot per campaign in the row's order (validated, light + dark).
-const GOV_SLOTS = 7;
+const GOV_SLOTS = 8;
 const GOV_STAT = [
   ["Meetings", () => true, ""],
   ["Upcoming", (r) => r.status === "Upcoming", ""],
@@ -1635,18 +1715,32 @@ const LEAD_SOURCES = {
   "black-friday": { forms: BF_LEAD_FORMS, conv: "BlackFriday", since: "2026-10-15", until: "2026-12-02", formName: "Black Friday Meta lead forms (to 1 Dec)" },
   "end-of-year": { forms: BF_LEAD_FORMS, conv: "BlackFriday", since: "2026-12-02", formName: "Same Meta lead forms, End of Year offer (from 2 Dec)" },
   // Meta_Property_Form + _v2 (created 26 Nov), behind the "New Meta Form BTL" call tasks.
+  // Ads Overview only (3 Dec): Meta "VSL TEST" campaign's lead form (created 27 Oct) — not a call-task campaign.
+  "meta-vsl-test": { forms: ["b8eb17a4-bdab-4901-a0ef-1ad6c5693c96"], conv: "Meta_VSL_FORM", since: "2026-10-27", formName: "Meta_VSL_FORM" },
   "new-meta-form-btl": { forms: ["b725cb05-be67-4e65-9078-e3d3061e91d9", "e8d88ef5-f96f-461e-864d-ec1f1f1bc462"], conv: "Meta_Property_Form", since: "2026-11-26", formName: "Meta_Property_Form (+ v2)" },
 };
+// MQL — Company Guide (Meta "META | SLG | MQL", lead form META_Company_Guide): ~900 leads a month, so it's
+// fetched in half-month windows (bounded search), only for the windows the chosen dates touch (Adam, 3 Dec: counts as Property).
+const MQL_FORM = "2e9efe1a-5efa-4fde-b783-bb1eae078b7b";
+function mqlWindows(from, to) {
+  const out = [];
+  for (let a = "2026-10-01"; a <= to; ) {
+    const b = a.slice(8) === "01" ? a.slice(0, 8) + "16" : keyAdd(keyMEnd(a), 1);
+    if (keyAdd(b, -1) >= from) { const k = `mql-${a}`; LEAD_SOURCES[k] = LEAD_SOURCES[k] || { forms: [MQL_FORM], conv: "META_Company_Guide", since: a, until: b, bounded: true, formName: "META_Company_Guide" }; out.push(k); }
+    a = b;
+  }
+  return out;
+}
 const leadSourceOf = (k) => LEAD_SOURCES[k] || FORM_LEADS[k];
 const govLeads = {}; // url -> payload (undefined = loading)
 const currentGovKind = () => { const v = new URLSearchParams(location.search).get("show"); return v === "leads" || v === "deals" ? v : "meetings"; };
 function groupLeadRows(key) {
   const cfg = leadSourceOf(key);
   if (!cfg) return { none: true, rows: [] };
-  const url = `/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}${cfg.until ? `&until=${cfg.until}` : ""}${cfg.conv ? `&conv=${cfg.conv}` : ""}`;
+  const url = `/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}${cfg.until ? `&until=${cfg.until}` : ""}${cfg.conv ? `&conv=${cfg.conv}` : ""}${cfg.bounded ? "&bounded=1" : ""}`;
   if (!(url in govLeads)) {
     govLeads[url] = undefined;
-    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup()) render(); });
+    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup() || isAdsOv()) render(); });
   }
   const d = govLeads[url];
   if (d === undefined) return { loading: true };
@@ -1740,6 +1834,272 @@ function groupLeadsHtml(stats, grp) {
   }
   return top + byCamp + detail;
 }
+// ---- Ads Overview (Adam, 3 Dec) -----------------------------------------------------------------
+// A cohort view per scope (Platform / Property): leads who filled a campaign form in the chosen dates,
+// and what those leads did since (booked, Plans deal created, closed won) — against the Meta spend
+// in the same dates, matched to our campaigns by Meta campaign name.
+const isAdsOv = () => new URLSearchParams(location.search).get("section") === "ads";
+let ao = { preset: "week", from: "", to: "", scope: "platform", sel: { platform: [], property: [] } }; // sel = picked campaigns (empty = all)
+const AO_PRESETS = [["week", "This week"], ["lastweek", "Last week"], ["month", "This month"], ["lastmonth", "Last month"], ["30d", "Last 30 days"], ["all", "Since campaigns started"], ["custom", "Custom"]];
+// Ads weeks run Saturday → Friday (Adam, 3 Dec).
+const keySat = (k) => keyAdd(k, -((keyDow(k) + 2) % 7));
+function aoRange() {
+  const t = ldnKey(Date.now()), sat = keySat(t);
+  switch (ao.preset) {
+    case "week": return [sat, t];
+    case "lastweek": return [keyAdd(sat, -7), keyAdd(sat, -1)];
+    case "month": return [keyM1(t), t];
+    case "lastmonth": { const p1 = keyM1(keyAdd(keyM1(t), -1)); return [p1, keyMEnd(p1)]; }
+    case "30d": return [keyAdd(t, -29), t];
+    case "all": return ["2026-10-15", t];
+    default: return [ao.from || sat, ao.to || t];
+  }
+}
+// Meta campaign name (+ day, for Black Friday → End of Year on 2 Dec) → our campaign key.
+function metaCampKey(name, date) {
+  const n = name || "";
+  if (/Black Friday/i.test(n)) return date < "2026-12-02" ? "black-friday" : "end-of-year";
+  if (/Lettings Calc/i.test(n)) return "lettings-saving";
+  if (/Lettings VSL/i.test(n)) return "lettings-saving-vsl";
+  if (/\| Calc \|/i.test(n)) return "landlord-savings-calculator";
+  if (/Accounting VSL/i.test(n)) return "accounting-vsl";
+  if (/Unprofi/i.test(n)) return "unprofitable-landlord";
+  if (/Property \| SLG \| Lead Forms/i.test(n)) return "new-meta-form-btl";
+  if (/Should get limited/i.test(n)) return "ltd-company-btl-lm";
+  if (/Best Budget/i.test(n)) return "best-budget-btl";
+  if (/Best Setup/i.test(n)) return "best-setup-btl";
+  if (/Time Poor/i.test(n)) return "hands-free-property";
+  if (/VSL TEST/i.test(n)) return "meta-vsl-test";
+  if (/\| MQL \|/i.test(n)) return "mql";
+  return null;
+}
+const aoSpend = {}; // url -> payload
+const money = (n) => n == null || !isFinite(n) ? "–" : "£" + n.toLocaleString("en-GB", n >= 1000 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneyT = (n) => n != null && isFinite(n) && n >= 100 ? money0(n) : money(n); // tiles: pence only under £100
+const money0 = (n) => n == null || !isFinite(n) ? "–" : "£" + Math.round(n).toLocaleString("en-GB");
+const per = (spend, n) => n ? spend / n : null;
+function aoAgg(rows, spend) {
+  const booked = rows.filter((l) => l.meetings.length > 0);
+  const self = booked.filter((l) => l.meetings.some((m) => m.selfBooked)).length;
+  // Deals created = every pipeline (Adam, 3 Dec: "25 platform deals open"); closes / revenue stay Plans (Core / Complete).
+  const allDeals = rows.flatMap((l) => l.deals);
+  const deals = allDeals.filter((d) => d.plans);
+  const won = deals.filter((d) => d.status === "won");
+  const core = won.filter((d) => /core/i.test(d.product)), comp = won.filter((d) => /complete/i.test(d.product));
+  const rev = won.reduce((n, d) => n + d.amount, 0);
+  return { leads: rows.length, booked: booked.length, self, rep: booked.length - self, deals: allDeals.length, plansDeals: deals.length,
+    openDeals: allDeals.filter((d) => d.status === "open").length, otherWon: allDeals.filter((d) => !d.plans && d.status === "won").length, closed: won.length, closers: new Set(won.map((d) => d.id)).size,
+    core: core.length, coreRev: core.reduce((n, d) => n + d.amount, 0), comp: comp.length, compRev: comp.reduce((n, d) => n + d.amount, 0), rev, spend,
+    cpl: per(spend, rows.length), cpb: per(spend, booked.length), cpd: per(spend, allDeals.length), cpc: per(spend, won.length), roas: spend ? rev / spend : null,
+    // Property: New Build | Direct funnel — furthest stage each deal reached (Strategy 1, Presented 2, Offer 3, Reserved 5, Exchanged 10).
+    ...((nb) => { const r = (i) => nb.filter((d) => d.nbReach >= i).length; const pr = r(2), of = r(3);
+      return { nbDeals: nb.length, strategy: r(1), presented: pr, offer: of, reserved: r(5), exchanged: r(10), cpnb: per(spend, nb.length), cpp: per(spend, pr), cpo: per(spend, of), cpr: per(spend, r(5)) }; })(allDeals.filter((d) => d.nb)) };
+}
+// Small line chart (one series, gaps where the cost is undefined), inline SVG; hover a dot for the value.
+function aoLineSvg(pts, fmt, name = "") {
+  const W = 260, H = 160, L = 52, R = 10, T = 12, B = 28, vals = pts.map((p) => p.v).filter((v) => v != null);
+  if (!vals.length) return `<div class="empty-state" style="padding:30px 0">No data yet</div>`;
+  const max = Math.max(...vals) * 1.1 || 1, n = pts.length;
+  const x = (i) => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), y = (v) => T + (H - T - B) * (1 - v / max);
+  let d = "", pen = false;
+  pts.forEach((p, i) => { if (p.v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)} `; pen = true; });
+  const ticks = [0, max / 2, max].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ao-grid"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" class="ao-tick">${fmt(v)}</text>`).join("");
+  const xl = pts.map((p, i) => (n <= 6 || i % Math.ceil(n / 6) === 0) ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="ao-tick">${esc(p.short)}</text>` : "").join("");
+  const dots = pts.map((p, i) => p.v == null ? "" : `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" class="ao-dot"/>`).join("");
+  // Hover columns: the whole width of each week is a target, not just the dot.
+  const half = n === 1 ? (W - L - R) / 2 : (W - L - R) / (n - 1) / 2;
+  const hits = pts.map((p, i) => `<rect x="${Math.max(L - 4, x(i) - half)}" y="${T}" width="${Math.min(half * 2, W)}" height="${H - T - B}" class="ao-hit" data-tip="${esc(`${p.label}\n${name}: ${p.v == null ? "no data (nothing to divide by)" : fmt(p.v)}${p.extra ? "\n" + p.extra : ""}`)}"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img">${ticks}${hits}<path d="${d}" class="ao-line"/>${dots}${xl}</svg>`;
+}
+// Daily: count bars (leads / booked / deals / closed, by the lead's first-fill day) on top, cost per
+// lead underneath on the same days — two panels, one x axis, so £ and counts never share a y axis.
+function aoDailySvg(days, names = ["Leads", "Booked", "Deals", "Closed"]) {
+  const n = days.length; if (!n) return "";
+  const W = 1000, L = 44, R = 10, slot = (W - L - R) / n, H1 = 190, H2 = 110, gap = 18, B = 34, H = H1 + gap + H2 + B;
+  const maxC = Math.max(1, ...days.flatMap((d) => d.v)), cpls = days.map((d) => d.cpl).filter((v) => v != null), maxL = (Math.max(1, ...cpls)) * 1.1;
+  const m = names.length, bw = Math.max(1.2, Math.min(9, slot / (m + 1.2)));
+  const yC = (v) => 14 + (H1 - 14) * (1 - v / maxC), yL = (v) => H1 + gap + H2 * (1 - v / maxL);
+  const cx = (i) => L + slot * (i + 0.5);
+  let out = "";
+  [0, maxC / 2, maxC].forEach((v) => { out += `<line x1="${L}" x2="${W - R}" y1="${yC(v)}" y2="${yC(v)}" class="ao-grid"/><text x="${L - 6}" y="${yC(v) + 3}" text-anchor="end" class="ao-tick">${Math.round(v)}</text>`; });
+  [0, maxL / 2, maxL].forEach((v) => { out += `<line x1="${L}" x2="${W - R}" y1="${yL(v)}" y2="${yL(v)}" class="ao-grid"/><text x="${L - 6}" y="${yL(v) + 3}" text-anchor="end" class="ao-tick">£${Math.round(v)}</text>`; });
+  out += `<text x="${L}" y="10" class="ao-tick ao-ptitle">Count</text><text x="${L}" y="${H1 + gap - 4}" class="ao-tick ao-ptitle">Cost per lead</text>`;
+  days.forEach((d, i) => {
+    d.v.forEach((v, j) => { const x = cx(i) - bw * m / 2 + j * bw; if (v) out += `<rect x="${x.toFixed(1)}" y="${yC(v).toFixed(1)}" width="${(bw - 0.6).toFixed(1)}" height="${(H1 - yC(v)).toFixed(1)}" rx="1" class="ao-k${j + 1}"></rect>`; });
+    if (d.v[0] && n <= 45) out += `<text x="${cx(i) - bw * (m / 2 - 0.5)}" y="${yC(d.v[0]) - 3}" text-anchor="middle" class="ao-tick">${d.v[0]}</text>`;
+    if (n <= 16 || i % Math.ceil(n / 16) === 0) out += `<text x="${cx(i)}" y="${H - 14}" text-anchor="middle" class="ao-tick">${esc(d.short)}</text>`;
+  });
+  let path = "", pen = false;
+  days.forEach((d, i) => { if (d.cpl == null) { pen = false; return; } path += `${pen ? "L" : "M"}${cx(i).toFixed(1)},${yL(d.cpl).toFixed(1)} `; pen = true; });
+  out += `<path d="${path}" class="ao-line ao-line2"/>` + days.map((d, i) => d.cpl == null ? "" : `<circle cx="${cx(i)}" cy="${yL(d.cpl)}" r="3" class="ao-dot ao-dot2"></circle>`).join("");
+  out += days.map((d, i) => `<rect x="${(L + slot * i).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H1 + gap + H2}" class="ao-hit" data-tip="${esc(`${d.label}\n${names.map((nm, j) => `${nm} ${d.v[j]}`).join(" · ")}\nMeta spend ${money(d.spend)}\nCost per lead ${d.cpl == null ? "– (no leads)" : money(d.cpl)}`)}"/>`).join("");
+  out += `<line x1="${L}" x2="${W - R}" y1="${H1}" y2="${H1}" class="ao-base"/><line x1="${L}" x2="${W - R}" y1="${H1 + gap + H2}" y2="${H1 + gap + H2}" class="ao-base"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="Daily leads, booked, deals, closed and cost per lead">${out}</svg>`;
+}
+// Weekly grouped bars with a y axis (Adam, 3 Dec): leads / booked / deals / closed per Sat–Fri week.
+const niceMax = (v) => { if (v <= 5) return 5; const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
+function aoWeeklySvg(wk, names, labelOf) {
+  const n = wk.length; if (!n) return "";
+  const W = 1000, L = 48, R = 10, T = 22, PH = 220, B = 46, H = T + PH + B, slot = (W - L - R) / n;
+  const top = niceMax(Math.max(1, ...wk.flatMap((x) => x.v))), y = (v) => T + PH * (1 - v / top);
+  const m = names.length, bw = Math.max(3, Math.min(30, slot / (m + 1.4)));
+  let out = "";
+  for (let i = 0; i <= 4; i++) { const v = top * i / 4; out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="${i ? "ao-grid" : "ao-base"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="ao-tick ao-ytick">${Math.round(v).toLocaleString("en-GB")}</text>`; }
+  out += `<text x="12" y="${T + PH / 2}" transform="rotate(-90 12 ${T + PH / 2})" text-anchor="middle" class="ao-tick ao-ytick">Count</text>`;
+  wk.forEach((x, i) => {
+    const cx = L + slot * (i + 0.5), x0 = cx - bw * m / 2;
+    x.v.forEach((v, j) => {
+      const bx = x0 + j * bw;
+      out += `<rect x="${(bx + 1).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${(T + PH - y(v)).toFixed(1)}" rx="3" class="ao-k${j + 1}"/>`;
+      if (bw >= 12 || j === 0) out += `<text x="${(bx + bw / 2).toFixed(1)}" y="${(y(v) - 5).toFixed(1)}" text-anchor="middle" class="ao-tick ao-val">${v}</text>`;
+    });
+    const [a, b] = labelOf(x.w);
+    out += `<text x="${cx}" y="${T + PH + 18}" text-anchor="middle" class="ao-tick ao-xl">${esc(a)}</text><text x="${cx}" y="${T + PH + 34}" text-anchor="middle" class="ao-tick ao-xl">${esc(b)}</text>`;
+    out += `<rect x="${(L + slot * i).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${T + PH}" class="ao-hit" data-tip="${esc(`${a} ${b}\n` + names.map((nm, j) => `${nm}: ${x.v[j]}`).join("\n"))}"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="Weekly leads, booked, deals created and closed">${out}</svg>`;
+}
+function adsOverviewHtml(stats) {
+  const [from, to] = aoRange();
+  const groupTitle = ao.scope === "property" ? "Property" : "Platform";
+  // Meta campaigns with a lead form but no call-task campaign on the dashboard, counted here only.
+  const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [["mql", "MQL — Company Guide"]] };
+  const base = govItems(stats, ao.scope);
+  const order = base.order.concat(AO_EXTRA[ao.scope].map(([k]) => k));
+  const labels = { ...base.labels, ...Object.fromEntries(AO_EXTRA[ao.scope]) };
+  const picked = ao.sel[ao.scope].filter((k) => order.includes(k));
+  const act = picked.length ? order.filter((k) => picked.includes(k)) : order; // campaigns in view
+  // Spend
+  const surl = `/api/meta-spend?since=${from}&until=${to}`;
+  if (!(surl in aoSpend)) { aoSpend[surl] = undefined; fetch(surl).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { aoSpend[surl] = d; if (isAdsOv()) render(); }); }
+  const sd = aoSpend[surl];
+  // Leads (cohort by first form fill)
+  const loading = [], errors = [], all = [];
+  for (const k of act) {
+    for (const src of k === "mql" ? mqlWindows(from, to) : [k]) {
+      const r = groupLeadRows(src);
+      if (r.none) continue;
+      if (r.loading) { if (!loading.includes(k)) loading.push(k); continue; }
+      if (r.error) errors.push(`${labels[k]}: ${r.error}`);
+      for (const l of r.rows) { const key = ldnKey(l.filledAt); if (key >= from && key <= to) all.push({ ...l, camp: k, key }); }
+    }
+  }
+  // Same person in two campaigns' forms counts once (first campaign in the row).
+  const seen = new Set(), rows = all.filter((l) => !seen.has(l.contactId) && seen.add(l.contactId));
+  const spendBy = {}, other = {};
+  let spendTotal = 0;
+  if (sd && !sd.error) for (const r of sd.rows) {
+    const k = metaCampKey(r.campaign, r.date);
+    if (k && act.includes(k)) { spendBy[k] = (spendBy[k] || 0) + r.spend; spendTotal += r.spend; }
+    else if (!k) other[r.campaign] = (other[r.campaign] || 0) + r.spend;
+  }
+  const a = aoAgg(rows, spendTotal);
+  const PROP = ao.scope === "property";
+  // Series for the charts: Platform = leads → booked → deals → closed (plans); Property = leads → booked → presented → offer made (New Build | Direct).
+  const names = PROP ? ["Leads", "Booked", "Deals created", "Strategy", "Presented", "Offer made"] : ["Leads", "Booked", "Deals created", "Closed"];
+  const vals = (x) => PROP ? [x.leads, x.booked, x.nbDeals, x.strategy, x.presented, x.offer] : [x.leads, x.booked, x.deals, x.closed];
+  const pill = (attr, k, l, on) => `<button class="gov-pill${on ? " on" : ""}" ${attr}="${k}">${l}</button>`;
+  const nDays = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+  const fmtD = (k) => keyFmt(k, { weekday: "short", day: "numeric", month: "short" });
+  const head = `<div class="ao-top">
+      <div class="ao-titlebox"><h2>Ads Overview</h2>
+        <div class="gov-kind">${[["platform", "Platform"], ["property", "Property"]].map(([k, l]) => `<a class="${ao.scope === k ? "on" : ""}" href="#" data-ao-scope="${k}">${l}</a>`).join("")}</div></div>
+      <div class="ao-dates"><label>From<input type="date" data-ao-from value="${from}"></label><label>To<input type="date" data-ao-to value="${to}"></label></div>
+    </div>
+    <p class="ao-meta"><b>Showing ${esc(fmtD(from))} – ${esc(fmtD(to))}</b>${to === ldnKey(Date.now()) ? " (to date)" : ""} · ${nDays} day${nDays === 1 ? "" : "s"} · weeks run Sat – Fri</p>
+    <p class="ao-meta">${groupTitle} leads who first filled in a campaign form in these dates · what they've done since, up to now · Meta spend for the same dates</p>
+    <div class="ao-filters">
+      <details class="ao-dd"${ao.ddOpen ? " open" : ""}><summary><span class="ao-dd-l">Campaigns</span> ${picked.length ? (picked.length === 1 ? esc(labels[picked[0]]) : `${picked.length} of ${order.length}`) : `All (${order.length})`}<span class="ao-dd-c">▾</span></summary>
+        <div class="ao-dd-menu">
+          <label class="ao-dd-all"><input type="checkbox" data-ao-camp=""${picked.length ? "" : " checked"}> All campaigns</label>
+          ${order.map((k, i) => `<label><input type="checkbox" data-ao-camp="${k}"${picked.includes(k) ? " checked" : ""}><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(labels[k])}</label>`).join("")}
+        </div></details>
+      <div class="gov-pills ao-presets">${AO_PRESETS.filter(([k]) => k !== "custom").map(([k, l]) => pill("data-ao-preset", k, l, ao.preset === k)).join("")}</div></div>`;
+  const status = `${loading.length ? `<p class="sub warn-t">Still loading leads: ${loading.map((k) => esc(labels[k])).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}${sd === undefined ? `<p class="sub">Loading Meta spend…</p>` : sd && sd.error ? `<p class="sub warn-t">Couldn't load Meta spend: ${esc(sd.error)}</p>` : ""}`;
+  const tile = (l, v, sub2, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub2 || "&nbsp;"}</div></div>`;
+  const pct = (n, d) => d ? (n / d * 100).toFixed(1) + "%" : "–";
+  const row1 = `<div class="ao-grid ao-g5">${tile("Leads", a.leads.toLocaleString())}${tile("Booked appointments", a.booked, `${a.rep} rep · ${a.self} self-booked`)}${tile("Deals created", a.deals, `${a.openDeals} still open · ${a.plansDeals} Plans, ${a.deals - a.plansDeals} other pipelines`)}${tile("Closed", a.closed, `Core / Complete plans${a.otherWon ? ` · +${a.otherWon} other wins` : ""}`, a.closed ? "" : "bad")}${tile("Lead → close rate", pct(a.closed, a.leads), `${pct(a.booked, a.leads)} lead → booked`)}</div>`;
+  // Weekly bars (cohort week = Mon–Sun of the first form fill); one count axis, costs in the tiles/table.
+  const weeks = []; for (let w = keySat(from); w <= to; w = keyAdd(w, 7)) weeks.push(w);
+  const wk = weeks.map((w) => { const rs = rows.filter((r) => keySat(r.key) === w); const x = aoAgg(rs, 0); return { w, v: vals(x) }; });
+  const max = Math.max(1, ...wk.flatMap((x) => x.v));
+  const chart = `<section class="card"><h2>${PROP ? "Leads, booked, deals, strategy, presented and offers" : "Leads, booked, deals created and closed"}</h2><p class="sub">By the week each lead first filled in the form (Saturday – Friday). Costs per step are in the tiles below and the campaign table.</p>
+    <div class="gov-legend">${names.map((n, i) => `<span><span class="gov-dot ao-k${i + 1}"></span>${n}</span>`).join("")}</div>
+    ${aoWeeklySvg(wk, names, (w) => [`${keyFmt(w < from ? from : w, { weekday: "short", day: "numeric", month: "short" })} –`, `${keyFmt(keyAdd(w, 6) > to ? to : keyAdd(w, 6), { weekday: "short", day: "numeric", month: "short" })}${keyAdd(w, 6) > to ? " (so far)" : ""}`])}</section>`;
+  const row2 = `<div class="ao-grid ao-g5">${tile("Cost per lead", moneyT(a.cpl))}${tile("Cost per booked", moneyT(a.cpb))}${tile("Cost per deal created", moneyT(a.cpd))}${tile("Cost per close", moneyT(a.cpc))}${tile("Ad spend", moneyT(a.spend), "Meta")}</div>`;
+  const row3 = `<div class="ao-grid ao-g6">${tile("Core plans sold", a.core)}${tile("Core revenue", money0(a.coreRev))}${tile("Complete plans sold", a.comp)}${tile("Complete revenue", money0(a.compRev))}${tile("Total plan revenue", money0(a.rev), "deal amounts")}${tile("ROAS", a.roas == null ? "–" : a.roas.toFixed(2) + "×", "", a.roas != null && a.roas < 1 ? "bad" : "")}</div>`;
+  // Property rows (Adam, 3 Dec): New Build | Direct, not plans.
+  const row1P = `<div class="ao-grid ao-g6">${tile("Leads", a.leads.toLocaleString())}${tile("Booked appointments", a.booked, `${a.rep} rep · ${a.self} self-booked`)}${tile("Deals created", a.nbDeals, `New Build | Direct · ${a.deals} in all pipelines`)}${tile("Strategy", a.strategy, "reached Strategy or later")}${tile("Property presented", a.presented, "reached Presented or later")}${tile("Offer made", a.offer, `${a.reserved} reserved`)}</div>`;
+  const row2P = `<div class="ao-grid ao-g6">${tile("Cost per lead", moneyT(a.cpl))}${tile("Cost per booked", moneyT(a.cpb))}${tile("Cost per deal", moneyT(a.cpnb), "New Build | Direct")}${tile("Cost per presented", moneyT(a.cpp))}${tile("Cost per offer", moneyT(a.cpo))}${tile("Ad spend", moneyT(a.spend), "Meta")}</div>`;
+  const row3P = `<div class="ao-grid ao-g4">${tile("Property reserved", a.reserved, a.reserved ? `cost per reservation ${money(a.cpr)}` : "")}${tile("Exchanged / completed", a.exchanged)}${tile("Lead → presented", pct(a.presented, a.leads))}${tile("Lead → offer", pct(a.offer, a.leads), `${pct(a.offer, a.presented)} of presented`)}</div>`;
+  const camps = act.map((k) => ({ k, x: aoAgg(rows.filter((r) => r.camp === k), spendBy[k] || 0) })).filter((c) => c.x.leads || c.x.spend);
+  const th = PROP ? ["Spend", "Leads", "CPL", "Booked", "£ / booked", "NB deals", "£ / deal", "Presented", "£ / pres.", "Offer", "£ / offer", "Resv."]
+    : ["Spend", "Leads", "CPL", "Booked", "£ / booked", "Deals", "£ / deal", "Closed", "£ / close", "Revenue", "ROAS"];
+  const line = (x) => (PROP ? [money0(x.spend), x.leads, money0(x.cpl), x.booked, money0(x.cpb), x.nbDeals, money0(x.cpnb), x.presented, money0(x.cpp), x.offer, money0(x.cpo), x.reserved] : [money0(x.spend), x.leads, money0(x.cpl), x.booked, money0(x.cpb), x.deals, money0(x.cpd), x.closed, money0(x.cpc), money0(x.rev), x.roas == null ? "–" : x.roas.toFixed(2) + "×"]).map((v) => `<td class="num">${v}</td>`).join("");
+  const table = `<section class="card"><h2>By campaign</h2><p class="sub">Spend is Meta's, matched by campaign name (Black Friday spend before 2 Dec counts as Black Friday, from 2 Dec as End of Year). ${PROP ? "Deals, presented, offer and reserved = New Build | Direct pipeline." : "Deals = every pipeline; closed and revenue = Core / Complete plans only."}</p>
+    <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table gov-table ao-table"><thead><tr><th>Campaign</th>${th.map((h) => `<th class="num">${h}</th>`).join("")}</tr></thead><tbody>
+    ${camps.map((c) => `<tr><td class="camp"><span class="gov-dot c${order.indexOf(c.k) % GOV_SLOTS + 1}"></span>${esc(labels[c.k])}</td>${line(c.x)}</tr>`).join("")}
+    ${camps.length > 1 ? `<tr class="tot"><td>All ${groupTitle}</td>${line(a)}</tr>` : ""}</tbody></table></div>
+    ${Object.keys(other).length ? `<p class="ao-note">Meta spend in these dates that isn't one of our Platform or Property campaigns (left out of the totals): ${Object.entries(other).sort((x, y) => y[1] - x[1]).filter(([, v]) => v >= 1).map(([n, v]) => `${esc(n)} ${money(v)}`).join(" · ")}.</p>` : ""}</section>`;
+  // Trends (Adam, 3 Dec): weekly cost per step (that week's spend ÷ that week's cohort), and weekly spend.
+  const wSpend = {};
+  if (sd && !sd.error) for (const r of sd.rows) { const k = metaCampKey(r.campaign, r.date); if (k && act.includes(k)) wSpend[keySat(r.date)] = (wSpend[keySat(r.date)] || 0) + r.spend; }
+  const wPts = weeks.map((w) => { const rs = rows.filter((r) => keySat(r.key) === w); return { w, sp: wSpend[w] || 0, x: aoAgg(rs, wSpend[w] || 0) }; });
+  const lab = (w) => `Sat ${keyFmt(w, { day: "numeric", month: "short" })} – Fri ${keyFmt(keyAdd(w, 6), { day: "numeric", month: "short" })}`;
+  const pts = (f, cnt) => wPts.map((p) => ({ v: f(p.x), label: lab(p.w), short: keyFmt(p.w, { day: "numeric", month: "short" }), extra: `Spend ${money(p.sp)} · ${cnt(p.x)}` }));
+  const m0 = (v) => "£" + Math.round(v).toLocaleString("en-GB");
+  const m2 = (v) => money(v);
+  const trend = (t, f, cnt) => `<div class="ao-trend"><h3>${t}</h3>${aoLineSvg(pts(f, cnt), m2, t)}</div>`;
+  const smax = Math.max(1, ...wPts.map((p) => p.sp));
+  const spendChart = `<div class="ao-chart">${wPts.map((p) => `<div class="ao-wk" data-tip="${esc(`${lab(p.w)}\nMeta spend: ${money(p.sp)}\n${p.x.leads} leads · cost per lead ${money(p.x.cpl)}`)}"><div class="ao-bars"><div class="ao-bar" style="width:clamp(18px,5vw,56px)"><span>${m0(p.sp)}</span><i class="ao-k1" style="height:${Math.round(p.sp / smax * 110)}px"></i></div></div><div class="ao-x">${keyFmt(p.w, { day: "numeric", month: "short" })}</div></div>`).join("")}</div>`;
+  const dSpend = {};
+  if (sd && !sd.error) for (const r of sd.rows) { const k = metaCampKey(r.campaign, r.date); if (k && act.includes(k)) dSpend[r.date] = (dSpend[r.date] || 0) + r.spend; }
+  const dayList = []; for (let d = from; d <= to; d = keyAdd(d, 1)) dayList.push(d);
+  const daily = dayList.map((d) => { const x = aoAgg(rows.filter((r) => r.key === d), dSpend[d] || 0);
+    return { label: keyFmt(d, { weekday: "short", day: "numeric", month: "short" }), short: keyFmt(d, { day: "numeric", month: "short" }), v: vals(x), spend: dSpend[d] || 0, cpl: x.leads ? (dSpend[d] || 0) / x.leads : null }; });
+  const dailyCard = `<section class="card"><h2>Daily leads and cost per lead — ${groupTitle}</h2><p class="sub">Each day's new leads, and how many of them have since ${PROP ? "booked, been presented a property and had an offer made" : "booked, had a deal created and closed"} (kept on the day the lead came in). Below: that day's Meta spend ÷ that day's leads (blank on days with no leads). Meta reports spend by GMT day. Hover for values.</p>
+    <div class="gov-legend">${names.map((n, i) => `<span><span class="gov-dot ao-k${i + 1}"></span>${n}</span>`).join("")}<span><span class="gov-dot" style="background:var(--camp-7)"></span>Cost per lead</span></div>${aoDailySvg(daily, names)}</section>`;
+  const trends = `<section class="card"><h2>Cost trends — ${groupTitle}</h2><p class="sub">Each week (Sat – Fri): that week's Meta spend ÷ that week's ${PROP ? "leads, booked, properties presented and offers" : "leads, booked, deals created and closes"} (from the leads who came in that week). Gaps = nothing to divide by that week. Hover a dot for the value.</p>
+    <div class="ao-trends">${trend("Cost per lead", (x) => x.cpl, (x) => `${x.leads} leads`)}${trend("Cost per booked", (x) => x.cpb, (x) => `${x.booked} booked`)}${PROP
+      ? trend("Cost per presented", (x) => x.cpp, (x) => `${x.presented} presented`) + trend("Cost per offer", (x) => x.cpo, (x) => `${x.offer} offers`)
+      : trend("Cost per deal created", (x) => x.cpd, (x) => `${x.deals} deals`) + trend("Cost per close", (x) => x.cpc, (x) => `${x.closed} closed`)}</div></section>`;
+  const spendCard = `<section class="card ao-spendcard"><h2>Meta — weekly spend · ${groupTitle}</h2><p class="sub">${esc(keyFmt(from, { weekday: "short", day: "numeric", month: "short" }))} – ${esc(keyFmt(to, { weekday: "short", day: "numeric", month: "short" }))}, matched campaigns only. Google Ads isn't connected, so it isn't shown.</p>${spendChart}</section>`;
+  return `<div class="ao-page"><section class="card">${head}${status}<h3 class="ao-h">Funnel</h3>${PROP ? row1P : row1}</section>${chart}
+    <section class="card"><h3 class="ao-h ao-h0">Cost per step</h3>${PROP ? row2P : row2}<h3 class="ao-h">${PROP ? "Progression" : "Sales"}</h3>${PROP ? row3P : row3}<p class="ao-note">${PROP ? "Property steps use the New Build | Direct pipeline: a deal counts for a step if it ever reached that stage or a later one (so deals that skipped a stage or were later lost still count)." : ""}${PROP ? "" : `Revenue = HubSpot deal amount on closed-won Plans deals (Core / Complete). ROAS = revenue ÷ ad spend. Closed counts a lead's won Plans deals at any time after they filled in the form.`}</p></section>
+    ${table}${trends}${dailyCard}${spendCard}</div>`;
+}
+// Campaign dropdown: remember open/closed across re-renders; click outside closes it.
+document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("ao-dd")) ao.ddOpen = e.target.open; }, true);
+document.addEventListener("click", (e) => { if (!isAdsOv() || !ao.ddOpen || e.target.closest(".ao-dd")) return; ao.ddOpen = false; const d = document.querySelector(".ao-dd"); if (d) d.open = false; });
+// One floating tooltip for every [data-tip] on the Ads Overview (follows the mouse).
+document.addEventListener("mousemove", (e) => {
+  let tip = document.getElementById("ao-tip");
+  const t = isAdsOv() && e.target.closest && e.target.closest("[data-tip]");
+  if (!t) { if (tip) tip.style.display = "none"; document.querySelectorAll(".ao-hit.on").forEach((r) => r.classList.remove("on")); return; }
+  if (!tip) { tip = document.createElement("div"); tip.id = "ao-tip"; document.body.appendChild(tip); }
+  tip.innerHTML = esc(t.getAttribute("data-tip")).split("\n").map((l, i) => i ? `<div>${l}</div>` : `<b>${l}</b>`).join("");
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, e.clientX + 14) + "px";
+  tip.style.top = (e.clientY + 16 + h > window.innerHeight ? e.clientY - h - 12 : e.clientY + 16) + "px";
+  document.querySelectorAll(".ao-hit.on").forEach((r) => r !== t && r.classList.remove("on"));
+  if (t.classList.contains("ao-hit")) t.classList.add("on");
+});
+document.addEventListener("scroll", () => { const tip = document.getElementById("ao-tip"); if (tip) tip.style.display = "none"; }, true);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ao-preset],[data-ao-scope],[data-ao-camp]");
+  if (!b || !isAdsOv()) return;
+  e.preventDefault();
+  if ("aoCamp" in b.dataset) { const k = b.dataset.aoCamp, l = ao.sel[ao.scope]; ao.sel[ao.scope] = !k ? [] : l.includes(k) ? l.filter((x) => x !== k) : l.concat(k); ao.ddOpen = true; render(); return; }
+  if (b.dataset.aoPreset) ao.preset = b.dataset.aoPreset; else ao.scope = b.dataset.aoScope;
+  render();
+});
+document.addEventListener("change", (e) => {
+  if (!isAdsOv() || !e.target.matches("[data-ao-from],[data-ao-to]")) return;
+  const [f, t] = aoRange();
+  ao.preset = "custom"; ao.from = e.target.matches("[data-ao-from]") ? e.target.value : f; ao.to = e.target.matches("[data-ao-to]") ? e.target.value : t;
+  render();
+});
 // ---- Creatives tab (Adam, 3 Dec): Meta ads live from /api/meta-creatives ----------------------
 const CR_PRESETS = [["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["lastmonth", "Last month"], ["90d", "Last 90 days"], ["custom", "Custom"]];
 let cr = { preset: "30d", from: "", to: "", group: "all", status: "all", sort: "spend", layout: "campaign", camp: "" };
@@ -1755,7 +2115,7 @@ function crRange() {
     default: return [keyAdd(t, -29), t];
   }
 }
-const crGroup = (a) => /property/i.test(a.campaign) ? "property" : "platform";
+const crGroup = (a) => /property|\| MQL \|/i.test(a.campaign) ? "property" : "platform"; // MQL (Company Guide) counts as Property (Adam, 3 Dec)
 const gbp = (n) => n == null ? "–" : "£" + (n >= 1000 ? Math.round(n).toLocaleString("en-GB") : n.toFixed(n < 100 ? 2 : 0));
 const crSum = (ads) => { const spend = ads.reduce((n, a) => n + a.spend, 0), leads = ads.reduce((n, a) => n + a.leads, 0), imp = ads.reduce((n, a) => n + a.impressions, 0), clk = ads.reduce((n, a) => n + a.clicks, 0);
   return { spend, leads, cpl: leads ? spend / leads : null, ctr: imp ? clk / imp : null, active: ads.filter((a) => a.status === "ACTIVE").length, n: ads.length }; };
@@ -1813,7 +2173,7 @@ function creativesHtml() {
   </tbody></table></div>`;
   const top = `<section class="card">${head}${controls}
     <div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div></section>
-    <section class="card"><h2>By campaign</h2><p class="sub">${esc(govRangeTxt(from, to))}. Platform vs Property is from the campaign name. Click a campaign to see just its ads.</p>${base.length ? table : `<div class="empty-state">No ads match these filters.</div>`}</section>`;
+    <section class="card"><h2>By campaign</h2><p class="sub">${esc(govRangeTxt(from, to))}. Platform vs Property is from the campaign name (MQL / Company Guide counts as Property). Click a campaign to see just its ads.</p>${base.length ? table : `<div class="empty-state">No ads match these filters.</div>`}</section>`;
   if (!ads.length) return top;
   const shownCamps = cr.camp ? camps.filter((x) => x.c === cr.camp) : camps;
   const back = cr.camp ? `<button class="gov-pill" data-cr-camp="">← All campaigns</button>` : "";
@@ -2366,6 +2726,7 @@ const SECTIONS = [
   { key: "calls", label: "Re-engage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
   // Tab names (Adam, 3 Dec): "Acquisition", "Re-engage" (were "Call tasks - …"), "Sales Overview" (was "SDR overview"): SDRs on top, Investment + Property Consultants below.
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
+  { key: "ads", label: "Ads Overview", desc: "Platform / Property Meta ads: spend, leads, booked, deals, closed, cost per step and ROAS." },
   { key: "creatives", label: "Creatives", desc: "Every Meta ad we're running: the creative, spend, leads and cost per lead, live from Meta." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
@@ -2393,7 +2754,7 @@ const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   { key: "complete-post-purchase", label: "Complete post-purchase" },
 ];
-const SECTION_COLOR = { creatives: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
+const SECTION_COLOR = { ads: "var(--teal)", creatives: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
@@ -2828,7 +3189,7 @@ function renderNav(stats, activeKey) {
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
   const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" ? null : liveIn(x.key).length;
+    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" || x.key === "ads" ? null : liveIn(x.key).length;
     return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
   })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
   let sub = "";
@@ -3285,6 +3646,8 @@ function render() {
   const ini = iniKey && initiativesList(statsRes).find((x) => x.key === iniKey);
   if (!key && ini) {
     main.innerHTML = initiativePageHtml(statsRes, ini);
+  } else if (!key && secParam === "ads") {
+    main.innerHTML = adsOverviewHtml(statsRes);
   } else if (!key && secParam === "creatives") {
     main.innerHTML = creativesHtml();
   } else if (!key && secParam === "acquisition" && currentAcqGroup()) {
