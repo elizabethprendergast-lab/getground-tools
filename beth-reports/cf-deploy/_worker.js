@@ -3186,7 +3186,9 @@ const REP_PLANS = {
     eveningSort: () => ukDay() === "2026-11-24" ? "oldest" : "oldestDue",
     // New "Call | Active | …" campaigns (New Meta Form BTL, Best Budget, Ltd for BTL, the P1/P4 VSLs…) go to the
     // top of his first and last slots, so their follow-ups aren't buried under 200 older Ltd Company Set-up ones (Adam, 27 Nov).
-    priority: (t) => /^Call \| Active \|/i.test(t.name),
+    // Google property leads ("Call | Active Lead | Google property | Deposit: …") too, so they aren't
+    // left behind the Ltd Company Set-up backlog (Adam, 3 Dec).
+    priority: (t) => /^Call \| Active \|/i.test(t.name) || /Google property/i.test(t.name),
     freshQ: "26605949", freshV: "163751796", reQ: "26605950", reV: "163751827", fuQ: "26605951", fuV: "163751835" }) }, // Carlos Lam
 };
 async function repPlan(url, env) {
