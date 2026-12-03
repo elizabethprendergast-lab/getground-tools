@@ -46,12 +46,14 @@ Never claim the email is sent or final. Nothing here can publish or send.
   "subscription": "marketing | transactional (default: notification→transactional, else marketing)",
   "goal": "one line",
   "disclaimers": ["optional extra keys"], "removeDisclaimers": {"key": "reason"},
+  "footerNotes": ["optional small print (example assumptions, offer terms): added to the footer disclaimers, never the body"],
   "recurringMortgageEmail": false,
   "blocks": [
     {"kind": "html", "id": "hero", "html": "<component from COMPONENTS>"},
     {"kind": "text", "id": "intro", "html": "<p>Hi …</p><p>…</p>"},
     {"kind": "button", "label": "Book a call", "url": "https://…", "utm_content": "book_a_call"},
-    {"kind": "text", "id": "signoff", "html": "<p>Got a question? Just reply to this email.</p><p><strong>The GetGround team</strong></p>"}
+    {"kind": "text", "id": "question", "html": "<p>Got a question? Just reply to this email.</p>", "spaceAfter": 36},
+    {"kind": "text", "id": "signoff", "html": "<p><strong>The GetGround team</strong></p>"}
   ]
 }
 Block rules: "text" = native editable rich text (plain <p>, <h2>, <ul><li>, <strong>, <a>; styling is automatic).
@@ -77,6 +79,7 @@ const SPEC_SCHEMA = {
     goal: { type: 'string' },
     disclaimers: { type: 'array', items: { type: 'string' } },
     removeDisclaimers: { type: 'object', additionalProperties: { type: 'string' } },
+    footerNotes: { type: 'array', items: { type: 'string' }, description: 'Small print (savings-example assumptions, offer terms). Added to the footer disclaimers, never the body.' },
     recurringMortgageEmail: { type: 'boolean' },
     blocks: {
       type: 'array',

@@ -69,6 +69,7 @@ Write a spec file in the scratchpad (not Downloads):
   "subscription": "marketing | transactional (defaults: notification→transactional, else marketing)",
   "goal": "one line, for the usage log",
   "disclaimers": ["optional extra keys from disclaimers.json"],
+  "footerNotes": ["optional small print: savings-example assumptions, offer terms. Goes in the footer disclaimers, never the body"],
   "removeDisclaimers": {"key": "reason — only if a detected one is genuinely wrong"},
   "recurringMortgageEmail": false,
   "blocks": [

@@ -140,7 +140,9 @@ function pickDisclaimers(spec, allText, D, warnings) {
     if (chosen.delete(k)) warnings.push(`Removed auto-detected "${k}" disclaimer — reason given: ${why}`);
   }
   const keys = D.order.filter((k) => chosen.has(k));
-  const paras = keys.flatMap((k) => D.items[k].paragraphs);
+  // Example assumptions, offer terms and other small print: always in the footer band, after the disclaimers.
+  const notes = [].concat(spec.footerNotes || []).map((t) => String(t).trim()).filter(Boolean);
+  const paras = keys.flatMap((k) => D.items[k].paragraphs).concat(notes);
   const html = '<div class="gg-foot">' + paras.map((t) =>
     `<h2 style="font-size:12px;line-height:175%;font-weight:normal;margin:0 0 10px 0;color:#46625F;font-family:${FONT};">${t}</h2>`).join('') + '</div>';
   const compliance = keys.filter((k) => D.items[k].compliance)
@@ -245,6 +247,13 @@ function build(spec, D) {
 
   // copy checks from the guidelines
   const plain = allText.replace(/<[^>]+>/g, ' ');
+  spec.blocks.forEach((b, i) => {
+    if (b.kind !== 'text' && b.kind !== 'html') return;
+    const label = fmt(b.id || `${b.kind}${i + 1}`); const h = b.html || '';
+    if (b.kind === 'text' && /<small|font-size:\s*1[0-4]px/i.test(h)) warnings.push(`${label}: small print in the body. Put example assumptions / terms in spec.footerNotes so they sit with the footer disclaimers`);
+    if (/(example (only|based)|figures will vary|terms apply|t&amp;cs|t&cs apply|full terms)/i.test(h.replace(/<[^>]+>/g, ' '))) warnings.push(`${label}: looks like small print/terms. Move it to spec.footerNotes (footer disclaimers), never the body`);
+    if (b.kind === 'text' && /got a question/i.test(h) && /<strong>/i.test(h)) warnings.push(`${label}: "Got a question?" and the sign-off share one block. Put "Got a question?" in its own text block with spaceAfter 36 so the sign-off has room`);
+  });
   if (/happy landlording/i.test(plain)) warnings.push('Never sign off "Happy landlording"');
   if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(plain)) warnings.push('Emoji found — guidelines say no emojis');
   if (/—/.test(plain)) warnings.push('Em dash found — use commas or full stops');
