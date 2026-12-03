@@ -102,7 +102,7 @@ and prints type, sender, disclaimers (with why), every link with its UTM, warnin
 **COMPLIANCE REVIEW REQUIRED** line. Fix every warning. If you can, screenshot the preview
 at mobile width in light and dark mode (headless Chrome:
 `--force-dark-mode --blink-settings=preferredColorScheme=0`) and look at it before creating.
-Run the GUIDELINES §12 checklist.
+Run the GUIDELINES §13 checklist. If asked who to send to (segment/list), apply the §12 audience rules.
 
 ## 6. Create the draft
 `node "<this folder>/scripts/gg_email.mjs" create spec.json` → prints the editor link.

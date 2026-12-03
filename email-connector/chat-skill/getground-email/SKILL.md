@@ -40,7 +40,10 @@ automatically. It cannot publish or send, and neither can you.
    - disclaimers added, UTM campaign, sender, any [CONFIRM] items
    - "This is a draft for human review. Send yourself a test from HubSpot before it goes anywhere."
    - if the output says COMPLIANCE REVIEW REQUIRED: "Needs Compliance review before sending" and why.
-8. For changes: edit spec.json and run `python3 scripts/gg_email.py update <email_id> spec.json`.
+8. If they want help with who to send it to (a segment or list), follow GUIDELINES §12 every time:
+   write out the include rules plus every exclusion (always, default, and topic restrictions) and say which
+   defaults they can remove. Lean cautious. Never attach recipients or send.
+9. For changes: edit spec.json and run `python3 scripts/gg_email.py update <email_id> spec.json`.
 
 Never say an email is sent, scheduled or final. If the script can't reach the server (network error),
 say so and suggest asking Beth Prendergast. BuyAssociation emails aren't supported yet: say so.
