@@ -427,12 +427,12 @@
   details.closed-list summary { color: var(--text-secondary); }
 
   /* Section identity (18 Nov): Campaigns = teal overview, Call tasks = purple task detail. */
-  body[data-sec="campaigns"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
+  body[data-sec="campaigns"], body[data-sec="creatives"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   body[data-sec="calls"], body[data-sec="reps"] { --sec: var(--purple); --sec-ink: var(--purple); --sec-soft: var(--purple-soft); }
   body[data-sec="home"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   .tabs a.on { color: var(--sec-ink); border-bottom-color: var(--sec); }
   body[data-sec="calls"] header, body[data-sec="reps"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--purple) 5%, var(--surface-1))); }
-  body[data-sec="campaigns"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
+  body[data-sec="campaigns"] header, body[data-sec="creatives"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
   /* Sub-nav groups as separate boxes. */
   .subnav { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px 0 14px; }
   .sub-group { display: flex; flex-direction: column; gap: 8px; align-items: stretch; background: var(--surface-1); border: 1px solid var(--border); border-top: 3px solid var(--sec); border-radius: 12px; padding: 10px 12px 12px; }
@@ -474,6 +474,36 @@
   .gov-chart { display: flex; align-items: flex-end; gap: 10px; padding: 8px 0 0; border-bottom: 1px solid var(--baseline); overflow-x: auto; }
   .gov-bar { flex: 1 1 0; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 6px 2px 0; border-radius: 10px 10px 0 0; cursor: pointer; font: inherit; color: var(--text-primary); }
   .gov-bar:hover, .gov-bar.sel { background: var(--sec-soft); }
+  /* Creatives tab (3 Dec) */
+  .cr-controls { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 18px; }
+  .cr-controls > div { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  .cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 12px; }
+  .cr-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-1); display: flex; flex-direction: column; }
+  .cr-card.off { opacity: .72; }
+  .cr-thumb { position: relative; aspect-ratio: 1 / 1; background: var(--gridline); overflow: hidden; display: block; width: 100%; padding: 0; border: 0; cursor: pointer; }
+  .cr-play { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; padding-left: 4px; transition: transform .15s, background .15s; }
+  .cr-thumb:hover .cr-play { transform: scale(1.08); background: rgba(0,0,0,.75); }
+  .cr-camplink { all: unset; cursor: pointer; color: var(--sec-ink); font-weight: 600; } .cr-camplink:hover { text-decoration: underline; }
+  tr.cr-sel td { background: var(--sec-soft); }
+  .cr-live { aspect-ratio: auto; background: var(--surface-1); cursor: default; }
+  .cr-live iframe { border: 0; display: block; transform-origin: 0 0; }
+  .cr-native { cursor: default; background: #000; }
+  .cr-native video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  .cr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cr-badges { pointer-events: none; position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 6px; }
+  .cr-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.62); color: #fff; }
+  .cr-badge.on { background: #0b7a2a; } .cr-badge.on::before { content: "● "; }
+  .cr-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .cr-name { font-size: 13px; font-weight: 600; line-height: 1.3; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cr-title { font-size: 12px; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--gridline); }
+  .cr-stats div { display: flex; flex-direction: column; font-size: 11px; color: var(--text-muted); }
+  .cr-stats b { font-size: 14px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .cr-links { display: flex; gap: 12px; font-size: 12px; }
+  .cr-links a { color: var(--sec-ink); text-decoration: none; } .cr-links a:hover { text-decoration: underline; }
+  .cr-camp + .cr-camp { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--gridline); }
+  .cr-camp h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0; font-size: 15px; }
+  .cr-camp h3 .ph-note { font-weight: 500; }
   .gov-chart.dense { gap: 2px; overflow-x: visible; }
   .gov-chart.dense .gov-bar { min-width: 0; padding: 4px 0 0; }
   .gov-chart.dense .gov-total { font-size: 11px; }
@@ -1419,6 +1449,7 @@ function homeRowHtml(p, sec) {
 function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
+    if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
     if (sec.key === "campaigns") {
       const webLinks = NAV_GROUPS.filter((g) => g.section === "campaigns" && !g.keys.length).flatMap((g) => g.links || []);
@@ -1432,6 +1463,7 @@ function landingHtml(stats) {
     return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=${sec.key}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${rows || '<p class="sub">Nothing live.</p>'}</section>`;
   };
   const hero = (sec) => {
+    if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
     if (sec.key === "campaigns") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=campaigns"><div class="k">${sec.label}</div><div class="v">${initiativesList(stats).length}</div><div class="s">live campaigns</div></a>`;
     const live = projects.filter((p) => !isClosed(p) && inSection(p, sec.key));
@@ -1708,6 +1740,133 @@ function groupLeadsHtml(stats, grp) {
   }
   return top + byCamp + detail;
 }
+// ---- Creatives tab (Adam, 3 Dec): Meta ads live from /api/meta-creatives ----------------------
+const CR_PRESETS = [["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["lastmonth", "Last month"], ["90d", "Last 90 days"], ["custom", "Custom"]];
+let cr = { preset: "30d", from: "", to: "", group: "all", status: "all", sort: "spend", layout: "campaign", camp: "" };
+const crData = {}; // url -> payload (undefined = loading)
+function crRange() {
+  const t = ldnKey(Date.now()), y = keyAdd(t, -1);
+  switch (cr.preset) {
+    case "7d": return [keyAdd(t, -6), t];
+    case "month": return [keyM1(t), t];
+    case "lastmonth": { const p1 = keyM1(keyAdd(keyM1(t), -1)); return [p1, keyMEnd(p1)]; }
+    case "90d": return [keyAdd(t, -89), t];
+    case "custom": return [cr.from || keyAdd(t, -29), cr.to || t];
+    default: return [keyAdd(t, -29), t];
+  }
+}
+const crGroup = (a) => /property/i.test(a.campaign) ? "property" : "platform";
+const gbp = (n) => n == null ? "–" : "£" + (n >= 1000 ? Math.round(n).toLocaleString("en-GB") : n.toFixed(n < 100 ? 2 : 0));
+const crSum = (ads) => { const spend = ads.reduce((n, a) => n + a.spend, 0), leads = ads.reduce((n, a) => n + a.leads, 0), imp = ads.reduce((n, a) => n + a.impressions, 0), clk = ads.reduce((n, a) => n + a.clicks, 0);
+  return { spend, leads, cpl: leads ? spend / leads : null, ctr: imp ? clk / imp : null, active: ads.filter((a) => a.status === "ACTIVE").length, n: ads.length }; };
+const crPct = (x) => x == null ? "–" : (x * 100).toFixed(1) + "%";
+function crCardHtml(a) {
+  const am = `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${META_ACT}&selected_ad_ids=${encodeURIComponent(a.id)}`;
+  const on = a.status === "ACTIVE";
+  return `<div class="cr-card${on ? "" : " off"}">
+    ${a.videoSrc ? `<button class="cr-thumb" data-cr-video="${esc(a.videoSrc)}" title="Play video"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(a.poster || a.thumb)}" alt="">
+      <span class="cr-play" aria-hidden="true">▶</span>`
+    : `<button class="cr-thumb" data-cr-play="${esc(a.id)}" title="Play ${a.type === "Video" ? "video" : "ad"} preview">${a.thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(a.thumb)}" alt="">` : ""}
+      <span class="cr-play" aria-hidden="true">▶</span>`}
+      <div class="cr-badges"><span class="cr-badge">${esc(a.type || "Ad")}</span><span class="cr-badge${on ? " on" : ""}">${on ? "Active" : esc((a.status || "Off").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span></div></button>
+    <div class="cr-body">
+      <div class="cr-name" title="${esc(a.name)}">${esc(a.name)}</div>
+      ${a.title ? `<div class="cr-title" title="${esc(a.body)}">${esc(a.title)}</div>` : ""}
+      ${cr.layout === "grid" ? `<div class="cr-title">${esc(a.campaign)}</div>` : ""}
+      <div class="cr-stats"><div>Spend<b>${gbp(a.spend)}</b></div><div>Leads<b>${a.leads}</b></div><div>CPL<b>${gbp(a.cpl)}</b></div><div>CTR<b>${crPct(a.ctr)}</b></div></div>
+      <div class="cr-links">${a.preview ? `<a href="${esc(a.preview)}" target="_blank" rel="noopener">Preview ↗</a>` : ""}<a href="${am}" target="_blank" rel="noopener">Ads Manager ↗</a></div>
+    </div></div>`;
+}
+const META_ACT = "327177988858832";
+function creativesHtml() {
+  const [from, to] = crRange();
+  const url = `/api/meta-creatives?since=${from}&until=${to}`;
+  if (!(url in crData)) {
+    crData[url] = undefined;
+    fetch(url).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { crData[url] = d; if (new URLSearchParams(location.search).get("section") === "creatives") render(); });
+  }
+  const d = crData[url];
+  const pill = (attr, k, l, on) => `<button class="gov-pill${on ? " on" : ""}" ${attr}="${k}">${l}</button>`;
+  const controls = `<div class="cr-controls">
+    <div><div class="gov-pills">${CR_PRESETS.map(([k, l]) => pill("data-cr-preset", k, l, cr.preset === k)).join("")}</div>
+      ${cr.preset === "custom" ? `<div class="gov-custom"><input type="date" data-cr-from value="${esc(cr.from || from)}"> to <input type="date" data-cr-to value="${esc(cr.to || to)}"></div>` : ""}</div>
+    <div><div class="gov-views">${[["all", "All"], ["platform", "Platform"], ["property", "Property"]].map(([k, l]) => pill("data-cr-group", k, l, cr.group === k)).join("")}</div>
+      <div class="gov-views">${[["all", "All ads"], ["active", "Active only"]].map(([k, l]) => pill("data-cr-status", k, l, cr.status === k)).join("")}</div>
+      <div class="gov-views">${[["spend", "Top spend"], ["leads", "Most leads"], ["cpl", "Lowest CPL"]].map(([k, l]) => pill("data-cr-sort", k, l, cr.sort === k)).join("")}</div>
+      <div class="gov-views">${[["campaign", "By campaign"], ["grid", "All creatives"]].map(([k, l]) => pill("data-cr-layout", k, l, cr.layout === k)).join("")}</div></div>
+  </div>`;
+  const head = `<h2>Creatives</h2><p class="sub">${esc(govRangeTxt(from, to))} · every Meta ad that ran in this period or is switched on now, live from Meta (cached 10 min). Leads and CPL are Meta's own count (lead-form submits + website Lead events), so they won't match HubSpot exactly.</p>`;
+  if (d === undefined) return `<section class="card">${head}${controls}<div class="empty-state">Loading ads from Meta…</div></section>`;
+  if (!d || d.error) return `<section class="card">${head}${controls}<p class="sub warn-t">Couldn't load Meta ads: ${esc((d && d.error) || "network error")}</p></section>`;
+  const base = d.ads.filter((a) => (cr.group === "all" || crGroup(a) === cr.group) && (cr.status === "all" || a.status === "ACTIVE"));
+  let ads = cr.camp ? base.filter((a) => a.campaign === cr.camp) : base;
+  const sorter = { spend: (a, b) => b.spend - a.spend, leads: (a, b) => b.leads - a.leads || b.spend - a.spend,
+    cpl: (a, b) => (a.cpl == null) - (b.cpl == null) || (a.cpl || 0) - (b.cpl || 0) || b.spend - a.spend }[cr.sort];
+  ads = ads.slice().sort(sorter);
+  const t = crSum(ads);
+  const tiles = [["Spend", gbp(t.spend), ""], ["Leads", t.leads.toLocaleString(), "done"], ["CPL", gbp(t.cpl), ""], ["CTR", crPct(t.ctr), ""], ["Active ads", `${t.active}<span class="gov-pct">of ${t.n}</span>`, ""]];
+  const camps = [...new Set(base.map((a) => a.campaign))].map((c) => ({ c, ads: base.filter((a) => a.campaign === c).sort(sorter) }))
+    .map((x) => ({ ...x, s: crSum(x.ads) })).sort((a, b) => cr.sort === "cpl" ? ((a.s.cpl == null) - (b.s.cpl == null) || (a.s.cpl || 0) - (b.s.cpl || 0)) : cr.sort === "leads" ? b.s.leads - a.s.leads : b.s.spend - a.s.spend);
+  const table = `<div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Campaign</th><th class="num">Active ads</th><th class="num">Spend</th><th class="num">Leads</th><th class="num">CPL</th><th class="num">CTR</th></tr></thead><tbody>
+    ${camps.map((x) => `<tr class="${cr.camp === x.c ? "cr-sel" : ""}"><td class="camp"><button class="cr-camplink" data-cr-camp="${esc(x.c)}">${esc(x.c)}</button></td><td class="num">${x.s.active} / ${x.s.n}</td><td class="num">${gbp(x.s.spend)}</td><td class="num ${x.s.leads ? "pos" : "z"}">${x.s.leads}</td><td class="num">${gbp(x.s.cpl)}</td><td class="num">${crPct(x.s.ctr)}</td></tr>`).join("")}
+    ${camps.length > 1 ? ((bt) => `<tr class="tot"><td>Total</td><td class="num">${bt.active} / ${bt.n}</td><td class="num">${gbp(bt.spend)}</td><td class="num">${bt.leads}</td><td class="num">${gbp(bt.cpl)}</td><td class="num">${crPct(bt.ctr)}</td></tr>`)(crSum(base)) : ""}
+  </tbody></table></div>`;
+  const top = `<section class="card">${head}${controls}
+    <div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div></section>
+    <section class="card"><h2>By campaign</h2><p class="sub">${esc(govRangeTxt(from, to))}. Platform vs Property is from the campaign name. Click a campaign to see just its ads.</p>${base.length ? table : `<div class="empty-state">No ads match these filters.</div>`}</section>`;
+  if (!ads.length) return top;
+  const shownCamps = cr.camp ? camps.filter((x) => x.c === cr.camp) : camps;
+  const back = cr.camp ? `<button class="gov-pill" data-cr-camp="">← All campaigns</button>` : "";
+  const body = cr.layout === "grid"
+    ? `<section class="card" id="cr-ads"><div class="gov-head"><h2>${cr.camp ? esc(cr.camp) : "All creatives"}</h2>${back}</div><p class="sub">${ads.length} ad${ads.length === 1 ? "" : "s"}, ${cr.sort === "cpl" ? "lowest cost per lead first (ads with no leads last)" : cr.sort === "leads" ? "most leads first" : "highest spend first"}.</p><div class="cr-grid">${ads.map(crCardHtml).join("")}</div></section>`
+    : `<section class="card" id="cr-ads"><div class="gov-head"><h2>${cr.camp ? "Creatives" : "Creatives by campaign"}</h2>${back}</div><p class="sub">Click any creative to play it in place. Each campaign's ads, ${cr.sort === "cpl" ? "lowest cost per lead first" : cr.sort === "leads" ? "most leads first" : "highest spend first"}. Faded = not running now.</p>
+      ${shownCamps.map((x) => `<div class="cr-camp"><h3>${esc(x.c)}<span class="ph-note">${x.s.active} active · ${gbp(x.s.spend)} · ${x.s.leads} leads · CPL ${gbp(x.s.cpl)}</span></h3><div class="cr-grid">${x.ads.map(crCardHtml).join("")}</div></div>`).join("")}</section>`;
+  return top + body;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cr-preset],[data-cr-group],[data-cr-status],[data-cr-sort],[data-cr-layout],[data-cr-camp]");
+  if (!b) return;
+  const ds = b.dataset;
+  if ("crCamp" in ds) { cr.camp = ds.crCamp; render(); const el = document.getElementById(cr.camp ? "cr-ads" : "main"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (ds.crPreset) cr.preset = ds.crPreset; else if (ds.crGroup) cr.group = ds.crGroup; else if (ds.crStatus) cr.status = ds.crStatus; else if (ds.crSort) cr.sort = ds.crSort; else cr.layout = ds.crLayout;
+  render();
+});
+// Player (no Page access yet): Meta's own ad preview, played inside the card and scaled to the
+// card's width (Meta renders it at a fixed 335×450 or so, so we shrink it to fit).
+const crPrev = {};
+function crFit(box) {
+  const f = box.querySelector("iframe"); if (!f) return;
+  const w = Number(f.getAttribute("width")), h = Number(f.getAttribute("height")), k = box.clientWidth / w;
+  f.style.transform = `scale(${k})`; box.style.height = Math.round(h * k) + "px";
+}
+window.addEventListener("resize", () => document.querySelectorAll(".cr-live").forEach(crFit));
+// Real video (Page shared, 3 Dec): swap the frame for the video, same size as the card image.
+document.addEventListener("click", (e) => {
+  const v = e.target.closest("[data-cr-video]");
+  if (!v) return;
+  const box = document.createElement("div"); box.className = "cr-thumb cr-native";
+  box.innerHTML = `<video controls autoplay playsinline src="${esc(v.dataset.crVideo)}"></video>`;
+  v.replaceWith(box);
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cr-play]");
+  if (!b) return;
+  const id = b.dataset.crPlay, box = document.createElement("div");
+  box.className = "cr-thumb cr-live"; box.innerHTML = `<p class="sub" style="padding:12px">Loading…</p>`;
+  b.replaceWith(box);
+  const show = (p) => {
+    if (!(p && p.src)) { box.innerHTML = `<p class="sub warn-t" style="padding:12px">Couldn't load the preview${p && p.error ? ": " + esc(p.error) : ""}.</p>`; return; }
+    box.innerHTML = `<iframe src="${esc(p.src)}" width="${p.width}" height="${p.height}" scrolling="no" allow="autoplay; encrypted-media" title="Ad preview"></iframe>`;
+    crFit(box);
+  };
+  (crPrev[id] ? Promise.resolve(crPrev[id]) : fetch(`/api/meta-preview?ad=${encodeURIComponent(id)}`).then((r) => r.json()).then((p) => { if (p && p.src) crPrev[id] = p; return p; }))
+    .then(show).catch(() => show(null));
+});
+document.addEventListener("change", (e) => {
+  if (!e.target.matches("[data-cr-from],[data-cr-to]")) return;
+  if (e.target.matches("[data-cr-from]")) cr.from = e.target.value; else cr.to = e.target.value;
+  render();
+});
 // ---- Deals view (Adam, 3 Dec): every deal opened by someone from these campaigns, by the day it
 // was opened. Two sources, merged by deal id: deals after a campaign meeting (/api/outcomes) and
 // deals of campaign form leads (/api/form-leads), so a lead who bought without a meeting still counts.
@@ -2207,6 +2366,7 @@ const SECTIONS = [
   { key: "calls", label: "Re-engage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
   // Tab names (Adam, 3 Dec): "Acquisition", "Re-engage" (were "Call tasks - …"), "Sales Overview" (was "SDR overview"): SDRs on top, Investment + Property Consultants below.
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
+  { key: "creatives", label: "Creatives", desc: "Every Meta ad we're running: the creative, spend, leads and cost per lead, live from Meta." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -2233,7 +2393,7 @@ const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   { key: "complete-post-purchase", label: "Complete post-purchase" },
 ];
-const SECTION_COLOR = { campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
+const SECTION_COLOR = { creatives: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
@@ -2668,8 +2828,8 @@ function renderNav(stats, activeKey) {
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
   const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : liveIn(x.key).length;
-    return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats ? "" : `<span class="count">${n}</span>`}</a>`;
+    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" ? null : liveIn(x.key).length;
+    return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
   })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
   let sub = "";
   if (sec === "campaigns") {
@@ -3125,6 +3285,8 @@ function render() {
   const ini = iniKey && initiativesList(statsRes).find((x) => x.key === iniKey);
   if (!key && ini) {
     main.innerHTML = initiativePageHtml(statsRes, ini);
+  } else if (!key && secParam === "creatives") {
+    main.innerHTML = creativesHtml();
   } else if (!key && secParam === "acquisition" && currentAcqGroup()) {
     main.innerHTML = groupOverviewHtml(statsRes, currentAcqGroup());
   } else if (!key && secParam && SECTIONS.some((x) => x.key === secParam)) {
