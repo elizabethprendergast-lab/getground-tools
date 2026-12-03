@@ -1076,6 +1076,8 @@ export default {
     if (url.pathname === "/api/campaign-leads") return campaignLeads(url, env);
     if (url.pathname === "/api/campaign-meetings") return campaignMeetings(url, env);
     if (url.pathname === "/api/form-leads") return formLeads(url, env);
+    if (url.pathname === "/api/meta-creatives") return metaCreatives(url, env, ctx);
+    if (url.pathname === "/api/meta-preview") return metaPreview(url, env);
     if (url.pathname === "/api/watchlist") return TOOLS_LIB.toolsApi(url, env);
     if (url.pathname === "/api/list-sizes") return listSizes(url, env);
     if (url.pathname === "/api/rep-queue") return repQueue(url, env);
@@ -3388,6 +3390,105 @@ async function campaignMeetings(url, env) {
         return { id: d.id, name: d.dealname, createdate: d.createdate, pipeline: stageInfo.pipelines[d.pipeline] || d.pipeline, stage: st.label || d.dealstage, status: st.won ? "won" : st.lost ? "lost" : "open" }; }), fromLink: m.hs_meeting_source === "MEETINGS_PUBLIC" };
   }).sort((a, b) => b.bookedAt.localeCompare(a.bookedAt));
   return json({ generatedAt: new Date().toISOString(), meetings });
+}
+
+// /api/meta-creatives?since=YYYY-MM-DD&until=YYYY-MM-DD — Creatives tab (Adam, 3 Dec): every Meta ad
+// that ran in the range or is switched on now, with its creative (thumbnail, copy), spend, leads
+// and CPL, straight from the Meta Marketing API. Read-only: env.META_TOKEN needs ads_read only.
+// Leads = Meta's "lead" action (lead-form submits + pixel Lead events, Meta's own attribution),
+// so it won't match HubSpot exactly. Cached 10 min per range to stay well inside Meta's limits.
+const META_AD_ACCOUNT = "act_327177988858832"; // "GG - Platform" (GBP)
+// /api/meta-preview?ad=<ad id> — Meta's own playable preview of one ad (feed format), as an iframe
+// src for the Creatives tab's player. The video files belong to the Facebook Page, which an
+// ads_read token can't open directly, but the ad preview plays them.
+async function metaPreview(url, env) {
+  if (!env.META_TOKEN) return json({ error: "META_TOKEN not set" }, 500);
+  const ad = url.searchParams.get("ad") || "";
+  if (!/^\d+$/.test(ad)) return json({ error: "ad required" }, 400);
+  const fmt = url.searchParams.get("format") === "story" ? "INSTAGRAM_STORY" : "MOBILE_FEED_STANDARD";
+  const r = await fetch(`https://graph.facebook.com/v21.0/${ad}/previews?ad_format=${fmt}`, { headers: { Authorization: `Bearer ${env.META_TOKEN}` } });
+  const d = await r.json();
+  if (d.error) return json({ error: d.error.message || "Meta API error" }, 502);
+  const body = ((d.data || [])[0] || {}).body || "";
+  const src = (body.match(/src="([^"]+)"/) || [])[1];
+  const w = Number((body.match(/width="(\d+)"/) || [])[1]) || 335, h = Number((body.match(/height="(\d+)"/) || [])[1]) || 450;
+  if (!src) return json({ error: "no preview" }, 502);
+  return json({ src: src.replace(/&amp;/g, "&"), width: w, height: h });
+}
+async function metaCreatives(url, env, ctx) {
+  if (!env.META_TOKEN) return json({ error: "META_TOKEN not set" }, 500);
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "";
+  if (!day.test(since) || !day.test(until) || since > until) return json({ error: "since/until required (YYYY-MM-DD)" }, 400);
+  const cacheKey = new Request(`https://cache.local/meta-creatives/v2/${since}/${until}`);
+  // Server-side cache only: the browser is told no-store, so a refresh always gets the server's copy.
+  if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  const G = "https://graph.facebook.com/v21.0";
+  const H = { Authorization: `Bearer ${env.META_TOKEN}` };
+  const get = async (u) => { const r = await fetch(u, { headers: H }); const d = await r.json(); if (d.error) throw new Error(d.error.message || "Meta API error"); return d; };
+  const all = async (u, max = 6) => { const out = []; for (let i = 0; u && i < max; i++) { const d = await get(u); out.push(...(d.data || [])); u = d.paging && d.paging.next; } return out; };
+  try {
+    const q = (o) => new URLSearchParams(o).toString();
+    const [ins, active] = await Promise.all([
+      all(`${G}/${META_AD_ACCOUNT}/insights?${q({ level: "ad", time_range: JSON.stringify({ since, until }), fields: "ad_id,ad_name,campaign_id,campaign_name,adset_name,spend,impressions,clicks,actions", limit: "500" })}`),
+      all(`${G}/${META_AD_ACCOUNT}/ads?${q({ effective_status: JSON.stringify(["ACTIVE"]), fields: "id", limit: "500" })}`),
+    ]);
+    const ids = [...new Set([...ins.map((r) => r.ad_id), ...active.map((a) => a.id)])];
+    const info = {};
+    for (let i = 0; i < ids.length; i += 50) {
+      // (The ?ids= lookup is gone in newer Graph versions, so filter the account's ads by id instead.)
+      const rows = await all(`${G}/${META_AD_ACCOUNT}/ads?${q({ filtering: JSON.stringify([{ field: "id", operator: "IN", value: ids.slice(i, i + 50) }]), limit: "50",
+        fields: "id,name,effective_status,created_time,campaign{id,name},adset{name},creative.thumbnail_width(480).thumbnail_height(480){thumbnail_url,image_url,title,body,object_type,video_id},preview_shareable_link" })}`, 2);
+      for (const r of rows) info[r.id] = r;
+    }
+    // Real video file + a frame from it, for a native player and a proper thumbnail. The videos
+    // belong to the Facebook Page, so this only works once the Page is shared with the token's
+    // system user; until then the batch fails and the tab falls back to Meta's ad preview.
+    const vids = {};
+    const spendOf = (id) => Number((ins.find((r) => r.ad_id === id) || {}).spend || 0);
+    // The video file itself is only given to the Page's own token, which the system user can read
+    // from /me/accounts now the Page is shared with it (never sent to the browser).
+    let pageTok = null;
+    try { const pg = await get(`${G}/me/accounts?fields=id,access_token&limit=10`); pageTok = ((pg.data || [])[0] || {}).access_token || null; } catch (_) {}
+    // All videos in one Graph batch call per 50 (a batch counts as one subrequest).
+    const isOn = (id) => ((info[id] || {}).effective_status === "ACTIVE" ? 1 : 0);
+    const vidIds = [...new Set(ids.slice().sort((a, b) => isOn(b) - isOn(a) || spendOf(b) - spendOf(a)).map((id) => ((info[id] || {}).creative || {}).video_id).filter(Boolean))].slice(0, 200);
+    for (let i = 0; i < vidIds.length; i += 50) {
+      try {
+        const chunk = vidIds.slice(i, i + 50);
+        const body = new URLSearchParams({ access_token: pageTok || env.META_TOKEN, include_headers: "false",
+          batch: JSON.stringify(chunk.map((v) => ({ method: "GET", relative_url: `${v}?fields=source,picture,thumbnails{uri,is_preferred,width}` }))) });
+        const out = await (await fetch("https://graph.facebook.com/v21.0/", { method: "POST", body })).json();
+        if (!Array.isArray(out)) break; // no access / error: fall back to Meta's preview
+        out.forEach((r, j) => {
+          if (!r || r.code !== 200) return;
+          const d = JSON.parse(r.body || "{}"); if (d.error) return;
+          const th = (d.thumbnails && d.thumbnails.data) || [];
+          const pick = th.find((t) => t.is_preferred) || th.sort((a, b) => (b.width || 0) - (a.width || 0))[0];
+          vids[chunk[j]] = { src: d.source || "", poster: (pick && pick.uri) || d.picture || "" };
+        });
+      } catch (_) { break; }
+    }
+    const lead = (r) => Number(((r.actions || []).find((a) => a.action_type === "lead") || {}).value || 0);
+    const byId = Object.fromEntries(ins.map((r) => [r.ad_id, r]));
+    const ads = ids.map((id) => {
+      const r = byId[id] || {}, a = info[id] || {}, c = a.creative || {};
+      const spend = Number(r.spend || 0), leads = lead(r), impressions = Number(r.impressions || 0), clicks = Number(r.clicks || 0);
+      return { id, name: a.name || r.ad_name || id, status: a.effective_status || "", created: a.created_time || "",
+        campaign: (a.campaign && a.campaign.name) || r.campaign_name || "", campaignId: (a.campaign && a.campaign.id) || r.campaign_id || "",
+        adset: (a.adset && a.adset.name) || r.adset_name || "",
+        thumb: c.image_url || c.thumbnail_url || "", type: c.object_type === "VIDEO" ? "Video" : "Image", // SHARE / PHOTO = static image (or link) ads
+        title: c.title || "", body: (c.body || "").slice(0, 400), preview: a.preview_shareable_link || "",
+        videoSrc: (vids[c.video_id] || {}).src || "", poster: (vids[c.video_id] || {}).poster || "",
+        spend, leads, impressions, clicks, cpl: leads ? spend / leads : null, ctr: impressions ? clicks / impressions : null };
+    });
+    const res = json({ generatedAt: new Date().toISOString(), account: META_AD_ACCOUNT, since, until, videoAccess: Object.keys(vids).length > 0, ads });
+    const cached = new Response(res.clone().body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, cached)); else await caches.default.put(cacheKey, cached);
+    return res;
+  } catch (e) {
+    return json({ error: String(e.message || e) }, 502);
+  }
 }
 
 // /api/form-leads?forms=<guid,…>&since=YYYY-MM-DD — everyone who submitted one of these HubSpot
