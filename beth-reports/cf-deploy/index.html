@@ -449,12 +449,13 @@
   .acq-go { font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
   a.acq-lbl.on .acq-go, a.acq-lbl:hover .acq-go { color: var(--sec-ink); }
   /* Platform / Property meetings overview (2 Dec) */
-  :root { --camp-1: #257de0; --camp-2: #f47230; --camp-3: #00b894; --camp-4: #f2a600; --camp-5: #ee7fac; }
-  @media (prefers-color-scheme: dark) { :root { --camp-1: #338ced; --camp-2: #e76624; --camp-3: #00a888; --camp-4: #d28e05; --camp-5: #e24d8b; } }
+  :root { --camp-1: #257de0; --camp-2: #f47230; --camp-3: #00b894; --camp-4: #f2a600; --camp-5: #ee7fac; --camp-6: #008a17; --camp-7: #6a4ce2; }
+  @media (prefers-color-scheme: dark) { :root { --camp-1: #338ced; --camp-2: #e76624; --camp-3: #00a888; --camp-4: #d28e05; --camp-5: #e24d8b; --camp-6: #0aac23; --camp-7: #9887ef; } }
   .gov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; flex: none; }
   .gov-dot.c1, .gov-seg.c1 { background: var(--camp-1); } .gov-dot.c2, .gov-seg.c2 { background: var(--camp-2); }
   .gov-dot.c3, .gov-seg.c3 { background: var(--camp-3); } .gov-dot.c4, .gov-seg.c4 { background: var(--camp-4); }
-  .gov-dot.c5, .gov-seg.c5 { background: var(--camp-5); }
+  .gov-dot.c5, .gov-seg.c5 { background: var(--camp-5); } .gov-dot.c6, .gov-seg.c6 { background: var(--camp-6); }
+  .gov-dot.c7, .gov-seg.c7 { background: var(--camp-7); }
   .gov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .gov-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 4px 0 18px; }
   .gov-pills, .gov-views { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1003,6 +1004,9 @@ const FORM_LEADS = {
   "accounting-vsl": { forms: ["c8a471be-6eb1-4b29-8184-3f2c8cc13cac"], formName: "Acc Form", since: "2026-11-13" },
   // /profit-consult page form (live 22 Nov): leads book straight into Asya's calendar on the page.
   "unprofitable-landlord": { forms: ["41fb545e-657c-459a-8173-35921fa1116a"], formName: "Unprofitable Landlord form", since: "2026-11-22" },
+  // Lettings pages (live 2 Dec): S5 = /lettings-calculator, S6 = /free-lettings-consult VSL (Adam, 3 Dec).
+  "lettings-saving": { forms: ["90e8579f-fc67-4f4b-9c48-c034c12ce0b7"], formName: "Lettings Saving Form [S5]", since: "2026-12-02" },
+  "lettings-saving-vsl": { forms: ["e32faf67-6964-42eb-a19c-06f57bb513e5"], formName: "Lettings Saving VSL Form [S6]", since: "2026-12-02" },
   // Carlos's property pages (P1–P4, live 21–22 Nov) all show a booking calendar, so leads self-book.
   "best-setup-btl": { forms: ["440b2205-59ee-4e3a-ad51-4795c9d53bf7"], formName: "Best Setup For BTL Form [P1]", since: "2026-11-21" },
   "ltd-company-btl-lm": { forms: ["79269b39-d01e-4b1c-94b4-b33d92ed054d"], formName: "Should you get a limited company for your BTL [P2]", since: "2026-11-21" },
@@ -1491,7 +1495,7 @@ function govRange() {
   }
 }
 // Campaign colours: fixed slot per campaign in the row's order (validated, light + dark).
-const GOV_SLOTS = 5;
+const GOV_SLOTS = 7;
 const GOV_STAT = [
   ["Meetings", () => true, ""],
   ["Upcoming", (r) => r.status === "Upcoming", ""],
@@ -2086,7 +2090,7 @@ const SECTIONS = [
   { key: "campaigns", label: "Campaigns", desc: "Email campaigns, their call follow-up and web pages — sends, outcomes, meetings, deals and visitors." },
   // Order (Adam, 27 Nov): Acquisition before Reengage, then the SDR overview tab (the rep pages).
   // One Acquisition tab, its campaigns in two rows: Platform (Plans) on top, Property below (Adam, 27 Nov).
-  { key: "acquisition", label: "Call tasks - Acquisition", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
+  { key: "acquisition", label: "Call tasks - Acquisition", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the two Lettings Saving pages (S5, S6), the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
   { key: "calls", label: "Call tasks - Reengage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
   { key: "reps", label: "SDR overview", desc: "One page per SDR: today's plan, tasks done, meetings booked and call outcomes." },
 ];
@@ -2095,6 +2099,8 @@ const ACQ_GROUPS = [
   { title: "Black Friday", keys: ["black-friday"] },
   { title: "End of Year offer", keys: ["end-of-year"] },
   { title: "Landlord savings calculator", keys: ["landlord-savings-calculator"] },
+  { title: "Lettings Saving [S5]", keys: ["lettings-saving"] },
+  { title: "Lettings Saving VSL [S6]", keys: ["lettings-saving-vsl"] },
   { title: "Accounting VSL", keys: ["accounting-vsl"] },
   { title: "Unprofitable Landlord", keys: ["unprofitable-landlord"] },
 ];
@@ -2122,7 +2128,7 @@ const NAV_GROUPS = [
   { title: "Black Friday", keys: ["black-friday", "black-friday-reengage", "reengage-post-webinar-bf"], section: "campaigns", links: [{ href: "/black-friday-pages/", label: "Black Friday pages (web)" }] },
   { title: "Upsell / Complete", keys: ["experiment-epc", "rent-anniversary", "hapi-areas"] },
   { title: "Reengage & follow-up", keys: ["upsell-complete", "rra-cantonese-webinar", "properties-outside", "reengage-property-closed-lost", "reengage-ltd-core-plan", "reengage-nonpaying-master"] },
-  { title: "Active Lead & offers", keys: ["active-lead", "plan-close-month-end", "end-of-year", "landlord-savings-calculator", "accounting-vsl", "unprofitable-landlord", "new-meta-form-btl", "ltd-company-btl-lm", "best-budget-btl", "best-setup-btl", "hands-free-property"] },
+  { title: "Active Lead & offers", keys: ["active-lead", "plan-close-month-end", "end-of-year", "landlord-savings-calculator", "lettings-saving", "lettings-saving-vsl", "accounting-vsl", "unprofitable-landlord", "new-meta-form-btl", "ltd-company-btl-lm", "best-budget-btl", "best-setup-btl", "hands-free-property"] },
   // Per-rep pages (Billy tab, 23 Nov) — own "SDR overview" tab since 27 Nov (was under Call tasks - Reengage).
   { title: "Reps", keys: [], section: "reps", links: REPS_LINKS },
   // Web/funnel report pages (separate pages, or the Referral tab) — shown as links in Campaigns.
@@ -2170,6 +2176,8 @@ const NAV_SHORT = {
   "reengage-post-webinar-bf": "Post BF webinar email",
   "plan-close-month-end": "Plan close (month end)",
   "landlord-savings-calculator": "Landlord savings calculator",
+  "lettings-saving": "Lettings Saving [S5]",
+  "lettings-saving-vsl": "Lettings Saving VSL [S6]",
   "accounting-vsl": "Accounting VSL",
   "unprofitable-landlord": "Unprofitable Landlord",
   "new-meta-form-btl": "New Meta Form BTL",

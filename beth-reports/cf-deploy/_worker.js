@@ -718,6 +718,42 @@ const REPORTS = {
         meetingsAnyHost: true,
       },
       {
+        key: "lettings-saving",
+        label: "Active — Lettings Saving calculator [S5] (Plans)",
+        // /lettings-calculator page, HubSpot form "Lettings Saving Form [S5]" (live 2 Dec; Adam, 3 Dec).
+        // Real subject: "#1 |  Call | Active | Letting CALC - Platform" (double space), first tasks
+        // 3 Dec, all Billy's. Meetings/leads are also counted from the form (FORM_LEADS in index.html).
+        match: (s) => s.includes("Letting CALC"),
+        namePattern: "Call | Active | Letting CALC - Platform",
+        searchTerm: "Letting CALC",
+        context: "Leads from the /lettings-calculator page (Lettings Saving Form [S5]): agent fees vs GetGround lettings.",
+        // Verified 3 Dec: "Letting" AND "CALC" returns exactly the 5 tasks of this campaign, portal-wide.
+        attributionSearch: { tokens: ["Letting", "CALC"], ownerFiltered: false },
+        outcomeMatching: "enrollment",
+        campaignRepsOnly: true,
+        campaignRepIds: ["76256251", "1297173186", "29178925", "35666443", "30345554", "30035011"], // Asya, Chey, Yoana, Billy Hunt, Iglesias Ang, Carlos Lam
+        noCampaignEmail: true,
+        meetingsAnyHost: true,
+      },
+      {
+        key: "lettings-saving-vsl",
+        label: "Active — Lettings Saving VSL [S6] (Plans)",
+        // /free-lettings-consult VSL (6 months free lettings), HubSpot form "Lettings Saving VSL Form [S6]"
+        // (live 2 Dec; Adam, 3 Dec). Real subject: "#1 |  Call | Active | Letting VSL - Platform",
+        // first tasks 2 Dec, all Billy's.
+        match: (s) => s.includes("Letting VSL"),
+        namePattern: "Call | Active | Letting VSL - Platform",
+        searchTerm: "Letting VSL",
+        context: "Leads from the /free-lettings-consult VSL (Lettings Saving VSL Form [S6]): 6 months free lettings.",
+        // Verified 3 Dec: "Letting" AND "VSL" returns exactly the 2 tasks of this campaign, portal-wide.
+        attributionSearch: { tokens: ["Letting", "VSL"], ownerFiltered: false },
+        outcomeMatching: "enrollment",
+        campaignRepsOnly: true,
+        campaignRepIds: ["76256251", "1297173186", "29178925", "35666443", "30345554", "30035011"], // Asya, Chey, Yoana, Billy Hunt, Iglesias Ang, Carlos Lam
+        noCampaignEmail: true,
+        meetingsAnyHost: true,
+      },
+      {
         key: "new-meta-form-btl",
         label: "Active — New Meta Form BTL (Property)",
         // Real subject: "#1 | Call | Active | New Meta Form BTL - Property". First tasks 26 Nov 2026, all Carlos's (Adam, 27 Nov).
