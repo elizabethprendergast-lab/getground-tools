@@ -203,7 +203,49 @@ utm_source=email&utm_medium=gg_hubspot&utm_campaign=<team>_<initiative>_<MMYY>&u
 
 Every draft is flagged "requires human review before sending". Anything touching mortgages, investments or financial promotions goes to Compliance.
 
-## 12. Hand-over checklist (the skill runs this every time)
+
+## 12. Audience: segments and lists (every time someone asks who to send to)
+
+Lean cautious: it's easier for someone to remove an exclusion than to un-send an email. Apply all of
+these by default, list them in the hand-over, and let the person take any out deliberately.
+
+**Always exclude (no exceptions without the person saying so):**
+- Blanket DNC: list 17373 "DNC | Blanket Do not Contact"
+- Partner / network contacts: list 13682 (partner consultants, GG network, supply contacts, distributor clients)
+- Restricted partners: list 18406 "P&P Restricted" (API, Crestbrick, LHS, BPDR, Capricorn) and any
+  `partner___name` containing "(Restrict All Services)" (e.g. Griffin Global)
+- Unsubscribed / bounced contacts and anyone opted out of the subscription type being used
+- Internal addresses: email contains `@getground.co.uk` or `buyassociation`
+- Deceased or sensitive contacts flagged in notes
+
+**Exclude by default (say so, and drop only if the person confirms it's right for this email):**
+- Active deal or open ticket: list 10850 "DNC | Active deal or any ticket" (don't sell to someone mid-deal
+  or mid-issue). For a pure service/notification email this can be lifted.
+- "Not worth calling right now": list 22317
+- Contacts already in another live campaign or with an open sales task on the same topic (avoid double touches)
+- Contacts emailed by sales about the same thing in the last 30 days
+
+**Match exclusions to what the email is about** (contact property `restrictions`):
+| Email mentions | Also exclude |
+|---|---|
+| Lettings, management, Complete, Renters' Rights | list 9728 / `restrictions` = Property management |
+| Accounting, tax, Core, moving a company over | `restrictions` = Accountant |
+| Mortgages / remortgage / brokers | `restrictions` = Mortgage |
+| Insurance | `restrictions` = Insurance |
+| Buying property / sourcing / new builds | list 4486 Property restricted + 4546 (Singapore) |
+| Financial Account | `restrictions` = Financial Account |
+| Refer a friend | `restrictions` = Refer a friend |
+| Rent review | `restrictions` = Rent Review |
+Property restricted (4486) is fine for emails that aren't about buying property.
+
+**Selling an upgrade or product?** Exclude people who already have it (e.g. active Complete subscribers
+for a Complete upsell; closed-won list 16308 where relevant).
+
+**How to hand it over:** suggest the filters as a HubSpot segment (list) with the include rules and every
+exclusion above written out, the expected size, and which default exclusions the person can remove.
+Build the list only with someone who has list access; never attach recipients or send.
+
+## 13. Hand-over checklist (the skill runs this every time)
 
 - [ ] Draft created, not published. Editor link given: `https://app-eu1.hubspot.com/email/25516403/edit/<ID>/content`
 - [ ] Correct type, sender, reply-to, subscription
@@ -212,4 +254,5 @@ Every draft is flagged "requires human review before sending". Anything touching
 - [ ] All buttons native/bulletproof; every link has UTMs with a unique `utm_content`
 - [ ] Footer disclaimers: all that apply, none that don't
 - [ ] Compliance flag stated where required
+- [ ] Audience: §12 exclusions listed (always + default + topic restrictions), with expected list size if known
 - [ ] Test email offered before any send

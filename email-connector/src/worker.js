@@ -28,6 +28,8 @@ const HOW_TO = `
    Marketing emails: consider one on-brand graphic (see scripts/hero_image.py in the skill: styles cards |
    checklist | stat | event). Render it, show it to the person, then upload_email_image and use the IMAGE
    component with the returned URL. It sits BELOW the hero (never inside it). Minimal text in images.
+   Audience: if they want help with who to send it to, follow GUIDELINES §12 every time (DNC, active deal/ticket,
+   restricted partners, topic restrictions). Lean cautious, list every exclusion and which ones they can remove.
 4. Build a spec and call preview_email. Fix every warning. Then call create_email_draft.
 5. Reply with the editor link, disclaimers added, UTM campaign, sender, any [CONFIRM] items, and:
    "This is a draft for human review — send yourself a test from HubSpot first." If the result says
