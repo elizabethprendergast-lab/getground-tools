@@ -814,7 +814,8 @@ function monthTableHtml(byMonth) {
 }
 
 function callNumberTableHtml(byCallNumber) {
-  if (!byCallNumber || !byCallNumber.length) return "";
+  // Single-call queues (no "#N |" in the title) would only show one "(no number)" row.
+  if (!byCallNumber || !byCallNumber.some((c) => c.number !== "?")) return "";
   return `
     <p class="sub" style="margin-top:18px; margin-bottom:10px">Breakdown by call attempt — left to do</p>
     <div class="overflow-x">
@@ -842,7 +843,7 @@ function hubspotTaskLink(hubspot, viewId, searchTerm) {
 
 function taskNamePatternHtml(proj) {
   if (!proj.taskNamePattern) return "";
-  return `<p class="task-name-pattern">HubSpot task name: <code>${esc(proj.taskNamePattern)}</code> <span class="task-name-note">(call number, e.g. "#1 |", varies)</span></p>`;
+  return `<p class="task-name-pattern">HubSpot task name: <code>${esc(proj.taskNamePattern)}</code> ${proj.singleCall ? `<span class="task-name-note">(one call per contact, no follow-ups)</span>` : `<span class="task-name-note">(call number, e.g. "#1 |", varies)</span>`}</p>`;
 }
 
 function completionCardHtml(proj, sprintStart, hubspot) {
@@ -2127,7 +2128,7 @@ const REPS_LINKS = [{ href: "/?rep=billy", label: "Billy" }, { href: "/?rep=carl
 const NAV_GROUPS = [
   { title: "Black Friday", keys: ["black-friday", "black-friday-reengage", "reengage-post-webinar-bf"], section: "campaigns", links: [{ href: "/black-friday-pages/", label: "Black Friday pages (web)" }] },
   { title: "Upsell / Complete", keys: ["experiment-epc", "rent-anniversary", "hapi-areas"] },
-  { title: "Reengage & follow-up", keys: ["upsell-complete", "rra-cantonese-webinar", "properties-outside", "reengage-property-closed-lost", "reengage-ltd-core-plan", "reengage-nonpaying-master"] },
+  { title: "Reengage & follow-up", keys: ["upsell-complete", "reengage-off-platform", "rra-cantonese-webinar", "properties-outside", "reengage-property-closed-lost", "reengage-ltd-core-plan", "reengage-nonpaying-master"] },
   { title: "Active Lead & offers", keys: ["active-lead", "plan-close-month-end", "end-of-year", "landlord-savings-calculator", "lettings-saving", "lettings-saving-vsl", "accounting-vsl", "unprofitable-landlord", "new-meta-form-btl", "ltd-company-btl-lm", "best-budget-btl", "best-setup-btl", "hands-free-property"] },
   // Per-rep pages (Billy tab, 23 Nov) — own "SDR overview" tab since 27 Nov (was under Call tasks - Reengage).
   { title: "Reps", keys: [], section: "reps", links: REPS_LINKS },
@@ -2166,6 +2167,7 @@ const WEB_REPORTS = [
 // Short sub-tab labels (the section tab already says what kind of thing it is).
 const NAV_SHORT = {
   "upsell-complete": "Reengage | Complete plan upsell",
+  "reengage-off-platform": "Re-engage | Off-platform properties",
   "experiment-epc": "EPC list (experiment)",
   "rent-anniversary": "Rent anniversary (experiment)",
   "active-lead": "Active Lead – Ltd company",
