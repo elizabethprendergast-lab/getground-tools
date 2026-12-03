@@ -474,6 +474,10 @@
   .gov-chart { display: flex; align-items: flex-end; gap: 10px; padding: 8px 0 0; border-bottom: 1px solid var(--baseline); overflow-x: auto; }
   .gov-bar { flex: 1 1 0; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 6px 2px 0; border-radius: 10px 10px 0 0; cursor: pointer; font: inherit; color: var(--text-primary); }
   .gov-bar:hover, .gov-bar.sel { background: var(--sec-soft); }
+  .gov-chart.dense { gap: 2px; overflow-x: visible; }
+  .gov-chart.dense .gov-bar { min-width: 0; padding: 4px 0 0; }
+  .gov-chart.dense .gov-total { font-size: 11px; }
+  .gov-chart.dense .gov-x { white-space: nowrap; }
   .gov-total { font-size: 15px; font-weight: 700; min-height: 18px; font-variant-numeric: tabular-nums; }
   .gov-col { width: min(56px, 70%); display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
   .gov-seg { display: block; min-height: 4px; }
@@ -526,8 +530,9 @@
   .gov-leads th:nth-child(4) { width: 11%; } .gov-leads th:nth-child(5) { width: 20%; } .gov-leads th:nth-child(6) { width: auto; }
   .gov-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); white-space: nowrap; }
   @media (max-width: 600px) { .acq-row { grid-template-columns: 1fr; gap: 6px; } }
-  /* SDR overview rep switcher (27 Nov) */
+  /* Sales overview rep switcher (27 Nov; rows SDR / IC / PC since 3 Dec) */
   .rep-switch { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .acq-row .rep-switch { grid-column: auto; }
   .rep-chip { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px 5px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); text-decoration: none; font-size: 14px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
   .rep-chip:hover { border-color: var(--sec); color: var(--text-primary); }
   .rep-chip .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; letter-spacing: .02em; background: var(--sec-soft); color: var(--sec-ink); }
@@ -1481,6 +1486,12 @@ const ldnKey = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Londo
 const keyAdd = (k, n) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const keyDow = (k) => { const [y, m, d] = k.split("-").map(Number); return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; }; // Mon = 0
 const keyMon = (k) => keyAdd(k, -keyDow(k));
+// Month by month (Adam, 3 Dec): a period is a Monday (weeks) or the 1st (months).
+const keyM1 = (k) => k.slice(0, 8) + "01";
+const keyMEnd = (m1) => keyAdd(keyM1(keyAdd(m1, 31)), -1);
+const govPer = (k) => gov.view === "months" ? keyM1(k) : keyMon(k);
+const govPerEnd = (p) => gov.view === "months" ? keyMEnd(p) : keyAdd(p, 6);
+const govPerName = (p) => gov.view === "months" ? keyFmt(p, { month: "long", year: "numeric" }) : `${keyFmt(p, { day: "numeric", month: "short" })} – ${keyFmt(keyAdd(p, 6), { day: "numeric", month: "short" })}`;
 const keyFmt = (k, o) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { timeZone: "UTC", ...o }); };
 function govRange() {
   const t = ldnKey(Date.now()), mon = keyMon(t);
@@ -1539,25 +1550,30 @@ function govChartHtml(rows, order, labels, from, to, noun = "meeting") {
   if (!lo || !hi) { const ks = rows.map((r) => r.key).sort(); lo = lo || ks[0]; hi = hi || ks[ks.length - 1]; }
   if (!lo || !hi) return "";
   const span = Math.round((Date.parse(hi) - Date.parse(lo)) / 864e5) + 1;
-  const weekly = span > 31;
+  // Bars follow the Day / Week / Month toggle exactly (Adam, 3 Dec): day bars, week bars or month
+  // bars, whatever the range. Long day ranges go "dense" (thin bars, dates on Mondays) so they fit.
+  const monthly = gov.view === "months";
+  const weekly = monthly || gov.view === "weeks";
   const buckets = [];
-  if (weekly) { for (let k = keyMon(lo); k <= hi; k = keyAdd(k, 7)) buckets.push({ key: k, end: keyAdd(k, 6), label: keyFmt(k, { day: "numeric", month: "short" }), sub: "week" }); }
+  if (monthly) { for (let k = keyM1(lo); k <= hi; k = keyAdd(keyMEnd(k), 1)) buckets.push({ key: k, end: keyMEnd(k), label: keyFmt(k, { month: "short" }), sub: keyFmt(k, { year: "numeric" }), month: true }); }
+  else if (weekly) { for (let k = keyMon(lo); k <= hi; k = keyAdd(k, 7)) buckets.push({ key: k, end: keyAdd(k, 6), label: keyFmt(k, { day: "numeric", month: "short" }), sub: "week" }); }
   else for (let k = lo; k <= hi; k = keyAdd(k, 1)) buckets.push({ key: k, end: k, label: keyFmt(k, { weekday: "short" }), sub: keyFmt(k, { day: "numeric", month: "short" }) });
   for (const b of buckets) b.rows = rows.filter((r) => r.key >= b.key && r.key <= b.end);
   // Weekends only when something is booked on them.
   const shown = buckets.filter((b) => weekly || keyDow(b.key) < 5 || b.rows.length);
   const max = Math.max(1, ...shown.map((b) => b.rows.length));
-  const H = 150;
+  const H = 150, dense = !weekly && shown.length > 16;
   const bars = shown.map((b) => {
     const n = b.rows.length, isToday = !weekly && b.key === t, sel = gov.day === b.key;
     const segs = order.map((k, i) => ({ k, i, n: b.rows.filter((r) => r.camp === k).length })).filter((s) => s.n);
-    const tip = `${weekly ? "Week of " + b.label : keyFmt(b.key, { weekday: "long", day: "numeric", month: "short" })}: ${n} ${noun}${n === 1 ? "" : "s"}` + segs.map((s) => `\n${labels[s.k]}: ${s.n}`).join("");
-    return `<button class="gov-bar${sel ? " sel" : ""}${isToday ? " today" : ""}" data-gov-day="${weekly ? "" : b.key}" ${weekly ? `data-gov-week="${b.key}"` : ""} title="${esc(tip)}">
+    const tip = `${b.month ? keyFmt(b.key, { month: "long", year: "numeric" }) : weekly ? "Week of " + b.label : keyFmt(b.key, { weekday: "long", day: "numeric", month: "short" })}: ${n} ${noun}${n === 1 ? "" : "s"}` + segs.map((s) => `\n${labels[s.k]}: ${s.n}`).join("");
+    return `<button class="gov-bar${sel ? " sel" : ""}${isToday ? " today" : ""}" data-gov-day="${weekly ? "" : b.key}" ${b.month ? `data-gov-month="${b.key}"` : weekly ? `data-gov-week="${b.key}"` : ""} title="${esc(tip)}">
       <span class="gov-total">${n || ""}</span>
       <span class="gov-col" style="height:${Math.round(n / max * H)}px">${segs.map((s) => `<span class="gov-seg c${s.i % GOV_SLOTS + 1}" style="flex:${s.n}"></span>`).join("")}</span>
-      <span class="gov-x"><b>${esc(b.label)}</b>${esc(isToday ? "Today" : b.sub)}</span></button>`;
+      ${dense ? `<span class="gov-x">${keyDow(b.key) === 0 || b === shown[0] ? `<b>${esc(keyFmt(b.key, { day: "numeric" }))}</b>${esc(keyFmt(b.key, { month: "short" }))}` : isToday ? `<b>·</b>Today` : "<b>&nbsp;</b>&nbsp;"}</span>`
+        : `<span class="gov-x"><b>${esc(b.label)}</b>${esc(isToday ? "Today" : b.sub)}</span>`}</button>`;
   }).join("");
-  return `<div class="gov-chart" style="--h:${H}px">${bars}</div>`;
+  return `<div class="gov-chart${dense ? " dense" : ""}" style="--h:${H}px">${bars}</div>`;
 }
 function govItems(stats, grp) {
   const title = grp === "platform" ? "Platform" : "Property";
@@ -1570,13 +1586,13 @@ function govControlsHtml() {
   return `<div class="gov-controls">
       <div class="gov-pills">${GOV_PRESETS.map(([k, l]) => `<button class="gov-pill${gov.preset === k ? " on" : ""}" data-gov-preset="${k}">${l}</button>`).join("")}</div>
       ${gov.preset === "custom" ? `<div class="gov-custom"><input type="date" data-gov-from value="${esc(gov.from)}"> to <input type="date" data-gov-to value="${esc(gov.to)}"></div>` : ""}
-      <div class="gov-views">${[["days", "Day by day"], ["weeks", "Week by week"]].map(([k, l]) => `<button class="gov-pill${gov.view === k ? " on" : ""}" data-gov-view="${k}">${l}</button>`).join("")}</div>
+      <div class="gov-views">${[["days", "Day by day"], ["weeks", "Week by week"], ["months", "Month by month"]].map(([k, l]) => `<button class="gov-pill${gov.view === k ? " on" : ""}" data-gov-view="${k}">${l}</button>`).join("")}</div>
     </div>`;
 }
 // Title row with the Meetings / Leads switch (links, so each view has its own URL).
 function govHeadHtml(grp, title, kind, sub) {
   return `<div class="gov-head"><div><h2>${title} ${kind}</h2><p class="sub">${sub}</p></div>
-    <div class="gov-kind">${[["meetings", "Meetings"], ["leads", "Leads"]].map(([k, l]) => `<a class="${kind === k ? "on" : ""}" href="/?section=acquisition&group=${grp}${k === "leads" ? "&show=leads" : ""}">${l}</a>`).join("")}</div></div>`;
+    <div class="gov-kind">${[["leads", "Leads"], ["meetings", "Meetings"], ["deals", "Deals"]].map(([k, l]) => `<a class="${kind === k ? "on" : ""}" href="/?section=acquisition&group=${grp}${k === "meetings" ? "" : "&show=" + k}">${l}</a>`).join("")}</div></div>`;
 }
 // ---- Leads view of the same overview (Adam, 2 Dec): every form lead from the row's campaigns by the
 // day they first filled the form in, and whether they've booked a meeting / opened a deal since.
@@ -1591,7 +1607,7 @@ const LEAD_SOURCES = {
 };
 const leadSourceOf = (k) => LEAD_SOURCES[k] || FORM_LEADS[k];
 const govLeads = {}; // url -> payload (undefined = loading)
-const currentGovKind = () => new URLSearchParams(location.search).get("show") === "leads" ? "leads" : "meetings";
+const currentGovKind = () => { const v = new URLSearchParams(location.search).get("show"); return v === "leads" || v === "deals" ? v : "meetings"; };
 function groupLeadRows(key) {
   const cfg = leadSourceOf(key);
   if (!cfg) return { none: true, rows: [] };
@@ -1669,11 +1685,12 @@ function groupLeadsHtml(stats, grp) {
   const byCamp = `<section class="card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Leads by the day they filled the form in; a meeting or deal counts whenever it happened after that. Click a campaign to open it.</p>${leadTableHtml(rows, order, labels, "All " + title)}</section>`;
   const thisMon = keyMon(ldnKey(Date.now())), t = ldnKey(Date.now());
   let detail;
-  if (gov.view === "weeks") {
-    const weeks = [...new Set(rows.map((r) => keyMon(r.key)))].sort().reverse();
-    detail = `<section class="card"><h2>Week by week</h2><p class="sub">Newest week first. Open a week to see each lead.</p>${weeks.map((w) => {
-      const wr = rows.filter((r) => keyMon(r.key) === w);
-      return `<div class="gov-week"><h3>${keyFmt(w, { day: "numeric", month: "short" })} – ${keyFmt(keyAdd(w, 6), { day: "numeric", month: "short" })}${w === thisMon ? ` <span class="gov-tag">This week</span>` : ""}<span class="ph-note">${wr.length} lead${wr.length === 1 ? "" : "s"}</span></h3>
+  if (gov.view === "weeks" || gov.view === "months") {
+    const mo = gov.view === "months", cur = govPer(t), unit = mo ? "month" : "week";
+    const weeks = [...new Set(rows.map((r) => govPer(r.key)))].sort().reverse();
+    detail = `<section class="card"><h2>${mo ? "Month by month" : "Week by week"}</h2><p class="sub">Newest ${unit} first. Open a ${unit} to see each lead.</p>${weeks.map((w) => {
+      const wr = rows.filter((r) => govPer(r.key) === w);
+      return `<div class="gov-week"><h3>${govPerName(w)}${w === cur ? ` <span class="gov-tag">This ${unit}</span>` : ""}<span class="ph-note">${wr.length} lead${wr.length === 1 ? "" : "s"}</span></h3>
         ${leadTableHtml(wr, order, labels, "All " + title)}
         <details><summary>Show the ${wr.length} lead${wr.length === 1 ? "" : "s"}</summary>${leadListHtml(wr, order, labels, portalId)}</details></div>`;
     }).join("")}</section>`;
@@ -1691,8 +1708,102 @@ function groupLeadsHtml(stats, grp) {
   }
   return top + byCamp + detail;
 }
+// ---- Deals view (Adam, 3 Dec): every deal opened by someone from these campaigns, by the day it
+// was opened. Two sources, merged by deal id: deals after a campaign meeting (/api/outcomes) and
+// deals of campaign form leads (/api/form-leads), so a lead who bought without a meeting still counts.
+const DEAL_STAT = [
+  ["Deals opened", () => true, ""],
+  ["Still open", (d) => d.status === "open", ""],
+  ["Won", (d) => d.status === "won", "pos"],
+  ["Lost", (d) => d.status === "lost", "neg"],
+];
+const winPct = (rs) => { const w = rs.filter((d) => d.status === "won").length, l = rs.filter((d) => d.status === "lost").length; return w + l ? Math.round(w / (w + l) * 100) + "%" : "–"; };
+function groupDealRows(key) {
+  const out = []; let loading = false; const errors = [];
+  const m = groupMeetingRows(key);
+  if (m.loading) loading = true; else if (m.error) errors.push(m.error);
+  for (const r of (m.rows || [])) for (const d of (r.deals || [])) out.push({ ...d, dealName: d.name, contactId: r.contactId, name: r.name, via: `Meeting ${r.startTime ? fmtDate(r.startTime) : ""}${r.host ? " with " + r.host : ""}` });
+  if (leadSourceOf(key)) {
+    const l = groupLeadRows(key);
+    if (l.loading) loading = true; else if (l.error) errors.push(l.error);
+    for (const ld of (l.rows || [])) for (const d of (ld.deals || [])) out.push({ ...d, dealName: d.name, contactId: ld.contactId, name: ld.name, via: ld.meetings.length ? `Form lead · meeting ${ld.meetings[ld.meetings.length - 1].startTime ? fmtDate(ld.meetings[ld.meetings.length - 1].startTime) : ""}` : "Form lead · no meeting" });
+  }
+  return { loading: loading && !out.length, partial: loading, error: errors[0], rows: out };
+}
+function dealTableHtml(rows, order, labels, totalLabel) {
+  const keys = order.filter((k) => rows.some((r) => r.camp === k));
+  if (!keys.length) return "";
+  const line = (rs) => DEAL_STAT.map(([, f, cls], i) => { const v = rs.filter(f).length; return `<td class="num ${v ? (i ? cls : "") : "z"}">${v}</td>`; }).join("") + `<td class="num">${winPct(rs)}</td>`;
+  return `<div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Campaign</th>${DEAL_STAT.map(([l]) => `<th class="num">${l}</th>`).join("")}<th class="num">Win rate</th></tr></thead><tbody>
+    ${keys.map((k) => `<tr><td class="camp"><span class="gov-dot c${order.indexOf(k) % GOV_SLOTS + 1}"></span><a href="/?campaign=${k}&view=calls&in=acquisition">${esc(labels[k])}</a></td>${line(rows.filter((r) => r.camp === k))}</tr>`).join("")}
+    ${keys.length > 1 ? `<tr class="tot"><td>${esc(totalLabel)}</td>${line(rows)}</tr>` : ""}
+  </tbody></table></div>`;
+}
+function dealListHtml(rows, order, labels, portalId) {
+  const st = { won: ["won", "Won"], lost: ["lost", "Lost"], open: ["deal", "Open"] };
+  return `<div class="mtg-table-wrap"><table class="mtg-table gov-list gov-deals"><thead><tr><th>Opened</th><th>Contact</th><th>Campaign</th><th>Deal</th><th>Stage</th><th>Status</th></tr></thead><tbody>
+    ${rows.map((d) => `<tr>
+      <td class="nowrap">${esc(keyFmt(d.key, { day: "numeric", month: "short" }))}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${d.contactId}" target="_blank" rel="noopener">${esc(d.name)}</a><div class="muted" style="font-size:12px">${esc(d.via)}</div></td>
+      <td class="nowrap"><span class="gov-dot c${order.indexOf(d.camp) % GOV_SLOTS + 1}"></span>${esc(labels[d.camp])}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-3/${d.id}" target="_blank" rel="noopener">${esc(d.dealName || "(no name)")}</a><div class="muted" style="font-size:12px">${esc(d.pipeline || "")}</div></td>
+      <td>${esc(d.stage || "—")}</td>
+      <td><span class="fl-at a-${(st[d.status] || st.open)[0]}">${(st[d.status] || st.open)[1]}</span></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+function groupDealsHtml(stats, grp) {
+  const { title, order, labels } = govItems(stats, grp);
+  const portalId = "25516403";
+  const loadingKeys = [], errors = [], seen = new Set(), all = [];
+  for (const k of order) {
+    const r = groupDealRows(k);
+    if (r.partial) loadingKeys.push(k);
+    if (r.error) errors.push(`${labels[k]}: ${r.error}`);
+    for (const d of r.rows) {
+      if (!d.id || seen.has(String(d.id))) continue; // same deal via two campaigns counts once (first in the row wins)
+      seen.add(String(d.id));
+      if (!d.createdate) continue;
+      all.push({ ...d, camp: k, key: ldnKey(d.createdate) });
+    }
+  }
+  const [from, to] = govRange();
+  const rows = all.filter((r) => (!from || r.key >= from) && (!to || r.key <= to)).sort((a, b) => (a.createdate || "").localeCompare(b.createdate || ""));
+  const rangeTxt = govRangeTxt(from, to);
+  const status = `${loadingKeys.length ? `<p class="sub warn-t">Still loading: ${loadingKeys.map((k) => esc(labels[k])).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}`;
+  const legend = `<div class="gov-legend">${order.map((k, i) => { const n = rows.filter((r) => r.camp === k).length; return `<span class="${n ? "" : "off"}"><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(labels[k])} <b>${n}</b></span>`; }).join("")}</div>`;
+  const tiles = DEAL_STAT.map(([l, f, c]) => [l, rows.filter(f).length, c === "pos" ? "done" : c]).concat([["Win rate", winPct(rows), ""]]);
+  const top = `<section class="card">
+    ${govHeadHtml(grp, title, "deals", `${esc(rangeTxt)} · every deal opened by someone from the ${title} campaigns (after a campaign meeting, or after filling in a campaign form), by the day it was opened. Win rate = won ÷ (won + lost). Click a day to list just that day.`)}
+    ${govControlsHtml()}${status}
+    ${!all.length ? `<div class="empty-state">${loadingKeys.length ? "Loading deals…" : "No deals yet."}</div>` : `
+    <div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div>
+    ${rows.length ? govChartHtml(rows, order, labels, from, to, "deal") + legend : `<div class="empty-state">No deals opened in this period.</div>`}`}
+  </section>`;
+  if (!rows.length) return top;
+  const byCamp = `<section class="card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Deals by the day they were opened; status is where each one is now. Click a campaign to open it.</p>${dealTableHtml(rows, order, labels, "All " + title)}</section>`;
+  const t = ldnKey(Date.now());
+  let detail;
+  if (gov.view === "weeks" || gov.view === "months") {
+    const mo = gov.view === "months", cur = govPer(t), unit = mo ? "month" : "week";
+    const pers = [...new Set(rows.map((r) => govPer(r.key)))].sort().reverse();
+    detail = `<section class="card"><h2>${mo ? "Month by month" : "Week by week"}</h2><p class="sub">Newest ${unit} first. Open a ${unit} to see each deal.</p>${pers.map((w) => {
+      const wr = rows.filter((r) => govPer(r.key) === w);
+      return `<div class="gov-week"><h3>${govPerName(w)}${w === cur ? ` <span class="gov-tag">This ${unit}</span>` : ""}<span class="ph-note">${wr.length} deal${wr.length === 1 ? "" : "s"}</span></h3>
+        ${dealTableHtml(wr, order, labels, "All " + title)}
+        <details><summary>Show the ${wr.length} deal${wr.length === 1 ? "" : "s"}</summary>${dealListHtml(wr.slice().reverse(), order, labels, portalId)}</details></div>`;
+    }).join("")}</section>`;
+  } else {
+    const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows;
+    detail = `<section class="card"><div class="gov-head"><div><h2>Deals</h2><p class="sub">${gov.day ? `Just ${esc(keyFmt(gov.day, { weekday: "long", day: "numeric", month: "short" }))}` : esc(rangeTxt)} · ${list.length} deal${list.length === 1 ? "" : "s"}, newest first. Click a name or deal to open it in HubSpot.</p></div>
+      ${gov.day ? `<button class="gov-pill" data-gov-day="">Show all days</button>` : ""}</div>
+      ${list.length ? dealListHtml(list.slice().reverse(), order, labels, portalId) : `<div class="empty-state">No deals on this day.</div>`}
+    </section>`;
+  }
+  return top + byCamp + detail;
+}
 function groupOverviewHtml(stats, grp) {
   if (currentGovKind() === "leads") return groupLeadsHtml(stats, grp);
+  if (currentGovKind() === "deals") return groupDealsHtml(stats, grp);
   const { title, items, order, labels } = govItems(stats, grp);
   const portalId = "25516403";
   const loadingKeys = [], errors = [], seen = new Set(), all = [];
@@ -1724,12 +1835,12 @@ function groupOverviewHtml(stats, grp) {
   if (!rows.length) return top;
   const byCamp = `<section class="card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Positive, negative and no outcome count meetings that happened. Click a campaign to open it.</p>${govTableHtml(rows, order, labels, "All " + title)}</section>`;
   let detail;
-  if (gov.view === "weeks") {
-    const weeks = [...new Set(rows.map((r) => keyMon(r.key)))].sort().reverse();
-    const thisMon = keyMon(ldnKey(Date.now()));
-    detail = `<section class="card"><h2>Week by week</h2><p class="sub">Newest week first. Open a week to see each meeting.</p>${weeks.map((w) => {
-      const wr = rows.filter((r) => keyMon(r.key) === w);
-      return `<div class="gov-week"><h3>${keyFmt(w, { day: "numeric", month: "short" })} – ${keyFmt(keyAdd(w, 6), { day: "numeric", month: "short" })}${w === thisMon ? ` <span class="gov-tag">This week</span>` : w > thisMon ? ` <span class="gov-tag">Coming up</span>` : ""}<span class="ph-note">${wr.length} meeting${wr.length === 1 ? "" : "s"}</span></h3>
+  if (gov.view === "weeks" || gov.view === "months") {
+    const mo = gov.view === "months", cur = govPer(ldnKey(Date.now())), unit = mo ? "month" : "week";
+    const weeks = [...new Set(rows.map((r) => govPer(r.key)))].sort().reverse();
+    detail = `<section class="card"><h2>${mo ? "Month by month" : "Week by week"}</h2><p class="sub">Newest ${unit} first. Open a ${unit} to see each meeting.</p>${weeks.map((w) => {
+      const wr = rows.filter((r) => govPer(r.key) === w);
+      return `<div class="gov-week"><h3>${govPerName(w)}${w === cur ? ` <span class="gov-tag">This ${unit}</span>` : w > cur ? ` <span class="gov-tag">Coming up</span>` : ""}<span class="ph-note">${wr.length} meeting${wr.length === 1 ? "" : "s"}</span></h3>
         ${govTableHtml(wr, order, labels, "All " + title)}
         <details><summary>Show the ${wr.length} meeting${wr.length === 1 ? "" : "s"}</summary>${govMeetingTable(wr, order, labels, portalId)}</details></div>`;
     }).join("")}</section>`;
@@ -1746,10 +1857,11 @@ function groupOverviewHtml(stats, grp) {
 }
 // One listener for the overview's controls (the page is re-rendered on each change).
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-gov-preset],[data-gov-view],[data-gov-day],[data-gov-week]");
+  const b = e.target.closest("[data-gov-preset],[data-gov-view],[data-gov-day],[data-gov-week],[data-gov-month]");
   if (!b || !currentAcqGroup()) return;
   if (b.dataset.govPreset) { gov.preset = b.dataset.govPreset; gov.day = null; }
   else if (b.dataset.govView) gov.view = b.dataset.govView;
+  else if (b.dataset.govMonth) { gov.preset = "custom"; gov.from = b.dataset.govMonth; gov.to = keyMEnd(b.dataset.govMonth); gov.day = null; }
   else if (b.dataset.govWeek) { gov.preset = "custom"; gov.from = b.dataset.govWeek; gov.to = keyAdd(b.dataset.govWeek, 6); gov.day = null; }
   else gov.day = b.dataset.govDay && gov.day !== b.dataset.govDay ? b.dataset.govDay : null;
   render();
@@ -2091,9 +2203,10 @@ const SECTIONS = [
   { key: "campaigns", label: "Campaigns", desc: "Email campaigns, their call follow-up and web pages — sends, outcomes, meetings, deals and visitors." },
   // Order (Adam, 27 Nov): Acquisition before Reengage, then the SDR overview tab (the rep pages).
   // One Acquisition tab, its campaigns in two rows: Platform (Plans) on top, Property below (Adam, 27 Nov).
-  { key: "acquisition", label: "Call tasks - Acquisition", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the two Lettings Saving pages (S5, S6), the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
-  { key: "calls", label: "Call tasks - Reengage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
-  { key: "reps", label: "SDR overview", desc: "One page per SDR: today's plan, tasks done, meetings booked and call outcomes." },
+  { key: "acquisition", label: "Acquisition", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the two Lettings Saving pages (S5, S6), the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
+  { key: "calls", label: "Re-engage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
+  // Tab names (Adam, 3 Dec): "Acquisition", "Re-engage" (were "Call tasks - …"), "Sales Overview" (was "SDR overview"): SDRs on top, Investment + Property Consultants below.
+  { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -2124,7 +2237,7 @@ const SECTION_COLOR = { campaigns: "var(--teal)", calls: "var(--purple)", acquis
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
-const REPS_LINKS = [{ href: "/?rep=billy", label: "Billy" }, { href: "/?rep=carlos", label: "Carlos" }, { href: "/?rep=ryan", label: "Ryan" }]; // keep in step with REPS below
+const REPS_LINKS = []; // filled from REPS below (REPS is declared further down)
 const NAV_GROUPS = [
   { title: "Black Friday", keys: ["black-friday", "black-friday-reengage", "reengage-post-webinar-bf"], section: "campaigns", links: [{ href: "/black-friday-pages/", label: "Black Friday pages (web)" }] },
   { title: "Upsell / Complete", keys: ["experiment-epc", "rent-anniversary", "hapi-areas"] },
@@ -2214,12 +2327,22 @@ function currentSection(stats) {
 // One tab per rep: tasks done per day/week/month, meetings booked (split by the contact's call
 // campaign), and the rep's live queue by campaign. Add a rep = add a row here (owner id = HubSpot
 // owner, user id = the HubSpot user who books meetings — the same number for most people).
+// Sales overview rows (Adam, 3 Dec): SDRs on top (with today's plan), then IC and PC rows (simple pages).
+// IDs from HubSpot owners: userId is the owner's HubSpot user id (differs from ownerId for some).
+const REP_GROUPS = ["SDR", "IC", "PC"]; // IC = Investment Consultants, PC = Property Consultants (Adam, 3 Dec)
 const REPS = [
-  { key: "billy", label: "Billy", name: "Billy Hunt", ownerId: "35666443", userId: "35666443" },
-  { key: "carlos", label: "Carlos", name: "Carlos Lam", ownerId: "30035011", userId: "30035011" },
-  { key: "ryan", label: "Ryan", name: "Ryan Welby", ownerId: "78571230", userId: "78571230", simple: true, // simple: campaign buttons, no timetable
+  { key: "billy", label: "Billy", name: "Billy Hunt", ownerId: "35666443", userId: "35666443", group: "SDR" },
+  { key: "carlos", label: "Carlos", name: "Carlos Lam", ownerId: "30035011", userId: "30035011", group: "SDR" },
+  { key: "tristan", label: "Tristan", name: "Tristan Webel", ownerId: "454086197", userId: "68690148", group: "PC", simple: true },
+  { key: "eamon", label: "Eamon", name: "Eamon Carpenter", ownerId: "1183611640", userId: "56753380", group: "PC", simple: true },
+  { key: "david", label: "David", name: "David Paradis", ownerId: "32079545", userId: "32079545", group: "PC", simple: true },
+  { key: "ryan", label: "Ryan", name: "Ryan Welby", ownerId: "78571230", userId: "78571230", group: "IC", simple: true, // simple: campaign buttons, no timetable
     order: ["Property Analyser", "Plan close - month end", "Call contact to follow up"] }, // Beth 24 Nov: these first, in this order; rest by open count
+  { key: "chey", label: "Chey", name: "Chey Pienaar", ownerId: "1297173186", userId: "60296428", group: "IC", simple: true },
+  { key: "asya", label: "Asya", name: "Asya Wu", ownerId: "76256251", userId: "76256251", group: "IC", simple: true },
+  { key: "yoana", label: "Yoana", name: "Yoana Chung", ownerId: "29178925", userId: "29178925", group: "IC", simple: true },
 ];
+REPS.forEach((r) => REPS_LINKS.push({ href: `/?rep=${r.key}`, label: r.label }));
 const repCache = { queue: {}, activity: {} };
 const currentRepKey = () => new URLSearchParams(location.search).get("rep");
 // Date range for the rep page (own state, so it never touches the main tabs' range).
@@ -2478,9 +2601,10 @@ let repPrefetched = false;
 function prefetchOtherReps(current) {
   if (repPrefetched) return; repPrefetched = true;
   const rd = repRangeDates(), per = repPeriod();
-  REPS.filter((r) => r.key !== current.key).forEach((r, i) => setTimeout(() => {
+  // Only the same row (SDR, IC or PC), so opening one page doesn't fire calls for all nine people.
+  REPS.filter((r) => r.key !== current.key && r.group === current.group).forEach((r, i) => setTimeout(() => {
     if (!repCache.plan) repCache.plan = {};
-    if (!repCache.plan[r.key]) fetch(`/api/rep-plan?owner=${r.ownerId}`).then((x) => x.json()).then((p) => { if (!p.error) repCache.plan[r.key] = p; }).catch(() => {});
+    if (!r.simple && !repCache.plan[r.key]) fetch(`/api/rep-plan?owner=${r.ownerId}`).then((x) => x.json()).then((p) => { if (!p.error) repCache.plan[r.key] = p; }).catch(() => {});
     if (!repCache.queue[r.key]) fetch(`/api/rep-queue?report=${REPORT_KEY}&owner=${r.ownerId}`).then((x) => x.json()).then((q) => { if (!q.error) repCache.queue[r.key] = q; }).catch(() => {});
     const k = repActKey(r);
     if (!repCache.activity[k]) {
@@ -2558,9 +2682,10 @@ function renderNav(stats, activeKey) {
     sub = `<div class="acq-rows">${groupsFor(liveIn(sec), sec).map((g) => `<div class="acq-row"><a class="acq-lbl${grpOn === g.title.toLowerCase() ? " on" : ""}" href="/?section=acquisition&group=${g.title.toLowerCase()}" title="All ${esc(g.title)} meetings by week">${esc(g.title)} <span class="acq-go">Overview →</span></a><div class="sub-items">`
       + g.items.map((p) => `<a href="${projectHref(p, sec)}" class="${p.key === activeKey ? "on" : ""}">${esc(NAV_SHORT[p.key] || p.label)}</a>`).join("") + `</div></div>`).join("")}</div>`;
   } else if (sec === "reps") {
-    // SDR overview (Adam, 27 Nov): one row of rep buttons with initials, not a box inside the bar.
+    // Sales overview (Adam, 3 Dec): rep buttons with initials, in three rows — SDR, IC, PC.
     const cur = currentRepKey();
-    sub = `<div class="rep-switch">${REPS.map((r) => `<a href="/?rep=${r.key}" class="rep-chip${r.key === cur ? " on" : ""}"><span class="av">${esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span><span class="nm">${esc(r.name || r.label)}</span></a>`).join("")}</div>`;
+    const chip = (r) => `<a href="/?rep=${r.key}" class="rep-chip${r.key === cur ? " on" : ""}"><span class="av">${esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span><span class="nm">${esc(r.name || r.label)}</span></a>`;
+    sub = `<div class="acq-rows">${REP_GROUPS.map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g)}</span><div class="rep-switch">${REPS.filter((r) => r.group === g).map(chip).join("")}</div></div>`).join("")}</div>`;
   } else if (sec) {
     const groups = groupsFor(liveIn(sec), sec);
     sub = groups.map((g) => `<div class="sub-group"><span class="grp">${esc(g.title)}</span><div class="sub-items">`
