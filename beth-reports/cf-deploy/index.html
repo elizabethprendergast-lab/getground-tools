@@ -427,12 +427,12 @@
   details.closed-list summary { color: var(--text-secondary); }
 
   /* Section identity (18 Nov): Campaigns = teal overview, Call tasks = purple task detail. */
-  body[data-sec="campaigns"], body[data-sec="creatives"], body[data-sec="ads"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
+  body[data-sec="campaigns"], body[data-sec="creatives"], body[data-sec="ads"], body[data-sec="spend"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   body[data-sec="calls"], body[data-sec="reps"] { --sec: var(--purple); --sec-ink: var(--purple); --sec-soft: var(--purple-soft); }
   body[data-sec="home"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   .tabs a.on { color: var(--sec-ink); border-bottom-color: var(--sec); }
   body[data-sec="calls"] header, body[data-sec="reps"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--purple) 5%, var(--surface-1))); }
-  body[data-sec="campaigns"] header, body[data-sec="creatives"] header, body[data-sec="ads"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
+  body[data-sec="campaigns"] header, body[data-sec="creatives"] header, body[data-sec="ads"] header, body[data-sec="spend"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
   /* Sub-nav groups as separate boxes. */
   .subnav { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px 0 14px; }
   .sub-group { display: flex; flex-direction: column; gap: 8px; align-items: stretch; background: var(--surface-1); border: 1px solid var(--border); border-top: 3px solid var(--sec); border-radius: 12px; padding: 10px 12px 12px; }
@@ -1527,6 +1527,7 @@ function homeRowHtml(p, sec) {
 function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
+    if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
@@ -1542,6 +1543,7 @@ function landingHtml(stats) {
     return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=${sec.key}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${rows || '<p class="sub">Nothing live.</p>'}</section>`;
   };
   const hero = (sec) => {
+    if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
     if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
@@ -1959,6 +1961,108 @@ function aoWeeklySvg(wk, names, labelOf) {
   });
   return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="Weekly leads, booked, deals created and closed">${out}</svg>`;
 }
+// ---- Marketing Spend tab (Adam, 3 Dec): Meta spend by day / Sat–Fri week / month ------------------
+const isSpendTab = () => new URLSearchParams(location.search).get("section") === "spend";
+let ms = { preset: "30d", from: "", to: "", view: "days" };
+const MS_PRESETS = [["week", "This week"], ["lastweek", "Last week"], ["month", "This month"], ["lastmonth", "Last month"], ["30d", "Last 30 days"], ["90d", "Last 90 days"], ["all", "Since 15 Oct"]];
+const MS_VIEWS = [["days", "Daily"], ["weeks", "Weekly"], ["months", "Monthly"]];
+function msRange() {
+  const t = ldnKey(Date.now()), sat = keySat(t);
+  switch (ms.preset) {
+    case "week": return [sat, t];
+    case "lastweek": return [keyAdd(sat, -7), keyAdd(sat, -1)];
+    case "month": return [keyM1(t), t];
+    case "lastmonth": { const p1 = keyM1(keyAdd(keyM1(t), -1)); return [p1, keyMEnd(p1)]; }
+    case "90d": return [keyAdd(t, -89), t];
+    case "all": return ["2026-10-15", t];
+    case "custom": { const f = ms.from || keyAdd(t, -29), to = ms.to || t; return f <= to ? [f, to] : [to, f]; }
+    default: return [keyAdd(t, -29), t];
+  }
+}
+function msSvg(bk, names, cls) {
+  const n = bk.length; if (!n) return "";
+  const W = 1000, L = 60, R = 10, T = 24, PH = 240, B = 46, H = T + PH + B, slot = (W - L - R) / n;
+  const tot = (b) => b.v.reduce((x, y) => x + y, 0);
+  const top = niceMax(Math.max(1, ...bk.map(tot))), y = (v) => T + PH * (1 - v / top);
+  const bw = Math.max(3, Math.min(56, slot * 0.64)), every = Math.ceil(n / 15);
+  let out = "";
+  for (let i = 0; i <= 4; i++) { const v = top * i / 4; out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="${i ? "ao-grid" : "ao-base"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="ao-tick ao-ytick">£${Math.round(v).toLocaleString("en-GB")}</text>`; }
+  bk.forEach((b, i) => {
+    const cx = L + slot * (i + 0.5), t = tot(b);
+    let acc = 0;
+    b.v.forEach((v, j) => {
+      if (v <= 0) return;
+      const y1 = y(acc + v), y0 = y(acc); acc += v;
+      out += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y0 - y1 - (acc < t - 0.005 ? 2 : 0)).toFixed(1)}" class="${cls[j]}"/>`;
+    });
+    if (t > 0 && (n <= 15 || i % every === 0)) out += `<text x="${cx}" y="${(y(t) - 6).toFixed(1)}" text-anchor="middle" class="ao-tick ao-val">£${Math.round(t).toLocaleString("en-GB")}</text>`;
+    if (i % every === 0) out += `<text x="${cx}" y="${T + PH + 18}" text-anchor="middle" class="ao-tick ao-xl">${esc(b.a)}</text><text x="${cx}" y="${T + PH + 34}" text-anchor="middle" class="ao-tick ao-xl">${esc(b.b)}</text>`;
+    out += `<rect x="${(L + slot * i).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${T + PH}" class="ao-hit" data-tip="${esc(`${b.label}\nTotal: ${money(t)}\n` + names.map((nm, j) => `${nm}: ${money(b.v[j])}`).join("\n"))}"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="Meta spend">${out}</svg>`;
+}
+function spendTabHtml(stats) {
+  const [from, to] = msRange(), today = ldnKey(Date.now());
+  const surl = `/api/meta-spend?since=${from}&until=${to}`;
+  if (!(surl in aoSpend)) { aoSpend[surl] = undefined; fetch(surl).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { aoSpend[surl] = d; if (isSpendTab()) render(); }); }
+  const sd = aoSpend[surl];
+  const fmtD = (k) => keyFmt(k, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const nDays = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+  const pill = (attr, k, l, on) => `<button class="gov-pill${on ? " on" : ""}" ${attr}="${k}">${l}</button>`;
+  const head = `<section class="card"><div class="ao-top">
+      <div class="ao-titlebox"><h2>Marketing spend</h2>
+        <div class="gov-kind">${MS_VIEWS.map(([k, l]) => `<a class="${ms.view === k ? "on" : ""}" href="#" data-ms-view="${k}">${l}</a>`).join("")}</div></div>
+      <div class="ao-dates"><label>From<input type="date" data-ms-from value="${from}" max="${today}"></label><label>To<input type="date" data-ms-to value="${to}" max="${today}"></label></div></div>
+    <p class="ao-meta"><b>${esc(fmtD(from))} – ${esc(fmtD(to))}</b>${to === today ? " (to date)" : ""} · ${nDays} day${nDays === 1 ? "" : "s"} · weeks run Sat – Fri · every campaign in the Meta ad account</p>
+    <div class="ao-filters"><div class="gov-pills ao-presets">${MS_PRESETS.map(([k, l]) => pill("data-ms-preset", k, l, ms.preset === k)).join("")}</div></div>`;
+  if (sd === undefined) return `<div class="ao-page">${head}<p class="sub">Loading Meta spend…</p></section></div>`;
+  if (!sd || sd.error) return `<div class="ao-page">${head}<p class="sub warn-t">Couldn't load Meta spend: ${esc((sd && sd.error) || "network error")}</p></section></div>`;
+  // Split: Platform / Property campaigns on the dashboard (by Meta campaign name), everything else = Other.
+  const plat = new Set(govItems(stats, "platform").order.concat("meta-vsl-test")), prop = new Set(govItems(stats, "property").order.concat("mql"));
+  const NAMES = ["Platform", "Property", "Other Meta"], CLS = ["ao-k1", "ao-k5", "ao-k2"];
+  const bkOf = (d) => ms.view === "days" ? d : ms.view === "weeks" ? keySat(d) : keyM1(d);
+  const bks = [], idx = {};
+  for (let d = from; d <= to; d = keyAdd(d, 1)) { const k = bkOf(d); if (!(k in idx)) { idx[k] = bks.length; bks.push({ k, v: [0, 0, 0], days: 0 }); } bks[idx[k]].days++; }
+  const tot = [0, 0, 0], byCamp = {};
+  for (const r of sd.rows || []) {
+    if (r.date < from || r.date > to) continue;
+    const key = metaCampKey(r.campaign, r.date), j = key && plat.has(key) ? 0 : key && prop.has(key) ? 1 : 2;
+    const b = bks[idx[bkOf(r.date)]]; if (!b) continue;
+    b.v[j] += r.spend; tot[j] += r.spend;
+    byCamp[r.campaign] = byCamp[r.campaign] || { j, v: 0 }; byCamp[r.campaign].v += r.spend;
+  }
+  const all = tot[0] + tot[1] + tot[2];
+  const wk = (k) => `${keyFmt(k, { day: "numeric", month: "short" })} – ${keyFmt(keyAdd(k, 6), { day: "numeric", month: "short" })}`;
+  for (const b of bks) {
+    if (ms.view === "days") { b.a = keyFmt(b.k, { weekday: "short" }); b.b = keyFmt(b.k, { day: "numeric", month: "short" }); b.label = keyFmt(b.k, { weekday: "long", day: "numeric", month: "long" }); }
+    else if (ms.view === "weeks") { b.a = "Sat"; b.b = keyFmt(b.k, { day: "numeric", month: "short" }); b.label = `Week Sat ${wk(b.k)}${b.days < 7 ? ` (${b.days} day${b.days === 1 ? "" : "s"} in range)` : ""}`; }
+    else { b.a = keyFmt(b.k, { month: "short" }); b.b = keyFmt(b.k, { year: "numeric" }); b.label = `${keyFmt(b.k, { month: "long", year: "numeric" })}${b.k === keyM1(today) || b.k < from ? ` (${b.days} day${b.days === 1 ? "" : "s"} in range)` : ""}`; }
+  }
+  const unit = { days: "day", weeks: "week", months: "month" }[ms.view];
+  const tile = (l, v, note) => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v">${v}</div><div class="ao-s">${note || "&nbsp;"}</div></div>`;
+  const pct = (v) => all ? Math.round(v / all * 100) + "% of spend" : "–";
+  const tiles = `<h3 class="ao-h">Totals</h3><div class="ao-grid ao-g5">${tile("Total Meta spend", money0(all), `${nDays} day${nDays === 1 ? "" : "s"}`)}${tile("Average per " + unit, moneyT(all / Math.max(1, bks.length)), `${bks.length} ${unit}${bks.length === 1 ? "" : "s"}`)}${NAMES.map((nm, j) => tile(nm, money0(tot[j]), pct(tot[j]))).join("")}</div></section>`;
+  const chart = `<section class="card"><h2>${{ days: "Daily", weeks: "Weekly", months: "Monthly" }[ms.view]} Meta spend</h2><p class="sub">Each bar is one ${unit}${ms.view === "weeks" ? " (Sat – Fri)" : ""}, split into Platform, Property and other Meta campaigns. Hover a bar for the numbers. Meta reports spend by GMT day.</p>
+    <div class="gov-legend">${NAMES.map((nm, j) => `<span><span class="gov-dot ${CLS[j]}"></span>${nm} <b>${money0(tot[j])}</b></span>`).join("")}</div>${msSvg(bks, NAMES, CLS)}</section>`;
+  const rowsT = bks.slice().reverse().map((b) => { const t = b.v[0] + b.v[1] + b.v[2]; return `<tr><td>${esc(b.label)}</td>${b.v.map((v) => `<td class="num${v ? "" : " z"}">${money0(v)}</td>`).join("")}<td class="num"><b>${money0(t)}</b></td></tr>`; }).join("");
+  const table = `<section class="card"><h2>${{ days: "Day", weeks: "Week", months: "Month" }[ms.view]} by ${unit}</h2><p class="sub">Newest first.</p><div class="mtg-table-wrap"><table class="mtg-table gov-table ao-table"><thead><tr><th>${{ days: "Day", weeks: "Week", months: "Month" }[ms.view]}</th>${NAMES.map((nm) => `<th class="num">${nm}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>${rowsT}<tr class="tot"><td>Total</td>${tot.map((v) => `<td class="num">${money0(v)}</td>`).join("")}<td class="num">${money0(all)}</td></tr></tbody></table></div></section>`;
+  const camps = Object.entries(byCamp).filter(([, x]) => x.v >= 0.5).sort((a, b) => b[1].v - a[1].v);
+  const campT = `<section class="card"><h2>By Meta campaign</h2><p class="sub">Spend per Meta campaign in these dates.</p><div class="mtg-table-wrap"><table class="mtg-table gov-table ao-table"><thead><tr><th>Meta campaign</th><th>Group</th><th class="num">Spend</th><th class="num">Share</th></tr></thead><tbody>${camps.map(([nm, x]) => `<tr><td>${esc(nm)}</td><td class="nowrap"><span class="gov-dot ${CLS[x.j]}"></span>${NAMES[x.j]}</td><td class="num">${money0(x.v)}</td><td class="num">${all ? Math.round(x.v / all * 100) + "%" : "–"}</td></tr>`).join("")}</tbody></table></div><p class="ao-note">Google Ads isn't connected yet, so this is Meta only.</p></section>`;
+  return `<div class="ao-page">${head}${tiles}${chart}${table}${campT}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ms-preset],[data-ms-view]");
+  if (!b || !isSpendTab()) return;
+  e.preventDefault();
+  if (b.dataset.msView) ms.view = b.dataset.msView; else ms.preset = b.dataset.msPreset;
+  render();
+});
+document.addEventListener("change", (e) => {
+  if (!isSpendTab() || !e.target.matches("[data-ms-from],[data-ms-to]")) return;
+  const [f, t] = msRange();
+  ms.preset = "custom"; ms.from = e.target.matches("[data-ms-from]") ? e.target.value : f; ms.to = e.target.matches("[data-ms-to]") ? e.target.value : t;
+  render();
+});
 function adsOverviewHtml(stats) {
   const [from, to] = aoRange();
   const groupTitle = ao.scope === "property" ? "Property" : "Platform";
@@ -2074,7 +2178,7 @@ document.addEventListener("click", (e) => { if (!isAdsOv() || !ao.ddOpen || e.ta
 // One floating tooltip for every [data-tip] on the Ads Overview (follows the mouse).
 document.addEventListener("mousemove", (e) => {
   let tip = document.getElementById("ao-tip");
-  const t = isAdsOv() && e.target.closest && e.target.closest("[data-tip]");
+  const t = (isAdsOv() || isSpendTab()) && e.target.closest && e.target.closest("[data-tip]");
   if (!t) { if (tip) tip.style.display = "none"; document.querySelectorAll(".ao-hit.on").forEach((r) => r.classList.remove("on")); return; }
   if (!tip) { tip = document.createElement("div"); tip.id = "ao-tip"; document.body.appendChild(tip); }
   tip.innerHTML = esc(t.getAttribute("data-tip")).split("\n").map((l, i) => i ? `<div>${l}</div>` : `<b>${l}</b>`).join("");
@@ -2728,6 +2832,8 @@ const SECTIONS = [
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
   { key: "ads", label: "Ads Overview", desc: "Platform / Property Meta ads: spend, leads, booked, deals, closed, cost per step and ROAS." },
   { key: "creatives", label: "Creatives", desc: "Every Meta ad we're running: the creative, spend, leads and cost per lead, live from Meta." },
+  // Marketing Spend (Adam, 3 Dec): how much is going out on Meta, daily / weekly / monthly. Google Ads once connected.
+  { key: "spend", label: "Marketing Spend", desc: "How much is being spent on Meta ads — daily, weekly or monthly, split Platform / Property / other." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -2754,7 +2860,7 @@ const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   { key: "complete-post-purchase", label: "Complete post-purchase" },
 ];
-const SECTION_COLOR = { ads: "var(--teal)", creatives: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
+const SECTION_COLOR = { ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
@@ -3189,7 +3295,7 @@ function renderNav(stats, activeKey) {
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
   const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" || x.key === "ads" ? null : liveIn(x.key).length;
+    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" || x.key === "ads" || x.key === "spend" ? null : liveIn(x.key).length;
     return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
   })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
   let sub = "";
@@ -3648,6 +3754,8 @@ function render() {
     main.innerHTML = initiativePageHtml(statsRes, ini);
   } else if (!key && secParam === "ads") {
     main.innerHTML = adsOverviewHtml(statsRes);
+  } else if (!key && secParam === "spend") {
+    main.innerHTML = spendTabHtml(statsRes);
   } else if (!key && secParam === "creatives") {
     main.innerHTML = creativesHtml();
   } else if (!key && secParam === "acquisition" && currentAcqGroup()) {
