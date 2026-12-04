@@ -876,6 +876,28 @@ const REPORTS = {
         meetingsAnyHost: true,
       },
       {
+        key: "google-property",
+        label: "Active — Google Property (Property)",
+        // Google Ads property leads (form "Property Google Ads Lead Capture - 042026"). Real subject:
+        // "#1 |  Call | Active Lead | Google property | Deposit: <band>", since 13 Oct 2026, split between
+        // Carlos, Tristan, Eamon and David (Adam, 4 Dec). ~800 tasks since 13 Oct, so tasks are counted
+        // from 21 Nov (same start as the P1–P4 property pages) and the project loads in its own
+        // /api/stats?only=google-property call (separateStats) — the main stats call is at ~42 of the
+        // ~50 Cloudflare subrequests.
+        separateStats: true,
+        match: (s) => s.includes("Google property"),
+        namePattern: "Call | Active Lead | Google property",
+        searchTerm: "Google property",
+        context: "Leads from the Property Google Ads lead form, called about Property. Tasks counted from 21 Nov 2026 (the Google property calls started 13 Oct).",
+        // Verified 4 Dec: "Google" AND "Deposit" returns only these tasks (823 since 13 Oct), portal-wide.
+        attributionSearch: { tokens: ["Google", "Deposit"], ownerFiltered: false, filters: [{ propertyName: "hs_createdate", operator: "GTE", value: String(Date.parse("2026-11-21T00:00:00Z")) }] },
+        outcomeMatching: "enrollment",
+        campaignRepsOnly: true,
+        campaignRepIds: ["30035011", "454086197", "1183611640", "32079545"], // Carlos Lam, Tristan Webel, Eamon, David
+        noCampaignEmail: true,
+        meetingsAnyHost: true,
+      },
+      {
         key: "reengage-post-webinar-bf",
         label: "Reengage — Post BF webinar email (follow up)",
         // Real subject: "#1 | Call | Reengage | Post-webinar email (BF 50% off 6M)" (single space),
@@ -1059,6 +1081,9 @@ export default {
     if (url.pathname === "/api/rep-queue-sync") return repQueueSync(request, url, env);
     // Twilio WhatsApp webhooks (marketing number): own key in the query string, no site password.
     if (url.pathname === "/api/twilio-wa") return twilioWhatsApp(request, url, env, ctx);
+    // Google Ads script (Adam, 4 Dec): runs hourly inside the Google Ads account and POSTs daily
+    // campaign spend here. Own key (GOOGLE_INGEST_KEY), no site password; stored in KV (SPEND_KV).
+    if (url.pathname === "/api/google-spend-ingest") return googleSpendIngest(request, env);
     if (!isAuthed(request, env)) {
       if (url.pathname.startsWith("/api/")) return json({ error: "Authentication required" }, 401);
       return new Response(loginPageHtml(url.pathname + url.search, false), { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -1079,6 +1104,7 @@ export default {
     if (url.pathname === "/api/meta-creatives") return metaCreatives(url, env, ctx);
     if (url.pathname === "/api/meta-preview") return metaPreview(url, env);
     if (url.pathname === "/api/meta-spend") return metaSpend(url, env, ctx);
+    if (url.pathname === "/api/google-spend") return googleSpend(url, env);
     if (url.pathname === "/api/watchlist") return TOOLS_LIB.toolsApi(url, env);
     if (url.pathname === "/api/list-sizes") return listSizes(url, env);
     if (url.pathname === "/api/rep-queue") return repQueue(url, env);
@@ -1278,8 +1304,13 @@ function dateRange(url) {
 }
 
 async function stats(url, env) {
-  const [reportKey, report] = getReport(url);
-  if (!report) return json({ error: `unknown report '${reportKey}'` }, 404);
+  const [reportKey, report0] = getReport(url);
+  if (!report0) return json({ error: `unknown report '${reportKey}'` }, 404);
+  // separateStats projects (4 Dec) load in their own call, ?only=<key>, so each stays under
+  // Cloudflare's ~50-subrequest cap; the main call leaves them out.
+  const only = url.searchParams.get("only");
+  const report = { ...report0, projects: (report0.projects || []).filter((p) => only ? p.key === only : !p.separateStats) };
+  if (only && !report.projects.length) return json({ error: `unknown campaign '${only}'` }, 404);
   if (!env.HUBSPOT_TOKEN) return json({ error: "HUBSPOT_TOKEN secret not set" }, 500);
   const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
   const API = "https://api.hubapi.com";
@@ -3553,6 +3584,10 @@ async function formLeads(url, env) {
         if (!firstFill[k] || sub.submittedAt < firstFill[k]) firstFill[k] = sub.submittedAt;
       }
       after = j.paging && j.paging.next && j.paging.next.after;
+      // Submissions come newest first (4 Dec): once a whole page is older than `since`, the rest is too.
+      // Without this, a form live since April (Google Ads) paged through every submission ever (~50+ calls).
+      const rs = j.results || [];
+      if (rs.length && Math.max(...rs.map((x) => x.submittedAt || 0)) < sinceMs) after = null;
     } while (after); } catch (e) {
       // Meta lead-ad forms: "Submissions can't be exported for this form." Found below from contacts instead.
       if (/can't be exported/i.test(String(e.message || e))) noExport.push(f); else throw e;
@@ -5254,4 +5289,47 @@ async function waStatus(f, env, dry) {
   const m = await r.json();
   return waLogActivity(env, { sid: m.sid, phone: m.to, text: m.body, inbound: false,
     at: m.date_sent ? new Date(m.date_sent).toISOString() : undefined, dry });
+}
+
+// ---- Google Ads spend (Adam, 4 Dec) ---------------------------------------------------------
+// No Google Cloud project, so no Google Ads API: a Google Ads script in account 321-550-2268 sends
+// spend per campaign per day (last 90 days) every hour. Each upload replaces its date window.
+const GOOGLE_SPEND_KEY = "google-spend";
+async function sameSecret(a, b) {
+  const e = new TextEncoder();
+  const [x, y] = await Promise.all([crypto.subtle.digest("SHA-256", e.encode(a)), crypto.subtle.digest("SHA-256", e.encode(b))]);
+  const u = new Uint8Array(x), v = new Uint8Array(y);
+  let d = 0; for (let i = 0; i < u.length; i++) d |= u[i] ^ v[i];
+  return d === 0;
+}
+async function googleSpendIngest(request, env) {
+  if (request.method !== "POST") return json({ error: "POST only" }, 405);
+  if (!env.GOOGLE_INGEST_KEY || !(await sameSecret(request.headers.get("x-ingest-key") || "", env.GOOGLE_INGEST_KEY))) return json({ error: "bad key" }, 401);
+  if (!env.SPEND_KV) return json({ error: "SPEND_KV not bound" }, 500);
+  let body; try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+  const from = String(body.from || ""), to = String(body.to || "");
+  if (!isDay(from) || !isDay(to) || from > to) return json({ error: "from / to (YYYY-MM-DD) required" }, 400);
+  if (!Array.isArray(body.rows) || body.rows.length > 50000) return json({ error: "rows missing or too many" }, 400);
+  const fresh = [];
+  for (const r of body.rows) {
+    const date = String(r.date || ""), spend = Number(r.spend);
+    if (!isDay(date) || date < from || date > to || !isFinite(spend) || spend < 0) continue;
+    fresh.push({ date, campaignId: String(r.campaignId || "").slice(0, 30), campaign: String(r.campaign || "").slice(0, 200), spend: Math.round(spend * 100) / 100,
+      clicks: Math.max(0, Number(r.clicks) || 0), impressions: Math.max(0, Number(r.impressions) || 0), conversions: Math.round((Number(r.conversions) || 0) * 100) / 100 });
+  }
+  const prev = (await env.SPEND_KV.get(GOOGLE_SPEND_KEY, "json")) || { rows: [] };
+  const kept = (prev.rows || []).filter((r) => r.date < from || r.date > to);
+  const out = { updatedAt: new Date().toISOString(), account: String(body.account || "").slice(0, 20), currency: String(body.currency || "").slice(0, 5),
+    rows: kept.concat(fresh).sort((a, b) => a.date.localeCompare(b.date) || b.spend - a.spend) };
+  await env.SPEND_KV.put(GOOGLE_SPEND_KEY, JSON.stringify(out));
+  return json({ ok: true, received: fresh.length, stored: out.rows.length });
+}
+async function googleSpend(url, env) {
+  const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "9999-12-31";
+  if (!env.SPEND_KV) return json({ connected: false, rows: [] });
+  const d = await env.SPEND_KV.get(GOOGLE_SPEND_KEY, "json");
+  if (!d) return json({ connected: false, rows: [] });
+  return new Response(JSON.stringify({ connected: true, updatedAt: d.updatedAt, currency: d.currency, rows: (d.rows || []).filter((r) => r.date >= since && r.date <= until) }),
+    { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
