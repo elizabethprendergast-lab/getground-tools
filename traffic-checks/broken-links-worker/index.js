@@ -10,11 +10,13 @@
 //   - Beth's key landing pages
 // Broken ones are posted to Slack (#beth-traffic-checks) via SLACK_WEBHOOK_URL.
 //
-// Run: node traffic-checks/broken-links.mjs  (env vars below; --dry prints instead of posting)
+// Runs as a Cloudflare Worker on Beth's own Cloudflare account (weekdays 07:30 UTC).
+// Keys are Worker secrets there, never in this (public) repo.
+// Local test: node traffic-checks/broken-links-worker/run-local.mjs --dry
 // Env: GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_DEVELOPER_TOKEN,
 //      GOOGLE_ADS_LOGIN_CUSTOMER_ID, GOOGLE_ADS_REFRESH_TOKEN, META_ADS_ACCESS_TOKEN,
 //      META_ADS_ACCOUNT_IDS, HUBSPOT_ACCESS_TOKEN, SLACK_WEBHOOK_URL
-// Logs show counts only, never URLs or keys (this repo is public).
+// Optional: RESEND_API_KEY, REPORT_FROM, REPORT_TO (email fallback if no Slack webhook), RUN_KEY (manual run).
 
 const SITE = 'https://www.getground.co.uk';
 const KEY_PAGES = [
@@ -23,9 +25,8 @@ const KEY_PAGES = [
 ];
 const GADS_VERSION = 'v25'; // Google retires versions ~yearly; bump if Slack says Google Ads couldn't be checked
 const META_VERSION = 'v21.0';
-const DRY = process.argv.includes('--dry');
-const env = process.env;
-const errors = []; // sources we couldn't check (reported so silence never means "fine" by mistake)
+let ENV = {};
+let errors = [];
 
 // ---------- 1. The site's real pages ----------
 async function loadRoutes() {
@@ -70,17 +71,17 @@ async function googleAds() {
   const tok = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     body: new URLSearchParams({
-      client_id: env.GOOGLE_ADS_CLIENT_ID, client_secret: env.GOOGLE_ADS_CLIENT_SECRET,
-      refresh_token: env.GOOGLE_ADS_REFRESH_TOKEN, grant_type: 'refresh_token',
+      client_id: ENV.GOOGLE_ADS_CLIENT_ID, client_secret: ENV.GOOGLE_ADS_CLIENT_SECRET,
+      refresh_token: ENV.GOOGLE_ADS_REFRESH_TOKEN, grant_type: 'refresh_token',
     }),
   }).then((r) => r.json());
   if (!tok.access_token) throw new Error('Google Ads login failed');
-  const login = String(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID).replace(/-/g, '');
+  const login = String(ENV.GOOGLE_ADS_LOGIN_CUSTOMER_ID).replace(/-/g, '');
   const q = async (cid, query) => {
     const r = await fetch(`https://googleads.googleapis.com/${GADS_VERSION}/customers/${cid}/googleAds:search`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${tok.access_token}`, 'developer-token': env.GOOGLE_ADS_DEVELOPER_TOKEN,
+        Authorization: `Bearer ${tok.access_token}`, 'developer-token': ENV.GOOGLE_ADS_DEVELOPER_TOKEN,
         'login-customer-id': login, 'content-type': 'application/json',
       },
       body: JSON.stringify({ query }),
@@ -111,12 +112,12 @@ async function googleAds() {
 
 async function metaAds() {
   const found = [];
-  for (const raw of String(env.META_ADS_ACCOUNT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+  for (const raw of String(ENV.META_ADS_ACCOUNT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean)) {
     const act = raw.startsWith('act_') ? raw : `act_${raw}`;
     let url = `https://graph.facebook.com/${META_VERSION}/${act}/ads?` + new URLSearchParams({
       effective_status: '["ACTIVE"]', limit: '200',
       fields: 'name,campaign{name},creative{object_story_spec,asset_feed_spec,link_url}',
-      access_token: env.META_ADS_ACCESS_TOKEN,
+      access_token: ENV.META_ADS_ACCESS_TOKEN,
     });
     while (url) {
       const r = await fetch(url);
@@ -141,7 +142,7 @@ async function hubspotEmails() {
     u.searchParams.set('isPublished', 'true');
     u.searchParams.set('includeStats', 'false');
     if (after) u.searchParams.set('after', after);
-    const r = await fetch(u, { headers: { Authorization: `Bearer ${env.HUBSPOT_ACCESS_TOKEN}` } });
+    const r = await fetch(u, { headers: { Authorization: `Bearer ${ENV.HUBSPOT_ACCESS_TOKEN}` } });
     const j = await r.json();
     if (!r.ok) throw new Error(`HubSpot ${r.status}: ${j.message || ''}`.slice(0, 200));
     for (const e of j.results || []) {
@@ -158,6 +159,8 @@ async function hubspotEmails() {
 }
 
 // ---------- 3. Run ----------
+export async function run(env, { dry = false } = {}) {
+ENV = env; errors = [];
 async function safe(name, fn) {
   try { return await fn(); } catch (e) { errors.push(`${name}: ${e.message}`); return []; }
 }
@@ -201,15 +204,39 @@ if (broken.size > 8) lines.push(`+${broken.size - 8} more broken links`);
 for (const e of errors) lines.push(`*⏳ Couldn't check ${e.split(':')[0]}*\n${e.slice(e.indexOf(':') + 1).trim()}`);
 const text = lines.length ? lines.join('\n\n') : '✅ No broken links';
 
-if (!DRY && !env.SLACK_WEBHOOK_URL) {
-  throw new Error('SLACK_WEBHOOK_URL not set'); // don't print details into public logs
-} else if (DRY) {
-  console.log('\n--- Slack message ---\n' + text);
-} else {
-  const r = await fetch(env.SLACK_WEBHOOK_URL, {
+const summary = { links: checked, broken: broken.size, errors: errors.length };
+if (dry) return { ...summary, text };
+if (ENV.SLACK_WEBHOOK_URL) {
+  const r = await fetch(ENV.SLACK_WEBHOOK_URL, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ text: `*Broken links check*\n\n${text}` }),
   });
   if (!r.ok) throw new Error(`Slack post failed: ${r.status}`);
-  console.log('posted to Slack');
+  return { ...summary, sent: 'slack' };
 }
+// No Slack link yet: email Beth instead.
+const html = '<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5">' +
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>') + '</div>';
+const r = await fetch('https://api.resend.com/emails', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${ENV.RESEND_API_KEY}`, 'content-type': 'application/json' },
+  body: JSON.stringify({ from: ENV.REPORT_FROM, to: ENV.REPORT_TO.split(','), subject: broken.size ? `⚠️ ${broken.size} broken link${broken.size > 1 ? 's' : ''}` : '✅ No broken links', html }),
+});
+if (!r.ok) throw new Error(`Email failed: ${r.status}`);
+return { ...summary, sent: 'email' };
+}
+
+export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(run(env).then((s) => console.log(JSON.stringify(s))));
+  },
+  // Manual run: GET /?key=RUN_KEY (counts only in the reply).
+  async fetch(req, env) {
+    const key = new URL(req.url).searchParams.get('key');
+    if (!env.RUN_KEY || key !== env.RUN_KEY) return new Response('Not found', { status: 404 });
+    const dry = new URL(req.url).searchParams.has('dry'); // ?dry = check only, send nothing
+    const s = await run(env, { dry });
+    delete s.text; // counts only
+    return Response.json(s);
+  },
+};
