@@ -1536,8 +1536,8 @@ function homeRowHtml(p, sec) {
 function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
-    if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
-    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
     if (sec.key === "campaigns") {
@@ -1552,7 +1552,7 @@ function landingHtml(stats) {
     return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=${sec.key}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${rows || '<p class="sub">Nothing live.</p>'}</section>`;
   };
   const hero = (sec) => {
-    if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
+    if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
     if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
@@ -1849,7 +1849,14 @@ function groupLeadsHtml(stats, grp) {
 // A cohort view per scope (Platform / Property): leads who filled a campaign form in the chosen dates,
 // and what those leads did since (booked, Plans deal created, closed won) — against the Meta spend
 // in the same dates, matched to our campaigns by Meta campaign name.
-const isAdsOv = () => new URLSearchParams(location.search).get("section") === "ads";
+// Ads Overview is one top tab with sub-tabs Overview / Creatives / Marketing Spend (Adam, 4 Dec), like Sales Overview.
+// Old links (?section=creatives, ?section=spend) are rewritten to ?section=ads&tab=… on load.
+const ADS_TABS = [["overview", "Overview"], ["creatives", "Creatives"], ["spend", "Marketing Spend"]];
+(() => { const q = new URLSearchParams(location.search), s = q.get("section");
+  if (s === "creatives" || s === "spend") { q.set("section", "ads"); q.set("tab", s); history.replaceState(null, "", "/?" + q.toString()); } })();
+const adsTab = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "ads") return null; const t = q.get("tab"); return t === "creatives" || t === "spend" ? t : "overview"; };
+const adsHref = (t) => t === "overview" ? "/?section=ads" : `/?section=ads&tab=${t}`;
+const isAdsOv = () => adsTab() === "overview";
 let ao = { preset: "week", from: "", to: "", scope: "platform", sel: { platform: [], property: [] } }; // sel = picked campaigns (empty = all)
 const AO_PRESETS = [["week", "This week"], ["lastweek", "Last week"], ["month", "This month"], ["lastmonth", "Last month"], ["30d", "Last 30 days"], ["all", "Since campaigns started"], ["custom", "Custom"]];
 // Ads weeks run Saturday → Friday (Adam, 3 Dec).
@@ -1971,7 +1978,7 @@ function aoWeeklySvg(wk, names, labelOf) {
   return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="Weekly leads, booked, deals created and closed">${out}</svg>`;
 }
 // ---- Marketing Spend tab (Adam, 3 Dec): Meta spend by day / Sat–Fri week / month ------------------
-const isSpendTab = () => new URLSearchParams(location.search).get("section") === "spend";
+const isSpendTab = () => adsTab() === "spend";
 let ms = { preset: "30d", from: "", to: "", view: "days" };
 const MS_PRESETS = [["week", "This week"], ["lastweek", "Last week"], ["month", "This month"], ["lastmonth", "Last month"], ["30d", "Last 30 days"], ["90d", "Last 90 days"], ["all", "Since 15 Oct"]];
 const MS_VIEWS = [["days", "Daily"], ["weeks", "Weekly"], ["months", "Monthly"]];
@@ -2092,7 +2099,7 @@ function formTabHtml(key) {
   const f = FORM_ONLY.find((x) => x.key === key), cfg = FORM_LEADS[key];
   ensureFormLeads(key);
   const d = formLeadsByKey[key];
-  const intro = `<section class="card"><h2>${esc(f.label)}</h2><p class="sub">Leads from the HubSpot form <b>${esc(cfg.formName)}</b> (Google Ads, all Property) since ${esc(fmtDate(cfg.since))}. Their call tasks ("Call | Active Lead | Google property") go to Carlos, Tristan, Eamon and David. Spend is in <a href="/?section=ads">Ads Overview → Property</a> and <a href="/?section=spend">Marketing Spend</a>; meetings and deals are also in the <a href="/?section=acquisition&group=property">Property overview</a>.</p></section>`;
+  const intro = `<section class="card"><h2>${esc(f.label)}</h2><p class="sub">Leads from the HubSpot form <b>${esc(cfg.formName)}</b> (Google Ads, all Property) since ${esc(fmtDate(cfg.since))}. Their call tasks ("Call | Active Lead | Google property") go to Carlos, Tristan, Eamon and David. Spend is in <a href="/?section=ads">Ads Overview → Property</a> and <a href="/?section=ads&tab=spend">Marketing Spend</a>; meetings and deals are also in the <a href="/?section=acquisition&group=property">Property overview</a>.</p></section>`;
   const body = d === undefined ? `<section class="card"><p class="sub">Loading form leads…</p></section>` : !d || d.error ? `<section class="card"><p class="sub warn-t">Couldn't load the form leads: ${esc((d && d.error) || "network error")}</p></section>` : formLeadsCardHtml(cfg, d, "25516403");
   return intro + body;
 }
@@ -2283,7 +2290,7 @@ function creativesHtml() {
   const url = `/api/meta-creatives?since=${from}&until=${to}`;
   if (!(url in crData)) {
     crData[url] = undefined;
-    fetch(url).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { crData[url] = d; if (new URLSearchParams(location.search).get("section") === "creatives") render(); });
+    fetch(url).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { crData[url] = d; if (adsTab() === "creatives") render(); });
   }
   const d = crData[url];
   const pill = (attr, k, l, on) => `<button class="gov-pill${on ? " on" : ""}" ${attr}="${k}">${l}</button>`;
@@ -2866,10 +2873,8 @@ const SECTIONS = [
   { key: "calls", label: "Re-engage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
   // Tab names (Adam, 3 Dec): "Acquisition", "Re-engage" (were "Call tasks - …"), "Sales Overview" (was "SDR overview"): SDRs on top, Investment + Property Consultants below.
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
-  { key: "ads", label: "Ads Overview", desc: "Platform / Property Meta ads: spend, leads, booked, deals, closed, cost per step and ROAS." },
-  { key: "creatives", label: "Creatives", desc: "Every Meta ad we're running: the creative, spend, leads and cost per lead, live from Meta." },
-  // Marketing Spend (Adam, 3 Dec): how much is going out on Meta, daily / weekly / monthly. Google Ads once connected.
-  { key: "spend", label: "Marketing Spend", desc: "How much is being spent on Meta ads — daily, weekly or monthly, split Platform / Property / other." },
+  // Ads Overview (4 Dec): Overview, Creatives and Marketing Spend are sub-tabs (ADS_TABS), not top tabs.
+  { key: "ads", label: "Ads Overview", desc: "Ads: Platform / Property funnel and ROAS, the Meta creatives, and marketing spend by day, week or month." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -3347,6 +3352,9 @@ function renderNav(stats, activeKey) {
     sub = `<div class="acq-rows">${groupsFor(liveIn(sec), sec).map((g) => `<div class="acq-row"><a class="acq-lbl${grpOn === g.title.toLowerCase() ? " on" : ""}" href="/?section=acquisition&group=${g.title.toLowerCase()}" title="All ${esc(g.title)} meetings by week">${esc(g.title)} <span class="acq-go">Overview →</span></a><div class="sub-items">`
       + g.items.map((p) => `<a href="${projectHref(p, sec)}" class="${p.key === activeKey ? "on" : ""}">${esc(NAV_SHORT[p.key] || p.label)}</a>`).join("")
       + FORM_ONLY.filter((f) => f.grp === g.title).map((f) => `<a href="${campHref(f.key)}" class="${formTabKey() === f.key ? "on" : ""}">${esc(f.label)}</a>`).join("") + `</div></div>`).join("")}</div>`;
+  } else if (sec === "ads") {
+    const t = adsTab();
+    sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Ads</span><div class="sub-items">${ADS_TABS.map(([k, l]) => `<a href="${adsHref(k)}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
   } else if (sec === "reps") {
     // Sales overview (Adam, 3 Dec): rep buttons with initials, in three rows — SDR, IC, PC.
     const cur = currentRepKey();
@@ -3794,12 +3802,12 @@ function render() {
   const ini = iniKey && initiativesList(statsRes).find((x) => x.key === iniKey);
   if (!key && ini) {
     main.innerHTML = initiativePageHtml(statsRes, ini);
+  } else if (!key && secParam === "ads" && adsTab() === "spend") {
+    main.innerHTML = spendTabHtml(statsRes);
+  } else if (!key && secParam === "ads" && adsTab() === "creatives") {
+    main.innerHTML = creativesHtml();
   } else if (!key && secParam === "ads") {
     main.innerHTML = adsOverviewHtml(statsRes);
-  } else if (!key && secParam === "spend") {
-    main.innerHTML = spendTabHtml(statsRes);
-  } else if (!key && secParam === "creatives") {
-    main.innerHTML = creativesHtml();
   } else if (!key && secParam === "acquisition" && formTabKey()) {
     main.innerHTML = formTabHtml(formTabKey());
   } else if (!key && secParam === "acquisition" && currentAcqGroup()) {
