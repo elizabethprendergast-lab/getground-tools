@@ -551,6 +551,22 @@
   #ao-tip b { display: block; font-weight: 700; margin-bottom: 2px; }
   .ao-svg .ao-dot, .ao-svg .ao-line, .ao-svg rect:not(.ao-hit) { pointer-events: none; }
   .ao-ytick { font-size: 12px; } .ao-val { font-size: 12px; font-weight: 700; fill: var(--text-primary); } .ao-xl { font-size: 12px; fill: var(--text-secondary); }
+  .mb-tiles { margin-top: 14px; }
+  .mb-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .mb-plat { fill: var(--camp-1); background: var(--camp-1); } .mb-prop { fill: var(--camp-2); background: var(--camp-2); }
+  .mb-c1 { fill: var(--camp-1); background: var(--camp-1); } .mb-c2 { fill: var(--camp-2); background: var(--camp-2); } .mb-c3 { fill: var(--camp-3); background: var(--camp-3); } .mb-c4 { fill: var(--camp-4); background: var(--camp-4); }
+  .mb-c5 { fill: var(--camp-5); background: var(--camp-5); } .mb-c6 { fill: var(--camp-6); background: var(--camp-6); } .mb-c7 { fill: var(--camp-7); background: var(--camp-7); }
+  .mb-other { fill: var(--text-muted); background: var(--text-muted); }
+  .mb-by { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+  .mb-dd-grp { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); padding: 8px 10px 2px; }
+  .mb-list { min-width: 1000px; }
+  .mb-list th:nth-child(1) { width: 6%; } .mb-list th:nth-child(2) { width: 14%; } .mb-list th:nth-child(3) { width: 18%; } .mb-list th:nth-child(4) { width: 12%; }
+  .mb-list th:nth-child(5) { width: 13%; } .mb-list th:nth-child(6) { width: 14%; } .mb-list th:nth-child(7) { width: 10%; }
+  .mb-list td:nth-child(8) { white-space: normal; }
+  .mb-rep { fill: var(--camp-7); background: var(--camp-7); } .mb-self { fill: var(--camp-3); background: var(--camp-3); }
+  .aom-tag { white-space: nowrap; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .aom-tag.rep { background: color-mix(in srgb, var(--camp-7) 18%, transparent); color: var(--text-primary); }
+  .aom-tag.self { background: color-mix(in srgb, var(--camp-3, #2f9e6b) 18%, transparent); color: var(--text-primary); }
   .ao-note { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
   /* Creatives tab (3 Dec) */
   .cr-controls { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 18px; }
@@ -1537,7 +1553,7 @@ function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
     if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
-    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=meetings"><span class="nm">Meetings booked: by day, Platform / Property, rep / self-booked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
     if (sec.key === "campaigns") {
@@ -1751,7 +1767,7 @@ function groupLeadRows(key) {
   const url = `/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}${cfg.until ? `&until=${cfg.until}` : ""}${cfg.conv ? `&conv=${cfg.conv}` : ""}${cfg.bounded ? "&bounded=1" : ""}`;
   if (!(url in govLeads)) {
     govLeads[url] = undefined;
-    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup() || isAdsOv()) render(); });
+    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup() || isAdsOv() || isMbTab()) render(); });
   }
   const d = govLeads[url];
   if (d === undefined) return { loading: true };
@@ -1851,10 +1867,10 @@ function groupLeadsHtml(stats, grp) {
 // in the same dates, matched to our campaigns by Meta campaign name.
 // Ads Overview is one top tab with sub-tabs Overview / Creatives / Marketing Spend (Adam, 4 Dec), like Sales Overview.
 // Old links (?section=creatives, ?section=spend) are rewritten to ?section=ads&tab=… on load.
-const ADS_TABS = [["overview", "Overview"], ["creatives", "Creatives"], ["spend", "Marketing Spend"]];
+const ADS_TABS = [["overview", "Overview"], ["meetings", "Meetings booked"], ["creatives", "Creatives"], ["spend", "Marketing Spend"]];
 (() => { const q = new URLSearchParams(location.search), s = q.get("section");
   if (s === "creatives" || s === "spend") { q.set("section", "ads"); q.set("tab", s); history.replaceState(null, "", "/?" + q.toString()); } })();
-const adsTab = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "ads") return null; const t = q.get("tab"); return t === "creatives" || t === "spend" ? t : "overview"; };
+const adsTab = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "ads") return null; const t = q.get("tab"); return t === "creatives" || t === "spend" || t === "meetings" ? t : "overview"; };
 const adsHref = (t) => t === "overview" ? "/?section=ads" : `/?section=ads&tab=${t}`;
 const isAdsOv = () => adsTab() === "overview";
 let ao = { preset: "week", from: "", to: "", scope: "platform", sel: { platform: [], property: [] } }; // sel = picked campaigns (empty = all)
@@ -2103,11 +2119,194 @@ function formTabHtml(key) {
   const body = d === undefined ? `<section class="card"><p class="sub">Loading form leads…</p></section>` : !d || d.error ? `<section class="card"><p class="sub warn-t">Couldn't load the form leads: ${esc((d && d.error) || "network error")}</p></section>` : formLeadsCardHtml(cfg, d, "25516403");
   return intro + body;
 }
+// Meta campaigns with a lead form but no call-task campaign on the dashboard, counted here only.
+const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [["mql", "MQL — Company Guide"]] };
+// ---- Meetings booked tab (Adam, 4 Dec): Ads → Meetings booked -----------------------------------
+// Every meeting an ad lead (Platform + Property campaign forms) booked in the dates, by when the meeting
+// was created, not when it takes place. Self-booked = the lead booked through a meetings link
+// (hs_meeting_source MEETINGS_PUBLIC); anything else was put in by a rep. A lead in both a Platform and a
+// Property campaign counts under the first (Platform). Same /api/form-leads data as the Ads Overview.
+const isMbTab = () => adsTab() === "meetings";
+let mb = { preset: "14d", from: "", to: "", scope: "all", who: "all", split: "group", camps: [], ddOpen: false };
+const MB_PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["week", "This week"], ["14d", "Last 14 days"], ["30d", "Last 30 days"], ["month", "This month"], ["lastmonth", "Last month"]];
+function mbRange() {
+  const t = ldnKey(Date.now());
+  switch (mb.preset) {
+    case "today": return [t, t];
+    case "yesterday": return [keyAdd(t, -1), keyAdd(t, -1)];
+    case "week": return [keySat(t), t];
+    case "30d": return [keyAdd(t, -29), t];
+    case "month": return [keyM1(t), t];
+    case "lastmonth": { const p1 = keyM1(keyAdd(keyM1(t), -1)); return [p1, keyMEnd(p1)]; }
+    case "custom": return [mb.from || keyAdd(t, -13), mb.to || t];
+    default: return [keyAdd(t, -13), t];
+  }
+}
+const ldnHour = (d) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(new Date(d)));
+function mbMeetings(stats, from, to) {
+  const loading = [], errors = [], list = [], seen = new Set(), camps = [];
+  for (const grp of ["platform", "property"]) {
+    const base = govItems(stats, grp);
+    const keys = base.order.concat(AO_EXTRA[grp].map(([k]) => k));
+    const labels = { ...base.labels, ...Object.fromEntries(AO_EXTRA[grp]) };
+    for (const k of keys) camps.push({ k, grp, label: labels[k] });
+    for (const k of keys) for (const src of k === "mql" ? mqlWindows("2026-10-01", to) : [k]) {
+      const r = groupLeadRows(src);
+      if (r.none) continue;
+      if (r.loading) { if (!loading.includes(labels[k])) loading.push(labels[k]); continue; }
+      if (r.error) errors.push(`${labels[k]}: ${r.error}`);
+      for (const l of r.rows) for (const m of l.meetings) {
+        const day = ldnKey(m.bookedAt);
+        if (day < from || day > to || seen.has(m.id)) continue;
+        seen.add(m.id);
+        // Result: same rules as the campaign Meetings card (formLeadMeetingRows).
+        const booked = Date.parse(m.bookedAt), won = l.deals.find((x) => x.status === "won"), opened = l.deals.find((x) => Date.parse(x.createdate) >= booked - 3600e3);
+        let result = "No outcome logged", tone = "neutral";
+        if (m.status === "Upcoming") result = "—";
+        else if (m.status !== "Happened") { result = m.status; tone = "negative"; }
+        else if (won) { result = `Closed won — ${won.stage}`; tone = "positive"; }
+        else if (opened) { result = `Deal opened — ${opened.stage}`; tone = "positive"; }
+        else if (m.verdict) { result = m.verdict; tone = m.verdictTone || "neutral"; }
+        list.push({ ...m, day, grp, k, camp: labels[k], lead: l.name, contactId: l.contactId, result, tone });
+      }
+    }
+  }
+  list.sort((a, b) => b.bookedAt.localeCompare(a.bookedAt));
+  return { list, loading, errors, camps };
+}
+// Stacked bars, one per day (or per hour for a single day); two segments by the split, total on top.
+function mbChartSvg(buckets, series) {
+  const n = buckets.length; if (!n) return "";
+  const W = 1000, L = 44, R = 10, T = 24, PH = 240, B = 40, H = T + PH + B, slot = (W - L - R) / n;
+  const top = niceMax(Math.max(1, ...buckets.map((b) => b.v.reduce((x, y) => x + y, 0))));
+  const y = (v) => T + PH * (1 - v / top), bw = Math.max(4, Math.min(44, slot * 0.62));
+  let out = "";
+  for (let i = 0; i <= 4; i++) { const v = top * i / 4; out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="${i ? "ao-grid" : "ao-base"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="ao-tick ao-ytick">${Math.round(v)}</text>`; }
+  buckets.forEach((b, i) => {
+    const cx = L + slot * (i + 0.5), x = cx - bw / 2; let acc = 0;
+    const tot = b.v.reduce((p, q) => p + q, 0), last = b.v.reduce((li, v, j) => v ? j : li, -1);
+    b.v.forEach((v, j) => {
+      if (!v) return;
+      const y1 = y(acc + v), h = y(acc) - y1 - (acc ? 2 : 0); acc += v; // 2px gap between segments
+      out += j === last ? `<path d="M${x},${(y1 + h).toFixed(1)}V${(y1 + 4).toFixed(1)}q0,-4 4,-4H${(x + bw - 4).toFixed(1)}q4,0 4,4V${(y1 + h).toFixed(1)}Z" class="${series[j].cls}"/>`
+        : `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" class="${series[j].cls}"/>`;
+    });
+    if (tot) out += `<text x="${cx}" y="${y(tot) - 6}" text-anchor="middle" class="ao-tick ao-val">${tot}</text>`;
+    if (n <= 16 || i % Math.ceil(n / 16) === 0) out += `<text x="${cx}" y="${T + PH + 18}" text-anchor="middle" class="ao-tick ao-xl">${esc(b.short)}</text>`;
+    out += `<rect x="${(L + slot * i).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${T + PH}" class="ao-hit" data-tip="${esc(`${b.label}\n${tot} booked\n` + series.map((s, j) => `${s.name}: ${b.v[j]}`).join("\n"))}"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="Meetings booked, stacked by ${esc(series.map((s) => s.name).join(" and "))}">${out}</svg>`;
+}
+function meetingsBookedHtml(stats) {
+  const [from, to] = mbRange(), today = ldnKey(Date.now()), oneDay = from === to;
+  const { list: all, loading, errors, camps } = mbMeetings(stats, from, to);
+  const picked = mb.camps.filter((k) => camps.some((c) => c.k === k));
+  const list = picked.length ? all.filter((m) => picked.includes(m.k)) : all; // campaign filter drives tiles, chart and lists
+  const n = (g, self) => list.filter((m) => (!g || m.grp === g) && (self == null || m.selfBooked === self)).length;
+  const shown = list.filter((m) => (mb.scope === "all" || m.grp === mb.scope) && (mb.who === "all" || m.selfBooked === (mb.who === "self")));
+  // Campaign colours: the 7 campaigns with most meetings in the dates get a colour, the rest share grey "Other"
+  // (never more than 8 hues). The same colour is used in the chart, the By campaign table and the list.
+  const ranked = camps.map((c) => ({ ...c, n: shown.filter((m) => m.k === c.k).length })).filter((c) => c.n).sort((a, b) => b.n - a.n);
+  const slot = {}; ranked.slice(0, 7).forEach((c, i) => { slot[c.k] = i + 1; });
+  const dot = (k) => `<span class="gov-dot ${slot[k] ? "c" + slot[k] : "mb-other"}"></span>`;
+  const series = mb.split === "camp"
+    ? ranked.slice(0, 7).map((c) => ({ name: c.label, cls: `mb-c${slot[c.k]}`, f: (m) => m.k === c.k })).concat(ranked.length > 7 ? [{ name: "Other campaigns", cls: "mb-other", f: (m) => !slot[m.k] }] : [])
+    : mb.split === "group"
+    ? [{ name: "Platform", cls: "mb-plat", f: (m) => m.grp === "platform" }, { name: "Property", cls: "mb-prop", f: (m) => m.grp === "property" }]
+    : [{ name: "By rep", cls: "mb-rep", f: (m) => !m.selfBooked }, { name: "Self-booked", cls: "mb-self", f: (m) => m.selfBooked }];
+  let buckets = [];
+  if (oneDay) {
+    const hrs = shown.map((m) => ldnHour(m.bookedAt)), h0 = Math.min(8, ...hrs), h1 = Math.max(19, ...hrs);
+    for (let h = h0; h <= h1; h++) { const ms = shown.filter((m) => ldnHour(m.bookedAt) === h); buckets.push({ short: `${String(h).padStart(2, "0")}:00`, label: `${String(h).padStart(2, "0")}:00 – ${String(h + 1).padStart(2, "0")}:00`, v: series.map((s) => ms.filter(s.f).length) }); }
+  } else {
+    for (let d = from; d <= to; d = keyAdd(d, 1)) { const ms = shown.filter((m) => m.day === d); buckets.push({ short: keyFmt(d, { weekday: "short", day: "numeric" }), label: keyFmt(d, { weekday: "long", day: "numeric", month: "short" }), v: series.map((s) => ms.filter(s.f).length) }); }
+  }
+  const pill = (attr, k, l, on) => `<button class="gov-pill${on ? " on" : ""}" ${attr}="${k}">${l}</button>`;
+  const tile = (l, v, sub) => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
+  const split = (g) => `${n(g, false)} by rep · ${n(g, true)} self-booked`;
+  const hm = (t) => t ? new Date(t).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }) : "–";
+  const when = (t) => t ? `${keyFmt(ldnKey(t), { weekday: "short", day: "numeric", month: "short" })} ${hm(t)}` : "–";
+  const rangeTxt = oneDay ? (from === today ? "today" : from === keyAdd(today, -1) ? "yesterday" : keyFmt(from, { weekday: "long", day: "numeric", month: "short" })) : `${keyFmt(from, { weekday: "short", day: "numeric", month: "short" })} – ${keyFmt(to, { weekday: "short", day: "numeric", month: "short" })}`;
+  const rows = shown.map((m) => `<tr><td>${esc(oneDay ? hm(m.bookedAt) : when(m.bookedAt))}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(m.contactId)}" target="_blank" rel="noopener">${esc(m.lead)}</a></td>
+      <td>${esc(m.camp)}</td><td>${m.grp === "platform" ? "Platform" : "Property"}</td>
+      <td><span class="aom-tag ${m.selfBooked ? "self" : "rep"}">${m.selfBooked ? "Self-booked" : "Rep"}</span></td>
+      <td>${esc(m.host || "–")}</td><td>${esc(when(m.startTime))}</td><td>${esc(m.status)}${m.verdict ? ` — ${esc(m.verdict)}` : ""}</td></tr>`).join("");
+  const filtered = mb.scope !== "all" || mb.who !== "all";
+  const days = [...new Set(shown.map((m) => m.day))]; // already newest first
+  const cRow = (ms) => { const c = (f) => ms.filter(f).length;
+    return [ms.length, c((m) => !m.selfBooked), c((m) => m.selfBooked), c((m) => m.status === "Upcoming"), c((m) => m.status === "Happened"), c((m) => m.status === "No-show" || m.status === "Cancelled"), c((m) => /^(Deal opened|Closed won)/.test(m.result))]
+      .map((v, i) => `<td class="num ${v ? (i === 6 ? "pos" : i === 5 ? "neg" : "") : "z"}">${v}</td>`).join(""); };
+  const byCampHtml = ranked.length ? `<section class="card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt[0].toUpperCase() + rangeTxt.slice(1))} · meetings booked per campaign, with the filters above. Deals opened = a deal opened since the meeting was booked.</p>
+    <div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Campaign</th><th>Group</th>${["Booked", "By rep", "Self-booked", "Upcoming", "Happened", "No-show / cancel", "Deals opened"].map((h) => `<th class="num">${h}</th>`).join("")}</tr></thead><tbody>
+    ${ranked.map((c) => `<tr><td class="camp">${dot(c.k)}${esc(c.label)}</td><td>${c.grp === "platform" ? "Platform" : "Property"}</td>${cRow(shown.filter((m) => m.k === c.k))}</tr>`).join("")}
+    ${ranked.length > 1 ? `<tr class="tot"><td>All</td><td></td>${cRow(shown)}</tr>` : ""}</tbody></table></div></section>` : "";
+  // Who booked (Adam, 4 Dec): the HubSpot user who created each rep-booked meeting.
+  const reps = [...new Set(shown.filter((m) => !m.selfBooked).map((m) => m.bookedBy || "Not recorded"))]
+    .map((r) => { const ms = shown.filter((m) => !m.selfBooked && (m.bookedBy || "Not recorded") === r); return { r, ms, pl: ms.filter((m) => m.grp === "platform").length }; })
+    .sort((a, b) => (a.r === "Not recorded") - (b.r === "Not recorded") || b.ms.length - a.ms.length);
+  const selfN = shown.filter((m) => m.selfBooked).length;
+  const byRepHtml = reps.length || selfN ? `<section class="card"><h2>Who booked</h2><p class="sub">Rep-booked meetings by the person who put them in HubSpot, with the filters above. "Not recorded" = HubSpot didn't say who (e.g. synced from a calendar).</p>
+    <div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Booked by</th><th class="num">Meetings</th><th class="num">Platform</th><th class="num">Property</th><th>Campaigns</th></tr></thead><tbody>
+    ${reps.map(({ r, ms, pl }) => `<tr><td class="camp">${esc(r)}</td><td class="num">${ms.length}</td><td class="num ${pl ? "" : "z"}">${pl}</td><td class="num ${ms.length - pl ? "" : "z"}">${ms.length - pl}</td><td class="muted">${[...new Set(ms.map((m) => m.camp))].map(esc).join(", ")}</td></tr>`).join("")}
+    ${selfN ? `<tr><td class="camp"><span class="fl-self">Self-booked</span></td><td class="num">${selfN}</td><td class="num">${shown.filter((m) => m.selfBooked && m.grp === "platform").length}</td><td class="num">${shown.filter((m) => m.selfBooked && m.grp === "property").length}</td><td class="muted">the lead booked through a booking link</td></tr>` : ""}
+    </tbody></table></div></section>` : "";
+  return `<div class="ao-page"><section class="card">
+    <div class="ao-top"><div class="ao-titlebox"><h2>Meetings booked</h2></div>
+      <div class="ao-dates"><label>From<input type="date" data-mb-from value="${from}" max="${today}"></label><label>To<input type="date" data-mb-to value="${to}" max="${today}"></label></div></div>
+    <p class="ao-meta"><b>Showing ${esc(rangeTxt)}</b> · meetings our Platform and Property ad leads booked, by the day they booked it (not the day it happens). Rep = put in by a rep; self-booked = the lead booked it through a booking link.</p>
+    <div class="ao-filters">
+      <details class="ao-dd mb-dd"${mb.ddOpen ? " open" : ""}><summary><span class="ao-dd-l">Campaigns</span> ${picked.length ? (picked.length === 1 ? esc(camps.find((c) => c.k === picked[0]).label) : `${picked.length} of ${camps.length}`) : `All (${camps.length})`}<span class="ao-dd-c">▾</span></summary>
+        <div class="ao-dd-menu">
+          <label class="ao-dd-all"><input type="checkbox" data-mb-camp=""${picked.length ? "" : " checked"}> All campaigns</label>
+          ${["platform", "property"].map((g) => `<div class="mb-dd-grp">${g === "platform" ? "Platform" : "Property"}</div>` + camps.filter((c) => c.grp === g).map((c) => `<label><input type="checkbox" data-mb-camp="${c.k}"${picked.includes(c.k) ? " checked" : ""}>${esc(c.label)}</label>`).join("")).join("")}
+        </div></details>
+      <div class="gov-pills ao-presets">${MB_PRESETS.map(([k, l]) => pill("data-mb-preset", k, l, mb.preset === k)).join("")}</div></div>
+    ${loading.length ? `<p class="sub warn-t">Still loading: ${loading.map(esc).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}
+    <div class="ao-grid ao-g5 mb-tiles">${tile("Booked", n(), split())}${tile("Platform", n("platform"), split("platform"))}${tile("Property", n("property"), split("property"))}${tile("By rep", n(null, false), `${n("platform", false)} Platform · ${n("property", false)} Property`)}${tile("Self-booked", n(null, true), `${n("platform", true)} Platform · ${n("property", true)} Property`)}</div></section>
+  <section class="card"><div class="mb-chart-head"><div><h2>${oneDay ? "Meetings booked by hour" : "Meetings booked by day"}</h2>
+      <p class="sub">${filtered ? `Showing ${mb.scope === "all" ? "Platform + Property" : mb.scope === "platform" ? "Platform only" : "Property only"}, ${mb.who === "all" ? "rep + self-booked" : mb.who === "rep" ? "booked by rep only" : "self-booked only"}. ` : ""}Hover a bar for the numbers.</p></div>
+      <div class="gov-kind">${[["group", "Platform / Property"], ["who", "Rep / Self-booked"], ["camp", "By campaign"]].map(([k, l]) => `<a class="${mb.split === k ? "on" : ""}" href="#" data-mb-split="${k}">${l}</a>`).join("")}</div></div>
+    <div class="ao-filters">
+      <div class="gov-pills">${[["all", "All"], ["platform", "Platform"], ["property", "Property"]].map(([k, l]) => pill("data-mb-scope", k, l, mb.scope === k)).join("")}</div>
+      <div class="gov-pills">${[["all", "Rep + self"], ["rep", "By rep"], ["self", "Self-booked"]].map(([k, l]) => pill("data-mb-who", k, l, mb.who === k)).join("")}</div></div>
+    <div class="gov-legend">${series.map((s) => `<span><span class="gov-dot ${s.cls}"></span>${s.name} ${shown.filter(s.f).length}</span>`).join("")}</div>
+    ${mbChartSvg(buckets, series)}</section>
+  ${byCampHtml}${byRepHtml}
+  <section class="card"><h2>Every meeting</h2><p class="sub">${shown.length} meeting${shown.length === 1 ? "" : "s"}, grouped by the day they were booked, newest first. Time = when it was booked. Click a name to open them in HubSpot.</p>
+    ${shown.length ? days.map((d) => { const dr = shown.filter((m) => m.day === d); return `<div class="gov-day"><h3>${esc(keyFmt(d, { weekday: "long", day: "numeric", month: "short" }))}${d === today ? ` <span class="gov-tag">Today</span>` : ""}<span class="ph-note">${dr.length} meeting${dr.length === 1 ? "" : "s"}</span></h3>
+      <div class="mtg-table-wrap"><table class="mtg-table gov-list mb-list"><thead><tr><th>Time</th><th>Contact</th><th>Campaign</th><th>With</th><th>Booked by</th><th>Meeting</th><th>Status</th><th>Result</th></tr></thead><tbody>
+      ${dr.map((m) => `<tr><td class="nowrap">${hm(m.bookedAt)}</td>
+        <td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(m.contactId)}" target="_blank" rel="noopener">${esc(m.lead)}</a></td>
+        <td class="nowrap" title="${esc(m.camp)} · ${m.grp === "platform" ? "Platform" : "Property"}">${dot(m.k)}${esc(m.camp)}</td>
+        <td class="nowrap">${esc(m.host || "—")}</td>
+        <td class="nowrap">${m.selfBooked ? `<span class="fl-self">Self-booked</span>` : m.bookedBy ? `<span class="mb-by" title="Booked by ${esc(m.bookedBy)}">${esc(m.bookedBy)}</span>` : `<span class="fl-rep" title="HubSpot didn't record which user created it (e.g. synced from a calendar)">Rep</span>`}</td>
+        <td class="nowrap">${esc(when(m.startTime))}</td>
+        <td><span class="mtg-status s-${esc(m.status.toLowerCase().replace(/[^a-z]/g, ""))}">${esc(m.status)}</span></td>
+        <td class="mtg-result t-${esc(m.tone)}">${esc(m.result)}</td></tr>`).join("")}
+      </tbody></table></div></div>`; }).join("")
+      : `<div class="empty-state" style="padding:24px 0">${loading.length ? "Loading…" : `No meetings booked ${esc(rangeTxt)}${filtered || picked.length ? " with these filters" : ""}.`}</div>`}</section></div>`;
+}
+document.addEventListener("click", (e) => {
+  if (isMbTab() && mb.ddOpen && !e.target.closest(".mb-dd")) { mb.ddOpen = false; const dd = document.querySelector(".mb-dd"); if (dd) dd.open = false; }
+  const b = e.target.closest("[data-mb-preset],[data-mb-scope],[data-mb-who],[data-mb-split],[data-mb-camp]");
+  if (!b || !isMbTab()) return;
+  e.preventDefault();
+  const d = b.dataset;
+  if ("mbCamp" in d) { const k = d.mbCamp; mb.camps = !k ? [] : mb.camps.includes(k) ? mb.camps.filter((x) => x !== k) : mb.camps.concat(k); mb.ddOpen = true; render(); return; }
+  if (d.mbPreset) mb.preset = d.mbPreset; else if (d.mbScope) mb.scope = d.mbScope; else if (d.mbWho) mb.who = d.mbWho; else mb.split = d.mbSplit;
+  render();
+});
+document.addEventListener("change", (e) => {
+  if (!isMbTab() || !e.target.matches("[data-mb-from],[data-mb-to]") || !e.target.value) return;
+  const [f, t] = mbRange(); mb.preset = "custom";
+  mb.from = e.target.matches("[data-mb-from]") ? e.target.value : f; mb.to = e.target.matches("[data-mb-to]") ? e.target.value : t;
+  if (mb.from > mb.to) [mb.from, mb.to] = [mb.to, mb.from];
+  render();
+});
 function adsOverviewHtml(stats) {
   const [from, to] = aoRange();
   const groupTitle = ao.scope === "property" ? "Property" : "Platform";
-  // Meta campaigns with a lead form but no call-task campaign on the dashboard, counted here only.
-  const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [["mql", "MQL — Company Guide"]] };
   const base = govItems(stats, ao.scope);
   const order = base.order.concat(AO_EXTRA[ao.scope].map(([k]) => k));
   const labels = { ...base.labels, ...Object.fromEntries(AO_EXTRA[ao.scope]) };
@@ -2216,12 +2415,12 @@ function adsOverviewHtml(stats) {
     ${table}${trends}${dailyCard}${spendCard}</div>`;
 }
 // Campaign dropdown: remember open/closed across re-renders; click outside closes it.
-document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("ao-dd")) ao.ddOpen = e.target.open; }, true);
+document.addEventListener("toggle", (e) => { if (!e.target.classList || !e.target.classList.contains("ao-dd")) return; if (e.target.classList.contains("mb-dd")) mb.ddOpen = e.target.open; else ao.ddOpen = e.target.open; }, true);
 document.addEventListener("click", (e) => { if (!isAdsOv() || !ao.ddOpen || e.target.closest(".ao-dd")) return; ao.ddOpen = false; const d = document.querySelector(".ao-dd"); if (d) d.open = false; });
 // One floating tooltip for every [data-tip] on the Ads Overview (follows the mouse).
 document.addEventListener("mousemove", (e) => {
   let tip = document.getElementById("ao-tip");
-  const t = (isAdsOv() || isSpendTab()) && e.target.closest && e.target.closest("[data-tip]");
+  const t = (isAdsOv() || isSpendTab() || isMbTab()) && e.target.closest && e.target.closest("[data-tip]");
   if (!t) { if (tip) tip.style.display = "none"; document.querySelectorAll(".ao-hit.on").forEach((r) => r.classList.remove("on")); return; }
   if (!tip) { tip = document.createElement("div"); tip.id = "ao-tip"; document.body.appendChild(tip); }
   tip.innerHTML = esc(t.getAttribute("data-tip")).split("\n").map((l, i) => i ? `<div>${l}</div>` : `<b>${l}</b>`).join("");
@@ -3804,6 +4003,8 @@ function render() {
     main.innerHTML = initiativePageHtml(statsRes, ini);
   } else if (!key && secParam === "ads" && adsTab() === "spend") {
     main.innerHTML = spendTabHtml(statsRes);
+  } else if (!key && secParam === "ads" && adsTab() === "meetings") {
+    main.innerHTML = meetingsBookedHtml(statsRes);
   } else if (!key && secParam === "ads" && adsTab() === "creatives") {
     main.innerHTML = creativesHtml();
   } else if (!key && secParam === "ads") {

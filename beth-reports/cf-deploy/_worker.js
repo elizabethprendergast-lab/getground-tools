@@ -3647,13 +3647,13 @@ async function formLeads(url, env) {
     for (const r of j.results || []) out[String(r.from.id)] = (r.to || []).map((t) => String(t.toObjectId)); } return out; };
   // 3. Meetings created on/after the contact's first fill.
   const mOf = await assoc("meetings");
-  const mp = await batchRead(API, H, "meetings", [...new Set(Object.values(mOf).flat())], ["hs_meeting_title", "hs_createdate", "hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome", "hs_meeting_source"]);
+  const mp = await batchRead(API, H, "meetings", [...new Set(Object.values(mOf).flat())], ["hs_meeting_title", "hs_createdate", "hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome", "hs_meeting_source", "hs_created_by_user_id"]);
   // 4. Deals created on/after the first fill (a failed deals read leaves deals empty, not a 500).
   let dOf = {}, dp = {}, stageInfo = { pipelines: {}, stages: {} }, dealsError = null;
   try { dOf = await assoc("deals"); dp = await batchRead(API, H, "deals", [...new Set(Object.values(dOf).flat())], ["dealname", "dealstage", "pipeline", "createdate", "closedate", "amount", "plans___product_type", ...NB_STAGES.map((id) => `hs_v2_date_entered_${id}`)]); stageInfo = await dealStageInfo(API, H); }
   catch (e) { dealsError = String(e.message || e).slice(0, 200); }
-  const owners = {};
-  try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
+  const owners = {}, users = {}; // users: HubSpot user id -> name, for who created (booked) a meeting
+  try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) { owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; if (o.userId) users[String(o.userId)] = owners[o.id]; } } catch (_) {}
   const now = Date.now();
   const leads = ids.map((id) => {
     const c = contacts[id], from = c.filledAt || sinceMs;
@@ -3665,7 +3665,9 @@ async function formLeads(url, env) {
         return { id: m.id, title: m.hs_meeting_title, host: owners[m.hubspot_owner_id] || "", bookedAt: m.hs_createdate, startTime: m.hs_meeting_start_time,
           status, verdict: v ? v[0] : null, verdictTone: v ? v[1] : null,
           // Booked by the lead through a meetings link (e.g. the calendar on the landing page), not by a rep.
-          selfBooked: m.hs_meeting_source === "MEETINGS_PUBLIC" }; });
+          selfBooked: m.hs_meeting_source === "MEETINGS_PUBLIC",
+          // Who put the meeting in HubSpot (Meetings booked tab, Adam 4 Dec); empty for self-booked or synced meetings.
+          bookedBy: m.hs_meeting_source === "MEETINGS_PUBLIC" ? "" : (users[String(m.hs_created_by_user_id || "")] || "") }; });
     const deals = (dOf[id] || []).map((d) => dp[d] && { id: d, ...dp[d] }).filter((d) => d && Date.parse(d.createdate) >= from)
       .map((d) => { const st = stageInfo.stages[d.dealstage] || {};
         return { id: d.id, name: d.dealname, createdate: d.createdate, pipeline: stageInfo.pipelines[d.pipeline] || d.pipeline, stage: st.label || d.dealstage, status: isClosedPlansDeal(d) || st.won ? "won" : st.lost ? "lost" : "open",
