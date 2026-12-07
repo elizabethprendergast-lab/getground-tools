@@ -141,6 +141,7 @@ const REPORTS = {
       },
       {
         key: "active-lead",
+        closed: true, // Closed 7 Dec (Beth): Chey's last 2 open tasks deleted, backup in Downloads.
         // 18 Nov: live outcomes need over Cloudflare's 50 subrequests (blank on the live site) — snapshot.
         outcomesSnapshot: "active-lead/outcomes-snapshot.v2.json",
         // Closed 5 Oct, reopened 18 Nov (back under Call tasks → Active Lead & offers).
