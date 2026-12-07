@@ -543,6 +543,7 @@ const REPORTS = {
       },
       {
         key: "black-friday-reengage",
+        closed: true, // Closed 7 Dec (Beth): 31 open tasks deleted, backup in Downloads.
         label: "Black Friday — Reengage",
         // Real subject: "#1 |  Call | Black Friday | 50% off Core (6 months) | Interest: Accounting"
         // (double space after "#1 |"). The BF re-engagement emails (workflow 5336168655) go to the
