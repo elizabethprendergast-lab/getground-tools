@@ -224,6 +224,7 @@
   .email-preview { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
   .email-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin-top: 10px; }
   .email-stats .share { color: var(--text-muted); margin-left: 2px; }
+  .topline .tl-pct { font-size: 0.5em; font-weight: 500; color: var(--text-muted); margin-left: 6px; vertical-align: middle; }
   .email-body { margin-top: 10px; font-size: 13px; }
   .email-body summary { cursor: pointer; color: var(--text-muted); }
   .email-body div { white-space: pre-wrap; margin-top: 8px; padding: 12px; border-left: 3px solid var(--border); line-height: 1.5; }
@@ -1474,8 +1475,11 @@ function topLineHtml(o, meetings, d, loading) {
     ["Deals opened", act ? act.filter(isPlansDeal).length : null, "", "Plans deals (Core/Complete) opened after the contact entered this sequence"],
     ["Deals closed", wonRows ? wonRows.reduce((n, r) => n + r.count, 0) : null, "done", "Plans deals closed won"],
   ];
+  // % beside each figure (Beth, 7 Dec): share of the contacts in this campaign's sequence.
+  const base = d && d.totalContacts ? d.totalContacts : 0;
+  const share = (v) => (v == null || !base ? "" : ` <span class="tl-pct">${v && 100 * v < base ? "<1" : Math.round(100 * v / base)}%</span>`);
   return `<section class="card topline">
-    <div class="stat-row">${tiles.map(([l, v, c, t]) => `<div class="stat-tile ${c}"${t ? ` title="${esc(t)}"` : ""}><div class="label">${l}</div><div class="value">${v == null ? (loading ? "…" : "–") : v}</div></div>`).join("")}</div>
+    <div class="stat-row">${tiles.map(([l, v, c, t]) => `<div class="stat-tile ${c}" title="${esc((t ? t + " — " : "") + (base ? `% of ${base} contacts in this campaign` : ""))}"><div class="label">${l}</div><div class="value">${v == null ? (loading ? "…" : "–") : v}${share(v)}</div></div>`).join("")}</div>
     ${rangeIsSet() ? `<p class="sub" style="margin-top:8px">${esc(rangeLabel())}</p>` : ""}
   </section>`;
 }
