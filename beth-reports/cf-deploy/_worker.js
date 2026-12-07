@@ -640,6 +640,7 @@ const REPORTS = {
       },
       {
         key: "hapi-areas",
+        closed: true, // Closed 7 Dec (Beth): 25 open #2/#3 tasks deleted, backup in Downloads.
         label: "Complete upsell — hapi areas (Gordon)",
         // Real subject: "#1 |  Call | Complete Upsell | hapi areas" (double space after "#1 |"),
         // 84 tasks created by API on 3 Nov 2026 for Gordon Chirwa (hapi), due 4 Nov. Core customers
@@ -3200,6 +3201,68 @@ async function repActivity(url, env) {
 // experiment and the Black Friday 50%-off calls. "Call | Reengage | Black Friday email …" is a
 // reengage queue, not active, so Black Friday must be the campaign name right after "Call |".
 const isBillyActive = (t) => /^Call \| Active Lead\b/i.test(t.name) || /^Call \| Active \|/i.test(t.name) || /Landlord savings calculator/i.test(t.name) || /Accounting Call Back/i.test(t.name) || /^Call \| Black Friday\b/i.test(t.name);
+// Complete upsell call order (Beth for Billy, 7 Dec): biggest saving first, but only people it's a
+// sensible hour for right now. Re-sorted on every queue sync (n8n 08:30 / 13:15 / 16:15), so in the
+// morning Asia contacts (only reachable before ~12:30 UK) lead, and after lunch UK/Europe/Americas
+// move up and Asia drops to the bottom. Saving = the 12 Oct upsell note ("£X/mo incl. insurance"),
+// else the contact's upsell_annual_savings_including_insurance / 12. Time zone = phone country, else hs_timezone.
+const isCompleteUpsell = (t) => /Complete plan mrr|Complete upsell/i.test(t.name) && !/rent anniversary/i.test(t.name);
+const PHONE_TZ = { GB: "Europe/London", IE: "Europe/Dublin", HK: "Asia/Hong_Kong", SG: "Asia/Singapore", MY: "Asia/Kuala_Lumpur", CN: "Asia/Shanghai", TW: "Asia/Taipei", VN: "Asia/Ho_Chi_Minh", TH: "Asia/Bangkok", ID: "Asia/Jakarta", PH: "Asia/Manila", JP: "Asia/Tokyo", KR: "Asia/Seoul", IN: "Asia/Kolkata", AE: "Asia/Dubai", QA: "Asia/Qatar", SA: "Asia/Riyadh", BH: "Asia/Bahrain", KW: "Asia/Kuwait", NG: "Africa/Lagos", ZA: "Africa/Johannesburg", KE: "Africa/Nairobi", AU: "Australia/Sydney", NZ: "Pacific/Auckland", US: "America/New_York", CA: "America/Toronto", BR: "America/Sao_Paulo", DK: "Europe/Copenhagen", NL: "Europe/Amsterdam", DE: "Europe/Berlin", FR: "Europe/Paris", ES: "Europe/Madrid", IT: "Europe/Rome", CH: "Europe/Zurich", AT: "Europe/Vienna" };
+const tzOfContact = (c) => PHONE_TZ[c.hs_calculated_phone_number_country_code] || (c.hs_timezone ? c.hs_timezone.split("_slash_").map((x) => x.replace(/(^|_)([a-z])/g, (m, a, b) => a + b.toUpperCase())).join("/") : "Europe/London");
+const localHour = (tz, d) => { try { return Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(d)); } catch { return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "numeric", hourCycle: "h23" }).format(d)); } };
+const callableAt = (tz, d) => { const h = localHour(tz, d); return h >= 9 && h < 20; };
+async function completeUpsellInfo(API, H, tasks) {
+  const info = {};
+  if (!tasks.length) return info;
+  const post = (path, body) => hsFetch(`${API}${path}`, { method: "POST", headers: H, body: JSON.stringify(body) });
+  const t2c = {};
+  for (let i = 0; i < tasks.length; i += 1000) {
+    const a = await post("/crm/v4/associations/tasks/contacts/batch/read", { inputs: tasks.slice(i, i + 1000).map((t) => ({ id: t.id })) });
+    for (const r of a.results || []) if (r.to && r.to[0]) t2c[r.from.id] = String(r.to[0].toObjectId);
+  }
+  const cids = [...new Set(Object.values(t2c))];
+  const contacts = {};
+  for (let i = 0; i < cids.length; i += 100) {
+    const c = await post("/crm/v3/objects/contacts/batch/read", { inputs: cids.slice(i, i + 100).map((id) => ({ id })), properties: ["hs_calculated_phone_number_country_code", "hs_timezone", "upsell_annual_savings_including_insurance"] });
+    for (const r of c.results || []) contacts[r.id] = r.properties;
+  }
+  const c2n = {};
+  for (let i = 0; i < cids.length; i += 1000) {
+    const a = await post("/crm/v4/associations/contacts/notes/batch/read", { inputs: cids.slice(i, i + 1000).map((id) => ({ id })) });
+    for (const r of a.results || []) c2n[r.from.id] = (r.to || []).map((z) => String(z.toObjectId));
+  }
+  const nids = [...new Set(Object.values(c2n).flat())], notes = {};
+  for (let i = 0; i < nids.length; i += 100) {
+    const n = await post("/crm/v3/objects/notes/batch/read", { inputs: nids.slice(i, i + 100).map((id) => ({ id })), properties: ["hs_note_body", "hs_timestamp"] });
+    for (const r of n.results || []) notes[r.id] = r.properties;
+  }
+  const now = new Date(), later = new Date(now.getTime() + 3 * 3600e3);
+  // Billy's afternoon Complete slot, 13:30–16:30 UK today: "only now" = callable now but not then.
+  const ukDayStr = ukDay(), offH = localHour("Europe/London", new Date(`${ukDayStr}T12:00:00Z`)) - 12;
+  const pmStart = new Date(Date.parse(`${ukDayStr}T13:30:00Z`) - offH * 3600e3), pmEnd = new Date(pmStart.getTime() + 3 * 3600e3);
+  for (const t of tasks) {
+    const cid = t2c[t.id], c = contacts[cid] || {};
+    let saving = null, props = null, unknown = false;
+    const ns = (c2n[cid] || []).map((id) => notes[id]).filter(Boolean).filter((n) => (n.hs_timestamp || "") >= "2026-09-20").sort((a, b) => (a.hs_timestamp < b.hs_timestamp ? -1 : 1));
+    for (const n of ns) {
+      const b = String(n.hs_note_body || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+      const m = b.match(/(-?£-?[\d,]+)\/mo incl\. insurance/);
+      if (m && /saving|est\./.test(b)) { saving = Number(m[1].replace(/[£,]/g, "")); const pp = b.match(/(\d+) propert/); if (pp) props = Number(pp[1]); unknown = false; }
+      const u = b.match(/(\d+) propert(?:y|ies)\. Rent unknown/);
+      if (u) { props = Number(u[1]); if (saving == null) unknown = true; }
+    }
+    if (saving == null && c.upsell_annual_savings_including_insurance) saving = Math.round(Number(c.upsell_annual_savings_including_insurance) / 12);
+    const tier = saving == null ? 2 : saving >= 30 ? 1 : saving > 0 ? 3 : 4;
+    const tz = tzOfContact(c);
+    const reachable = callableAt(tz, now) || callableAt(tz, later);
+    const pmOk = callableAt(tz, pmStart) || callableAt(tz, pmEnd);
+    const onlyNow = reachable && !pmOk && now < pmStart;
+    info[t.id] = { saving, props, tier, tz, reachable, onlyNow, unknown };
+  }
+  return info;
+}
+const cuRank = (a) => [a.reachable ? 0 : 1, a.onlyNow ? 0 : 1, a.tier, -(a.saving || 0), -(a.props || 0)];
+const cuCompare = (a, b) => { const x = cuRank(a), y = cuRank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 // Same four-slot day for every rep (Beth, 24 Nov). ids = optional HubSpot queue/view per slot.
 const ukDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
 const repSlots = (ids = {}) => [
@@ -3274,6 +3337,15 @@ async function syncOneRep(owner, env) {
     const updates = [];
     for (const t of inQ.results) if (!want.has(t.id)) updates.push({ id: t.id, properties: { hs_queue_membership_ids: qs(t.properties.hs_queue_membership_ids).filter((x) => x !== Q).join(";") } });
     for (const id of want) { const cur = qs((openById[id] || {}).queues); if (!cur.includes(Q)) updates.push({ id, properties: { hs_queue_membership_ids: cur.concat(Q).join(";") } }); }
+    // Complete upsell picks: due today 09:00 UK + 1 min per place, so the queue (sorted by due date)
+    // shows them in the ranked order. Merged into the same batch update as the queue changes.
+    const day = ukDay(), offH = localHour("Europe/London", new Date(`${day}T12:00:00Z`)) - 12, base = Date.parse(`${day}T09:00:00Z`) - offH * 3600e3;
+    (picksBySlot[sl.key] || []).filter((id) => openById[id] && openById[id].cu).forEach((id, i) => {
+      const due = new Date(base + i * 60e3).toISOString();
+      if (Date.parse(openById[id].due || 0) === Date.parse(due)) return;
+      const u = updates.find((x) => x.id === id);
+      if (u) u.properties.hs_timestamp = due; else updates.push({ id, properties: { hs_timestamp: due } });
+    });
     for (let i = 0; i < updates.length; i += 100) {
       await hsFetch(`${API}/crm/v3/objects/tasks/batch/update`, { method: "POST", headers: HW, body: JSON.stringify({ inputs: updates.slice(i, i + 100) }) });
     }
@@ -3299,12 +3371,16 @@ async function buildRepPlan(owner, env) {
   // Only "Not started" tasks go into the plan/queues (Beth, 24 Nov): anything moved to another
   // stage (In progress / No answer, Waiting, …) has already been touched and stays out.
   const openT = open.results.filter((t) => (t.properties.hs_task_status || "NOT_STARTED") === "NOT_STARTED").map(shape), doneT = done.results.map(shape);
+  const cuTasks = openT.filter(isCompleteUpsell);
+  if (cuTasks.length) { try { const ci = await completeUpsellInfo(API, H, cuTasks); for (const t of cuTasks) t.cu = ci[t.id] || null; } catch (e) { /* fall back to due-date order */ } }
   const pr = { HIGH: 0, MEDIUM: 1, LOW: 2, NONE: 3 };
   const sorters = {
     newest: (a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0),
     oldest: (a, b) => Date.parse(a.created || 0) - Date.parse(b.created || 0),
     oldestDue: (a, b) => Date.parse(a.due || 0) - Date.parse(b.due || 0),
-    priority: (a, b) => (pr[a.priority] ?? 3) - (pr[b.priority] ?? 3) || (/Complete/i.test(b.name) - /Complete/i.test(a.name)) || Date.parse(a.due || 0) - Date.parse(b.due || 0),
+    // Complete upsell tasks count as HIGH (new #2/#3s arrive with no priority) and are ordered by
+    // reachable-now + saving (cuCompare) instead of due date.
+    priority: (a, b) => (a.cu ? 0 : pr[a.priority] ?? 3) - (b.cu ? 0 : pr[b.priority] ?? 3) || (/Complete/i.test(b.name) - /Complete/i.test(a.name)) || (a.cu && b.cu ? cuCompare(a.cu, b.cu) : 0) || Date.parse(a.due || 0) - Date.parse(b.due || 0),
   };
   const used = new Set(), picksBySlot = {}, doneUsed = new Set();
   const slots = plan.slots.map((sl) => {
