@@ -1460,6 +1460,25 @@ function emailsCardHtml(res, loading) {
     </section>`;
 }
 
+// Top line at the head of every call campaign (Beth, 7 Dec): positive call outcomes (every positive
+// disposition: Positive, Progress to deal, Thinking about it, Meeting booked, Closed won), meetings
+// booked, Plans deals opened, Plans deals closed won. Same data + date range as the cards below.
+function topLineHtml(o, meetings, d, loading) {
+  const isPos = REP_OUTCOME_GROUPS[0][1];
+  const pos = o && o.dispositions ? o.dispositions.filter((r) => isPos(r.outcome)).reduce((n, r) => n + r.tasks, 0) : null;
+  const act = d && d.dealActivity && d.dealActivity.deals;
+  const wonRows = d && d.rows ? d.rows.filter((r) => !/^Migrated/.test(r.label) && !/^\(no closed/.test(r.label)) : null;
+  const tiles = [
+    ["Positive call outcomes", pos, "done", "Positive, Progress to deal, Thinking about it, Meeting booked, Closed won"],
+    ["Meetings booked", meetings ? meetings.length : o && o.dispositions ? o.dispositions.filter((r) => /^meeting booked/i.test(r.outcome)).reduce((n, r) => n + r.tasks, 0) : null, "", ""],
+    ["Deals opened", act ? act.filter(isPlansDeal).length : null, "", "Plans deals (Core/Complete) opened after the contact entered this sequence"],
+    ["Deals closed", wonRows ? wonRows.reduce((n, r) => n + r.count, 0) : null, "done", "Plans deals closed won"],
+  ];
+  return `<section class="card topline">
+    <div class="stat-row">${tiles.map(([l, v, c, t]) => `<div class="stat-tile ${c}"${t ? ` title="${esc(t)}"` : ""}><div class="label">${l}</div><div class="value">${v == null ? (loading ? "…" : "–") : v}</div></div>`).join("")}</div>
+    ${rangeIsSet() ? `<p class="sub" style="margin-top:8px">${esc(rangeLabel())}</p>` : ""}
+  </section>`;
+}
 function campaignPageHtml(proj, sprintStart, hubspot) {
   return `
     <div class="meta-row">
@@ -1467,6 +1486,7 @@ function campaignPageHtml(proj, sprintStart, hubspot) {
       <div class="meta-actions">${rangeControlHtml()}<button id="update-btn">Update</button></div>
     </div>
     ${isClosed(proj) ? `<div class="closed-banner">This campaign is closed — kept here for reference. Any tasks still open in HubSpot are shown below.</div>` : ""}
+    <div id="topline-slot"></div>
     ${completionCardHtml(proj, sprintStart, hubspot)}
     <div id="outcomes-slot"></div>
     <div id="meetings-slot"></div>
@@ -3107,7 +3127,6 @@ const SECTION_OF = {};
 // these labels. Keys not listed land in "Other".
 const REPS_LINKS = []; // filled from REPS below (REPS is declared further down)
 const NAV_GROUPS = [
-  { title: "Black Friday", keys: ["black-friday", "black-friday-reengage", "reengage-post-webinar-bf"], section: "campaigns", links: [{ href: "/black-friday-pages/", label: "Black Friday pages (web)" }] },
   { title: "Upsell / Complete", keys: ["upsell-complete", "rra-cantonese-webinar", "reengage-off-platform", "experiment-epc", "rent-anniversary", "hapi-areas"] },
   { title: "Reengage & follow-up", keys: ["properties-outside", "reengage-property-closed-lost", "reengage-ltd-core-plan", "reengage-nonpaying-master"] },
   { title: "Active Lead & offers", keys: ["active-lead", "plan-close-month-end", "end-of-year", "landlord-savings-calculator", "lettings-saving", "lettings-saving-vsl", "accounting-vsl", "unprofitable-landlord", "new-meta-form-btl", "google-property", "ltd-company-btl-lm", "best-budget-btl", "best-setup-btl", "hands-free-property"] },
@@ -4070,6 +4089,9 @@ function render() {
     }
 
     document.getElementById("segments-slot").innerHTML = segmentCardHtml(outcomeData, dealData, outcomesLoading || dealsLoading);
+    document.getElementById("topline-slot").innerHTML = topLineHtml(outcomeData,
+      flCfg ? (flData && !flData.error ? formLeadMeetingRows(flData) : null) : (outcomeData && outcomeData.meetings) || null,
+      dealData, outcomesLoading || dealsLoading || (flCfg && flData === undefined));
 
     if (!(key in campaignAssetsByKey)) {
       campaignAssetsByKey[key] = undefined;
