@@ -3272,8 +3272,8 @@ const repSlots = (ids = {}) => [
       { key: "fresh", start: "09:30", end: "12:30", title: "Active leads — fresh (#1 calls)", target: 50, queueId: ids.freshQ, viewId: ids.freshV,
         rule: (t) => isBillyActive(t) && t.attempt === 1 && !(ids.eveningExtra && ids.eveningExtra(t)), sort: "oldest", first: ids.priority },
       { key: "lunch", start: "12:30", end: "13:30", title: "Lunch", lunch: true },
-      { key: "reengage", start: "13:30", end: "16:30", title: "Reengage — high priority first (Complete plan)", target: 50, queueId: ids.reQ, viewId: ids.reV,
-        rule: (t) => /\bRe-?engage(ment)?\b/i.test(t.name), sort: "priority" },
+      { key: "reengage", start: "13:30", end: "16:30", title: ids.reTitle || "Reengage — high priority first (Complete plan)", target: ids.reTarget || 50, queueId: ids.reQ, viewId: ids.reV,
+        rule: (t) => /\bRe-?engage(ment)?\b/i.test(t.name), sort: "priority", first: ids.reFirst },
       { key: "followups", start: "16:30", end: "18:30", title: ids.eveningTitle || "Active leads — follow-ups (#2, #3, #4)", target: 50, queueId: ids.fuQ, viewId: ids.fuV,
         rule: ids.eveningRule || ((t) => (isBillyActive(t) && [2, 3, 4].includes(t.attempt)) || !!(ids.eveningExtra && ids.eveningExtra(t))), sort: ids.eveningSort || "oldestDue", first: (ids.eveningExtra || ids.priority) && ((t) => !!((ids.eveningExtra && ids.eveningExtra(t)) || (ids.priority && ids.priority(t)))) },
     ];
@@ -3282,7 +3282,12 @@ const REP_PLANS = {
   "35666443": { slots: repSlots({ freshQ: "26605608", freshV: "163734977", reQ: "26605687", reV: "163745482", fuQ: "26605688", fuV: "163745472",
     // Landlord savings calculator + Unprofitable Landlord go to the top of his slots, so their follow-ups
     // aren't stuck behind 170+ older Black Friday ones; Black Friday fills the rest, oldest due first (Adam, 2 Dec).
-    priority: (t) => /Landlord savings calculator|Unprofitable Landlord/i.test(t.name) }) }, // Billy Hunt
+    priority: (t) => /Landlord savings calculator|Unprofitable Landlord/i.test(t.name),
+    // 7 Dec only (Beth): Billy has extra capacity — 50 Off-platform properties calls on top of his 50
+    // Complete upsell, Off-platform first.
+    reTarget: () => ukDay() === "2026-12-07" ? 100 : 50,
+    reTitle: () => ukDay() === "2026-12-07" ? "Reengage — Off-platform properties first, then Complete plan" : "Reengage — high priority first (Complete plan)",
+    reFirst: (t) => ukDay() === "2026-12-07" && /Off-platform properties/i.test(t.name) }) }, // Billy Hunt
   // Carlos: 24 Nov only (Beth) — Black Friday #1s in a #1-only evening slot. From 25 Nov he's back
   // to the normal day like Billy (Black Friday treated as any other active campaign) unless asked.
   "30035011": { slots: repSlots({
@@ -3391,13 +3396,14 @@ async function buildRepPlan(owner, env) {
     const srt = sorters[typeof sl.sort === "function" ? sl.sort() : sl.sort] || sorters.oldestDue;
     // sl.first: tasks matching it go to the top of the slot (e.g. Carlos's Black Friday in his evening).
     const pool = openT.filter((t) => !used.has(t.id) && sl.rule(t)).sort((a, b) => (sl.first ? (!!sl.first(b) - !!sl.first(a)) : 0) || srt(a, b));
-    const pick = pool.slice(0, sl.target); pick.forEach((t) => used.add(t.id)); picksBySlot[sl.key] = pick.map((t) => t.id);
+    const target = typeof sl.target === "function" ? sl.target() : sl.target;
+    const pick = pool.slice(0, target); pick.forEach((t) => used.add(t.id)); picksBySlot[sl.key] = pick.map((t) => t.id);
     const byCampaign = {}; pool.forEach((t) => { byCampaign[t.name] = (byCampaign[t.name] || 0) + 1; });
     // Per campaign in today's picks: how many, which call numbers, and where it first appears
     // (so the page lists rows in the order they're worked).
     const pickBy = {}, pickAtt = {}, pickPos = {};
     pick.forEach((t, i) => { pickBy[t.name] = (pickBy[t.name] || 0) + 1; (pickAtt[t.name] ||= new Set()).add(t.attempt); if (!(t.name in pickPos)) pickPos[t.name] = i; });
-    return { key: sl.key, start: sl.start, end: sl.end, title: typeof sl.title === "function" ? sl.title() : sl.title, target: sl.target, viewId: sl.viewId || null, queueId: sl.queueId || null, available: pool.length, doneToday: doneT.filter((t) => !doneUsed.has(t.id) && sl.rule(t)).map((t) => doneUsed.add(t.id)).length, sortKey: typeof sl.sort === "function" ? sl.sort() : sl.sort,
+    return { key: sl.key, start: sl.start, end: sl.end, title: typeof sl.title === "function" ? sl.title() : sl.title, target, viewId: sl.viewId || null, queueId: sl.queueId || null, available: pool.length, doneToday: doneT.filter((t) => !doneUsed.has(t.id) && sl.rule(t)).map((t) => doneUsed.add(t.id)).length, sortKey: typeof sl.sort === "function" ? sl.sort() : sl.sort,
       byCampaign: Object.entries(byCampaign).sort((a, b) => ((a[0] in pickPos ? pickPos[a[0]] : 1e9) - (b[0] in pickPos ? pickPos[b[0]] : 1e9)) || b[1] - a[1])
       .map(([name, n]) => ({ name, n, today: pickBy[name] || 0, attempts: [...(pickAtt[name] || [])].filter((x) => x != null).sort((x, y) => x - y) })), picked: pick.length };
   });
@@ -3432,7 +3438,7 @@ async function buildRepPlanHistory(owner, from, to, env) {
     if (sl.lunch) return { key: sl.key, start: sl.start, end: sl.end, title: sl.title, lunch: true };
     const mine = doneT.filter((t) => !used.has(t.id) && sl.rule(t)); mine.forEach((t) => used.add(t.id));
     const by = {}; mine.forEach((t) => { const c = (by[t.name] ||= { name: t.name, n: 0, att: new Set() }); c.n++; c.att.add(t.attempt); });
-    return { key: sl.key, start: sl.start, end: sl.end, title: typeof sl.title === "function" ? sl.title() : sl.title, target: sl.target * workdays, done: mine.length,
+    return { key: sl.key, start: sl.start, end: sl.end, title: typeof sl.title === "function" ? sl.title() : sl.title, target: (typeof sl.target === "function" ? sl.target() : sl.target) * workdays, done: mine.length,
       byCampaign: Object.values(by).sort((a, b) => b.n - a.n).map((c) => ({ name: c.name, n: c.n, attempts: [...c.att].filter((x) => x != null).sort((x, y) => x - y) })) };
   });
   const other = {}; doneT.filter((t) => !used.has(t.id)).forEach((t) => { other[t.name] = (other[t.name] || 0) + 1; });
