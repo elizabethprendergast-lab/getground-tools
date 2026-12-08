@@ -1102,6 +1102,7 @@ export default {
     if (url.pathname === "/api/referrals") return referrals(url, env);
     if (url.pathname === "/api/meetings") return meetingsBooked(url, env);
     if (url.pathname === "/api/consultant-load") return consultantLoad(url, env);
+    if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
     if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
     if (url.pathname === "/api/chatgpt-ltd") return chatgptLtdReport(url, env, ctx);
@@ -3964,6 +3965,63 @@ async function newLeads(url, env) {
       after = j.paging && j.paging.next && j.paging.next.after;
     } while (after && ++pages < 40);
     return json({ from, to, days, sources: Object.entries(sources).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n), truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/rep-meetings?owner=<owner id>&from=YYYY-MM-DD&to=YYYY-MM-DD — one IC / PC's meetings (they're the
+// host), by the day they take place, for their Sales Overview page (Adam, 8 Dec). Only that person's
+// meetings are fetched (one search), not every campaign's. Per meeting: contact, campaign (the contact's
+// call campaign, power_dialler__active_task), who booked it (self-booked through a link, or the HubSpot user
+// who created it), status, and result (closed won > deal opened since booking > the meeting outcome).
+async function repMeetings(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owner = url.searchParams.get("owner") || "", from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+    if (!/^\d+$/.test(owner) || !isDay(from) || !isDay(to)) return json({ error: "owner, from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
+    const meetings = []; let after, pages = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner },
+          { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: ["hs_meeting_title", "hs_meeting_start_time", "hs_createdate", "hs_meeting_outcome", "hs_meeting_source", "hs_created_by_user_id"],
+        sorts: [{ propertyName: "hs_meeting_start_time", direction: "ASCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+      meetings.push(...(j.results || []));
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 10);
+    const m2c = await batchAssociations(API, H, "meetings", "contacts", meetings.map((m) => m.id));
+    const cids = [...new Set(Object.values(m2c).flat())];
+    const contacts = await batchRead(API, H, "contacts", cids, ["firstname", "lastname", "email", "power_dialler__active_task"]);
+    let c2d = {}, deals = {}, stageInfo = { pipelines: {}, stages: {} };
+    try { c2d = await batchAssociations(API, H, "contacts", "deals", cids); deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())], ["dealname", "dealstage", "pipeline", "createdate", "closedate"]); stageInfo = await dealStageInfo(API, H); } catch (_) {}
+    const users = {};
+    try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) if (o.userId) users[String(o.userId)] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
+    const now = Date.now();
+    const rows = [];
+    for (const m of meetings) {
+      const p = m.properties || {}, oc = (p.hs_meeting_outcome || "").toUpperCase(), v = MEETING_VERDICT[oc];
+      const status = oc === "CANCELED" || oc === "CANCELLED" ? "Cancelled" : oc === "NO_SHOW" ? "No-show" : Date.parse(p.hs_meeting_start_time) > now && !v ? "Upcoming" : "Happened";
+      const cid = (m2c[m.id] || [])[0], c = (cid && contacts[cid]) || {};
+      const booked = Date.parse(p.hs_createdate);
+      const ds = (c2d[cid] || []).map((d) => deals[d] && { id: d, ...deals[d] }).filter(Boolean).map((d) => { const st = stageInfo.stages[d.dealstage] || {}; return { ...d, stage: st.label || d.dealstage, won: isClosedPlansDeal(d) || !!st.won }; });
+      const won = ds.find((d) => d.won && Date.parse(d.createdate) >= booked - 3600e3), opened = ds.find((d) => Date.parse(d.createdate) >= booked - 3600e3);
+      let result = "No outcome logged", tone = "neutral";
+      if (status === "Upcoming") result = "—";
+      else if (status !== "Happened") { result = status; tone = "negative"; }
+      else if (won) { result = `Closed won — ${won.stage}`; tone = "positive"; }
+      else if (opened) { result = `Deal opened — ${opened.stage}`; tone = "positive"; }
+      else if (v) { result = v[0]; tone = v[1]; }
+      const self = p.hs_meeting_source === "MEETINGS_PUBLIC";
+      rows.push({ id: m.id, contactId: cid || null, name: [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || "(no contact)", title: p.hs_meeting_title || "",
+        startTime: p.hs_meeting_start_time, bookedAt: p.hs_createdate, status, result, tone, selfBooked: self,
+        bookedBy: self ? "" : users[String(p.hs_created_by_user_id || "")] || "",
+        campaign: String(c.power_dialler__active_task || "").replace(/\s+/g, " ").trim().replace(/^Call \| /, "") || "No call campaign" });
+    }
+    return json({ owner, from, to, rows, truncated: !!after });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }

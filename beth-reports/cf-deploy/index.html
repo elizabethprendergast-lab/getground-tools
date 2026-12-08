@@ -555,6 +555,8 @@
   .mb-tiles { margin-top: 14px; }
   .lq-ok { fill: var(--good); background: var(--good); } .lq-over { fill: var(--camp-8); background: var(--camp-8); } .lq-under { fill: var(--camp-4); background: var(--camp-4); }
   .lq-fc { opacity: .45; }
+  .rep-dd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .rep-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .rep-camp-dd { min-width: 320px; max-width: 100%; font-weight: 500; }
   .lqp { display: grid; gap: 22px; margin-top: 10px; }
   .lqp-team h3 { margin: 0; font-size: 17px; } .lqp-team h3 a { color: var(--text-primary); text-decoration: none; }
   .lqp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 10px; }
@@ -1678,7 +1680,7 @@ function ensureFormLeads(key) {
   if (!cfg || key in formLeadsByKey) return;
   formLeadsByKey[key] = undefined;
   fetch(`/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}`).then((r) => r.json()).catch(() => null)
-    .then((res) => { formLeadsByKey[key] = res; if (currentCampaignKey() === key || currentAcqGroup() || formTabKey() === key || isAdsOv()) render(); });
+    .then((res) => { formLeadsByKey[key] = res; if (repMtgRep()) repMtgsRender(repMtgRep()); else if (currentCampaignKey() === key || currentAcqGroup() || formTabKey() === key || isAdsOv()) render(); });
 }
 function groupMeetingRows(key) {
   if (FORM_LEADS[key]) {
@@ -1749,7 +1751,7 @@ function govMeetingTable(rows, order, labels, portalId) {
       <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${r.contactId}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
       <td class="nowrap"><span class="gov-dot c${order.indexOf(r.camp) % GOV_SLOTS + 1}"></span>${esc(labels[r.camp])}</td>
       <td class="nowrap">${esc(r.host || "—")}</td>
-      <td class="nowrap">${r.selfBooked ? `<span class="fl-self">Self-booked</span>` : r.fromEmail ? `<span class="fl-rep">From email</span>` : `<span class="fl-rep">Rep</span>`}</td>
+      <td class="nowrap">${r.selfBooked ? `<span class="fl-self">Self-booked</span>` : r.fromEmail ? `<span class="fl-rep">From email</span>` : r.bookedBy ? `<span class="mb-by">${esc(r.bookedBy)}</span>` : `<span class="fl-rep">Rep</span>`}</td>
       <td><span class="mtg-status s-${esc(r.status.toLowerCase().replace(/[^a-z]/g, ""))}">${esc(r.status)}</span></td>
       <td class="mtg-result t-${esc(r.tone)}">${esc(r.status === "Upcoming" ? "—" : r.result)}</td></tr>`).join("")}
   </tbody></table></div>`;
@@ -3111,21 +3113,62 @@ function groupOverviewHtml(stats, grp) {
   }
   return top + byCamp + detail;
 }
+// ---- IC / PC meetings on their Sales Overview page (Adam, 8 Dec): the Acquisition overview's meetings
+// (tiles, chart, By campaign, day-by-day list) filtered to meetings this person is "With", across the
+// Platform and Property campaigns. Same date filters (gov state) as the Acquisition overview.
+const repMtgRep = () => { const r = REPS.find((x) => x.key === currentRepKey()); return r && (r.group === "IC" || r.group === "PC") ? r : null; };
+function repMtgsRender(rep) {
+  const el = document.getElementById("rep-mtgs");
+  if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
+  el.innerHTML = repMeetingsHtml(null, rep);
+}
+const repMtgData = {}; // url -> payload (undefined = loading)
+function repMeetingsHtml(stats, rep) {
+  // Only this person's meetings (/api/rep-meetings: one HubSpot search by host), for the dates picked.
+  const t = ldnKey(Date.now());
+  let [from, to] = govRange();
+  const qFrom = from || keyAdd(t, -120), qTo = to || keyAdd(t, 60);
+  const u = `/api/rep-meetings?owner=${rep.ownerId}&from=${qFrom}&to=${qTo}`;
+  if (!(u in repMtgData)) { repMtgData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { repMtgData[u] = d; if (repMtgRep() === rep) repMtgsRender(rep); }); }
+  const d = repMtgData[u], portalId = "25516403";
+  const rangeTxt = govRangeTxt(from, to);
+  const head = `<section class="card rep-card"><h2>Meetings — ${esc(rep.name)}</h2>
+    <p class="sub">${esc(rangeTxt)} · every meeting ${esc(rep.label)} is with, by the day it takes place. Campaign = the contact's call campaign. Click a day to list just that day.</p>
+    ${govControlsHtml()}`;
+  if (d === undefined) return head + `<div class="empty-state">Loading ${esc(rep.label)}'s meetings…</div></section>`;
+  if (!d || d.error) return head + `<p class="sub warn-t">Couldn't load meetings: ${esc((d && d.error) || "network error")}</p></section>`;
+  const rows = d.rows.map((m) => ({ ...m, host: rep.name, camp: m.campaign, key: ldnKey(m.startTime || m.bookedAt) }));
+  const counts = {}; rows.forEach((r) => { counts[r.camp] = (counts[r.camp] || 0) + 1; });
+  const order = Object.keys(counts).sort((a, b) => counts[b] - counts[a]), labels = Object.fromEntries(order.map((k) => [k, k]));
+  const legend = `<div class="gov-legend">${order.map((k, i) => `<span><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(k)} <b>${counts[k]}</b></span>`).join("")}</div>`;
+  const tiles = GOV_STAT.map(([l, f, c]) => [l, rows.filter(f).length, c === "pos" ? "done" : c === "neg" ? "neg" : c]);
+  const top = head + (rows.length ? `<div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div>
+    ${govChartHtml(rows, order, labels, from || qFrom, to || qTo)}${legend}` : `<div class="empty-state">No meetings in this period.</div>`) + `</section>`;
+  if (!rows.length) return top;
+  const byCamp = `<section class="card rep-card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Positive, negative and no outcome count meetings that happened.</p>${govTableHtml(rows, order, labels, "All " + rep.label)}</section>`;
+  const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows;
+  const days = [...new Set(list.map((r) => r.key))];
+  const detail = `<section class="card rep-card"><div class="gov-head"><div><h2>Meetings</h2><p class="sub">${gov.day ? `Just ${esc(keyFmt(gov.day, { weekday: "long", day: "numeric", month: "short" }))}` : esc(rangeTxt)} · ${list.length} meeting${list.length === 1 ? "" : "s"}, in time order. Click a name to open them in HubSpot.</p></div>
+      ${gov.day ? `<button class="gov-pill" data-gov-day="">Show all days</button>` : ""}</div>
+      ${days.length ? days.map((k) => { const dr = list.filter((r) => r.key === k); return `<div class="gov-day"><h3>${esc(keyFmt(k, { weekday: "long", day: "numeric", month: "short" }))}${k === t ? ` <span class="gov-tag">Today</span>` : ""}<span class="ph-note">${dr.length} meeting${dr.length === 1 ? "" : "s"}</span></h3>${govMeetingTable(dr, order, labels, portalId)}</div>`; }).join("") : `<div class="empty-state">No meetings on this day.</div>`}
+    </section>`;
+  return top + byCamp + detail;
+}
 // One listener for the overview's controls (the page is re-rendered on each change).
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-gov-preset],[data-gov-view],[data-gov-day],[data-gov-week],[data-gov-month]");
-  if (!b || !currentAcqGroup()) return;
+  if (!b || !(currentAcqGroup() || repMtgRep())) return;
   if (b.dataset.govPreset) { gov.preset = b.dataset.govPreset; gov.day = null; }
   else if (b.dataset.govView) gov.view = b.dataset.govView;
   else if (b.dataset.govMonth) { gov.preset = "custom"; gov.from = b.dataset.govMonth; gov.to = keyMEnd(b.dataset.govMonth); gov.day = null; }
   else if (b.dataset.govWeek) { gov.preset = "custom"; gov.from = b.dataset.govWeek; gov.to = keyAdd(b.dataset.govWeek, 6); gov.day = null; }
   else gov.day = b.dataset.govDay && gov.day !== b.dataset.govDay ? b.dataset.govDay : null;
-  render();
+  if (repMtgRep()) repMtgsRender(repMtgRep()); else render();
 });
 document.addEventListener("change", (e) => {
-  if (!currentAcqGroup() || !e.target.matches("[data-gov-from],[data-gov-to]")) return;
+  if (!(currentAcqGroup() || repMtgRep()) || !e.target.matches("[data-gov-from],[data-gov-to]")) return;
   if (e.target.matches("[data-gov-from]")) gov.from = e.target.value; else gov.to = e.target.value;
-  gov.day = null; render();
+  gov.day = null; if (repMtgRep()) repMtgsRender(repMtgRep()); else render();
 });
 
 function sectionPageHtml(stats, secKey) {
@@ -3696,13 +3739,16 @@ function renderRepPlanHistory(rep, p) {
 function repPageHtml(rep) {
   const per = repPeriod();
   return `<div class="rep-head"><div><h1>${esc(rep.name)}</h1><div class="sub">Live from HubSpot · call tasks done, meetings booked and what's in the queue now</div></div></div>
-    ${rep.simple ? `<section class="card rep-card"><h2>Your campaigns</h2><p class="sub">Click a campaign to open those tasks in HubSpot, then click Start tasks.</p><div id="rep-simple"><p class="sub">Loading…</p></div></section>` : `<section class="card rep-card"><div id="rep-plan-head">${repPlanHeadHtml(rep)}</div><div id="rep-plan"><p class="sub">Loading…</p></div></section>`}
-    <div class="rep-controls" id="rep-controls" style="margin: 4px 0 16px;">${repControlsHtml()}</div>
-    <div class="stat-row" id="rep-tiles"><div class="stat-tile"><div class="label">Loading…</div><div class="value">–</div></div></div>
-    <section class="card rep-card"><div class="card-head"><h2>Tasks completed</h2><span id="rep-period-wrap">${periodSegHtml()}</span></div><div id="rep-tasks-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
-    <section class="card rep-card"><h2>Meetings booked</h2><p class="sub">Meetings ${esc(rep.label)} booked, split by the contact's call campaign.</p><div id="rep-meet-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
+    ${rep.group === "IC" || rep.group === "PC" ? `<div class="rep-dd-row"><label for="rep-camp-dd">Call campaign</label><div id="rep-simple" class="rep-dd"><select disabled><option>Loading…</option></select></div></div>` : rep.simple ? `<section class="card rep-card"><h2>Your campaigns</h2><p class="sub">Click a campaign to open those tasks in HubSpot, then click Start tasks.</p><div id="rep-simple"><p class="sub">Loading…</p></div></section>` : `<section class="card rep-card"><div id="rep-plan-head">${repPlanHeadHtml(rep)}</div><div id="rep-plan"><p class="sub">Loading…</p></div></section>`}
+    ${rep.group === "IC" || rep.group === "PC" ? "" : `<div class="rep-controls" id="rep-controls" style="margin: 4px 0 16px;">${repControlsHtml()}</div>`}
+    <div class="stat-row" id="rep-tiles"${rep.group === "IC" || rep.group === "PC" ? ' style="display:none"' : ""}><div class="stat-tile"><div class="label">Loading…</div><div class="value">–</div></div></div>
+    ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
+      : `<section class="card rep-card"><div class="card-head"><h2>Tasks completed</h2><span id="rep-period-wrap">${periodSegHtml()}</span></div><div id="rep-tasks-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
+    <section class="card rep-card"><h2>Meetings booked</h2><p class="sub">Meetings ${esc(rep.label)} booked, split by the contact's call campaign.</p><div id="rep-meet-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
+    ${rep.group === "IC" || rep.group === "PC" ? `<div class="rep-controls" id="rep-controls" style="margin: 8px 0 12px;">${repControlsHtml()}</div>` : ""}
     <section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
-    <section class="card rep-card"><h2>Working on now</h2><p class="sub">${esc(rep.label)}'s open tasks right now, by campaign.</p><div id="rep-queue"><p class="sub">Loading…</p></div></section>`;
+    ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Working on now</h2><p class="sub">${esc(rep.label)}'s open tasks right now, by campaign.</p><div id="rep-queue"><p class="sub">Loading…</p></div></section>`}
+`;
 }
 function barChartSvg(buckets, period, stacks, colorOf) {
   // buckets: [{start, total, parts:{name:n}}]; stacks: ordered names (null = single series).
@@ -3769,23 +3815,33 @@ function renderRepActivity(rep, data) {
 }
 const CALL_GROUPS = ["Positive", "Spoke to", "Not interested", "No answer", "Other"];
 const callColor = (g) => g === "Other" ? "var(--rc-other)" : `var(--rc-${CALL_GROUPS.indexOf(g) + 1})`;
+let repCallCamp = ""; // Call outcomes campaign filter (Adam, 8 Dec): "" = all campaigns
 function renderRepCalls(rep, d) {
   const el = document.getElementById("rep-calls-chart"); if (!el) return;
+  renderRepCalls.last = [rep, d];
   if (!d.callsTotal) { el.innerHTML = `<p class="sub">No outbound calls logged in this period.</p>`; return; }
   const per = d.period, cb = d.buckets.map((b) => ({ start: b.start, total: Object.values(b.calls).reduce((x, y) => x + y, 0), parts: b.calls }));
   const gTot = (g) => d.outcomes.filter((o) => o.group === g).reduce((n, o) => n + o.n, 0);
   const pct = (n, t) => t ? Math.round((n / t) * 100) + "%" : "–";
   const reached = gTot("Positive") + gTot("Spoke to") + gTot("Not interested");
   const groups = CALL_GROUPS.filter((g) => gTot(g));
-  el.innerHTML = `<p class="sub">${fmtN(d.callsTotal)}${d.truncated ? "+" : ""} calls · ${esc(repRangeLabel())} · spoke to ${pct(reached, d.callsTotal)} · positive ${pct(gTot("Positive"), d.callsTotal)}</p>`
+  const sel = d.campaigns.find((c) => c.name === repCallCamp) || null;
+  const sReached = sel ? (sel.groups.Positive || 0) + (sel.groups["Spoke to"] || 0) + (sel.groups["Not interested"] || 0) : 0;
+  const dd = `<div class="rep-dd-row"><label for="rep-call-dd">Campaign</label><select id="rep-call-dd" class="lq-in rep-camp-dd"><option value="">All campaigns (${d.campaigns.length})</option>${d.campaigns.map((c) => `<option value="${esc(c.name)}"${c.name === repCallCamp ? " selected" : ""}>${esc(c.name.replace(/^Call \| /, ""))} · ${fmtN(c.total)} calls</option>`).join("")}</select></div>`;
+  el.innerHTML = dd + (sel ? `<p class="sub">${esc(sel.name.replace(/^Call \| /, ""))}: ${fmtN(sel.total)} calls · ${esc(repRangeLabel())} · spoke to ${pct(sReached, sel.total)} · positive ${pct(sel.groups.Positive || 0, sel.total)}</p>`
+      + `<div class="stat-row">${groups.map((g) => `<div class="stat-tile"><div class="label"><span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:${callColor(g)}"></span>${g}</div><div class="value">${fmtN(sel.groups[g] || 0)}</div></div>`).join("")}</div>`
+      + `<p class="sub">The chart below is all campaigns (calls aren't split by campaign per day).</p>` : "")
+    + `<p class="sub">${fmtN(d.callsTotal)}${d.truncated ? "+" : ""} calls · ${esc(repRangeLabel())} · spoke to ${pct(reached, d.callsTotal)} · positive ${pct(gTot("Positive"), d.callsTotal)}</p>`
     + `<div class="rep-legend">${groups.map((g) => `<span><span class="sw" style="background:${callColor(g)}"></span>${g} (${fmtN(gTot(g))})</span>`).join("")}</div>`
     + barChartSvg(cb, per, groups, callColor)
     + `<div style="overflow-x:auto"><table class="rep-table"><tr><th>Campaign</th><th class="n">Calls</th>${groups.map((g) => `<th class="n">${g}</th>`).join("")}<th class="n">Spoke to %</th></tr>`
-    + d.campaigns.map((c) => { const r = (c.groups.Positive || 0) + (c.groups["Spoke to"] || 0) + (c.groups["Not interested"] || 0);
+    + d.campaigns.filter((c) => !sel || c === sel).map((c) => { const r = (c.groups.Positive || 0) + (c.groups["Spoke to"] || 0) + (c.groups["Not interested"] || 0);
         return `<tr><td>${esc(c.name.replace(/^Call \| /, ""))}</td><td class="n">${fmtN(c.total)}</td>${groups.map((g) => `<td class="n">${fmtN(c.groups[g] || 0)}</td>`).join("")}<td class="n">${pct(r, c.total)}</td></tr>`; }).join("")
     + `</table></div>${d.campaignSample < d.callsTotal ? `<p class="sub">Campaign split covers the latest ${fmtN(d.campaignSample)} calls.</p>` : ""}`
     + `<details class="tbl"><summary>All outcomes</summary><table class="rep-table">${d.outcomes.map((o) => `<tr><td>${esc(o.label)}</td><td class="n">${fmtN(o.n)}</td><td class="n">${pct(o.n, d.callsTotal)}</td></tr>`).join("")}</table></details>`;
   wireBarTips(el, cb, per, groups, callColor, "calls");
+  const ddEl = document.getElementById("rep-call-dd");
+  if (ddEl) ddEl.addEventListener("change", () => { repCallCamp = ddEl.value; renderRepCalls(rep, d); });
 }
 function repTiles(rep) {
   const q = repCache.queue[rep.key], a = repCache.activity[repActKey(rep)];
@@ -3801,6 +3857,14 @@ function renderRepSimple(rep, q) {
   const nice = (n) => n.replace(/^Call \| /, "").replace(/Active Lead \| Plan close - month end/i, "EOM · Plan close - month end");
   const rank = (c) => { const i = (rep.order || []).findIndex((o) => c.name.toLowerCase().includes(o.toLowerCase())); return i < 0 ? 99 : i; };
   const camps = q.campaigns.filter((c) => c.open > 0 && /^Call\b/i.test(c.name)).sort((a, b) => rank(a) - rank(b) || b.open - a.open);
+  // IC / PC (Adam, 8 Dec): one dropdown instead of the buttons; picking one opens those tasks in HubSpot.
+  if (rep.group === "IC" || rep.group === "PC") {
+    el.innerHTML = camps.length ? `<select id="rep-camp-dd" class="lq-in rep-camp-dd"><option value="">Pick a campaign (${camps.length} with open tasks)…</option>${camps.map((c) => `<option value="${esc(hv(c.name) || "")}">${fmtN(c.open)} open · ${esc(nice(c.name))}</option>`).join("")}</select><span class="sub">opens the tasks in HubSpot</span>`
+      : `<span class="sub">No open call tasks right now.</span>`;
+    const dd = document.getElementById("rep-camp-dd");
+    if (dd) dd.addEventListener("change", () => { if (dd.value) window.open(dd.value, "_blank", "noopener"); dd.value = ""; });
+    return;
+  }
   el.innerHTML = camps.length ? `<div class="slot-btns">${camps.map((c) => { const u = hv(c.name); const att = Object.keys(c.byAttempt).filter((k) => k !== "-").sort((a, b) => a - b);
     return `<a class="slot-btn" ${u ? `href="${u}" target="_blank" rel="noopener"` : ""}><b>${fmtN(c.open)}</b> ${esc(nice(c.name))}${att.length ? ` <span style="margin-left:6px;color:var(--text-muted)">#${att.join(", #")}</span>` : ""}<span>open in HubSpot ↗</span></a>`; }).join("")}</div>` : `<p class="sub">No open campaign tasks.</p>`;
 }
@@ -3875,6 +3939,7 @@ function prefetchOtherReps(current) {
 }
 async function loadRep(rep) {
   setTimeout(() => prefetchOtherReps(rep), 0);
+  setTimeout(() => repMtgsRender(rep), 0); // IC / PC meetings block (no-op for SDRs)
   const per = repPeriod(), aKey = repActKey(rep), rd = repRangeDates();
   const qP = repCache.queue[rep.key] ? Promise.resolve(repCache.queue[rep.key]) : fetch(`/api/rep-queue?report=${REPORT_KEY}&owner=${rep.ownerId}`).then((r) => r.json());
   // Tasks and meetings are separate requests (each gets its own Cloudflare subrequest budget).
@@ -4322,7 +4387,8 @@ async function fetchScoped(kind, key) {
     scopedInFlight.delete(flightKey);
     scopedRefreshing.delete(flightKey);
     const cur = currentCampaignKey();
-    if (cur === (MERGED_INTO[key] || key) || (OUTCOME_BENCHMARKS[cur] && OUTCOME_BENCHMARKS[cur].key === key) || currentInitiativeKey() || currentAcqGroup()) render();
+    if (repMtgRep()) repMtgsRender(repMtgRep());
+    else if (cur === (MERGED_INTO[key] || key) || (OUTCOME_BENCHMARKS[cur] && OUTCOME_BENCHMARKS[cur].key === key) || currentInitiativeKey() || currentAcqGroup()) render();
   }
 }
 
