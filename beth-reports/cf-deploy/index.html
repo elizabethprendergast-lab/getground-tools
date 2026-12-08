@@ -3648,7 +3648,7 @@ REPS.forEach((r) => REPS_LINKS.push({ href: `/?rep=${r.key}`, label: r.label }))
 const repCache = { queue: {}, activity: {} };
 const currentRepKey = () => new URLSearchParams(location.search).get("rep");
 // Date range for the rep page (own state, so it never touches the main tabs' range).
-const REP_PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["3m", "Last 3 months"], ["custom", "Custom"]];
+const REP_PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This month"], ["lastmonth", "Last month"], ["3m", "Last 3 months"], ["custom", "Custom"]];
 const ukToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 // Opens on Today so the rep sees today's live plan first (Adam, 26 Nov — other ranges turn the
@@ -3660,6 +3660,7 @@ function repRangeDates() {
   if (p === "yesterday") return { from: addDays(t, -1), to: addDays(t, -1) };
   if (p === "7d") return { from: addDays(t, -6), to: t };
   if (p === "month") return { from: t.slice(0, 8) + "01", to: t };
+  if (p === "lastmonth") { const end = addDays(t.slice(0, 8) + "01", -1); return { from: end.slice(0, 8) + "01", to: end }; }
   if (p === "3m") return { from: addDays(t, -90), to: t };
   if (p === "custom") return { from: repRange.from || addDays(t, -29), to: repRange.to || t };
   return { from: addDays(t, -29), to: t };
