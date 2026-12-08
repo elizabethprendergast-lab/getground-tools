@@ -1088,8 +1088,8 @@ export default {
     // Google Ads script (Adam, 4 Dec): runs hourly inside the Google Ads account and POSTs daily
     // campaign spend here. Own key (GOOGLE_INGEST_KEY), no site password; stored in KV (SPEND_KV).
     if (url.pathname === "/api/google-spend-ingest") return googleSpendIngest(request, env);
+    // Calendar Apps Script (Liquidity v2): own key (CAL_INGEST_KEY), no site password. Reading it back needs the password.
     if (url.pathname === "/api/calendar-ingest") return calendarIngest(request, env);
-    if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (!isAuthed(request, env)) {
       if (url.pathname.startsWith("/api/")) return json({ error: "Authentication required" }, 401);
       return new Response(loginPageHtml(url.pathname + url.search, false), { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -1105,6 +1105,7 @@ export default {
     if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
     if (url.pathname === "/api/rep-deals") return repDeals(url, env);
     if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
+    if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (url.pathname === "/api/hot-dismiss") return hotDismiss(request, url, env);
     if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
