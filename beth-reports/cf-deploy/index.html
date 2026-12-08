@@ -624,8 +624,9 @@
   .lqv2-spent { fill: var(--camp-1); background: var(--camp-1); opacity: .75; } .lqv2-off { fill: var(--camp-8); font-weight: 700; }
   .lqv2-avail { fill: color-mix(in srgb, var(--good) 10%, transparent); stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 4 3; background: color-mix(in srgb, var(--good) 15%, transparent); border: 1.5px dashed var(--good); }
   .lqv2-key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 2px solid var(--text-primary); }
-  .lqv2-avg { stroke: var(--camp-2); stroke-width: 2; stroke-dasharray: 6 4; } .lqv2-avgt { fill: var(--camp-2); font-weight: 800; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
-  .lqv2-key.avg { border-top: 2px dashed var(--camp-2); }
+  .lqv2-avg { stroke: var(--camp-2); stroke-width: 2; stroke-dasharray: 6 4; }
+  .lqv2-ma { fill: none; stroke: var(--camp-8); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; } .lqv2-madot { fill: var(--camp-8); stroke: var(--surface-1); stroke-width: 2; } .lqv2-avgt { fill: var(--camp-8); font-weight: 800; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
+  .lqv2-key.avg { border-top: 2.5px solid var(--camp-8); }
   .lqv2-key.tgt { border-top: 2px dashed var(--text-muted); } .lqv2-key.need { border-top: 2px solid var(--camp-2); }
   .lqp { display: grid; gap: 22px; margin-top: 10px; }
   .lqp-team h3 { margin: 0; font-size: 17px; } .lqp-team h3 a { color: var(--text-primary); text-decoration: none; }
@@ -2475,6 +2476,7 @@ function lqV2Html(stats, rows) {
     svg += `<text x="${L}" y="${T - 4}" class="ao-tick ao-ptitle">${SDR ? "New leads a day vs SDR capacity" : "Meetings a day vs capacity"}</text>${SDR ? `<text x="${L}" y="${y2t - 8}" class="ao-tick ao-ptitle">Ad spend a day: actual vs needed to fill to ${Math.round(r.target * 100)}%</text>` : ""}`;
     const tIdx = pts.findIndex((p) => p.ahead);
     if (tIdx > 0) svg += `<rect x="${L + slot * tIdx}" y="${T}" width="${W - R - (L + slot * tIdx)}" height="${P1 + G + P2}" class="lq-fcbg"/>`;
+    if (SDR) pts.forEach((p, i) => { if (p.ahead) return; const w = pts.slice(Math.max(0, i - 4), i + 1).filter((q) => !q.ahead); p.ma = w.reduce((x, q) => x + q.booked, 0) / w.length; });
     pts.forEach((p, i) => {
       const x = cx(i) - bw / 2, rep = p.booked - p.self;
       // IC / PC (Adam, 8 Dec): the free slots up to capacity, so "how much is available" is visible on each day.
@@ -2490,7 +2492,7 @@ function lqV2Html(stats, rows) {
       if (nn <= 23 || keyDow(p.d) === 0) svg += `<text x="${cx(i)}" y="${H - 18}" text-anchor="middle" class="ao-tick ao-xl${p.d === today ? " lq-today" : ""}">${esc(keyFmt(p.d, { weekday: "narrow" }))}</text><text x="${cx(i)}" y="${H - 5}" text-anchor="middle" class="ao-tick ao-xl${p.d === today ? " lq-today" : ""}">${esc(keyFmt(p.d, { day: "numeric" }))}</text>`;
       const avail = p.cap - p.booked;
       svg += `<rect x="${L + slot * i}" y="0" width="${slot}" height="${H - B}" class="ao-hit" data-tip="${esc(SDR
-        ? `${keyFmt(p.d, { weekday: "long", day: "numeric", month: "short" })}${p.ahead ? " (ahead)" : ""}\nNew leads: ${p.booked}\nCapacity: ${f1(p.cap)} (${f1(p.on)} of ${people.length} on${p.offs.length ? " · off: " + p.offs.map((o) => o.p.label + (o.f < 1 ? " ½" : "")).join(", ") : ""})\nLiquidity: ${p.liq == null ? "–" : Math.round(p.liq * 100) + "%"}${p.ahead ? " at today's average" : ""}\nAd spend: ${p.spent == null ? "–" : m0(p.spent)} · needed: ${m0(p.need)}`
+        ? `${keyFmt(p.d, { weekday: "long", day: "numeric", month: "short" })}${p.ahead ? " (ahead)" : ""}\nNew leads: ${p.booked}${p.ma != null ? ` · 5-day avg ${f1(p.ma)}` : ""}\nCapacity: ${f1(p.cap)} (${f1(p.on)} of ${people.length} on${p.offs.length ? " · off: " + p.offs.map((o) => o.p.label + (o.f < 1 ? " ½" : "")).join(", ") : ""})\nLiquidity: ${p.liq == null ? "–" : Math.round(p.liq * 100) + "%"}${p.ahead ? " at today's average" : ""}\nAd spend: ${p.spent == null ? "–" : m0(p.spent)} · needed: ${m0(p.need)}`
         : `${keyFmt(p.d, { weekday: "long", day: "numeric", month: "short" })}${p.ahead ? " (booked so far)" : ""}\nSelf-booked: ${p.self}\nBooked by a rep: ${p.booked - p.self}\nAvailable: ${f1(avail)} of ${f1(p.cap)}${p.cap ? ` (${Math.round(avail / p.cap * 100)}% free)` : ""}\n${f1(p.on)} of ${people.length} on${p.offs.length ? " · off: " + p.offs.map((o) => o.p.label + (o.f < 1 ? " ½" : "")).join(", ") : ""}`)}"/>`;
     });
     // capacity (people on × 8) as a step line, target dashed; needed spend as a line.
@@ -2498,10 +2500,15 @@ function lqV2Html(stats, rows) {
     pts.forEach((p, i) => { const x0 = L + slot * i, x1 = x0 + slot; cp += `${i ? "L" : "M"}${x0},${y1(p.cap)} L${x1},${y1(p.cap)} `; tp += `${i ? "L" : "M"}${x0},${y1(p.cap * r.target)} L${x1},${y1(p.cap * r.target)} `; });
     let pen = false; pts.forEach((p, i) => { if (p.need == null) { pen = false; return; } np += `${pen ? "L" : "M"}${cx(i)},${y2(p.need)} `; pen = true; });
     // SDRs (Adam, 8 Dec): average new leads a day (days so far) instead of the 90% target line.
-    if (SDR && avgBooked != null) svg += `<line x1="${L}" x2="${W - R}" y1="${y1(avgBooked)}" y2="${y1(avgBooked)}" class="lqv2-avg"/><text x="${L + 6}" y="${y1(avgBooked) - 6}" class="ao-tick lqv2-avgt">Average ${f1(avgBooked)} a day</text>`;
+    if (SDR) { // 5-working-day moving average of new leads (like an RSI / MA line), days already happened only
+      const MA = 5; let ma = "", pen = false, lastPt = null;
+      pts.forEach((p, i) => { if (p.ahead || p.ma == null) { pen = false; return; } const v = p.ma;
+        ma += `${pen ? "L" : "M"}${cx(i).toFixed(1)},${y1(v).toFixed(1)} `; pen = true; lastPt = [cx(i), y1(v), v]; });
+      if (ma) svg += `<path d="${ma}" class="lqv2-ma"/>` + (lastPt ? `<circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="4" class="lqv2-madot"/><text x="${lastPt[0] - 6}" y="${lastPt[1] - 8}" text-anchor="end" class="ao-tick lqv2-avgt">5-day avg ${f1(lastPt[2])}</text>` : "");
+    }
     svg += `<path d="${cp}" class="lqv2-cap"/>` + (SDR ? `<path d="${np}" class="lqv2-need"/>` + pts.map((p, i) => p.need == null ? "" : `<circle cx="${cx(i)}" cy="${y2(p.need)}" r="3.5" class="lqv2-needdot"/>`).join("") : "");
     const chart = `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="${esc(NAME[team])}: meetings vs capacity and ad spend per working day">${svg}</svg>`;
-    const legend = SDR ? `<div class="gov-legend"><span><span class="gov-dot lq-rep"></span>New leads</span><span><span class="lqv2-key cap"></span>Capacity (SDRs on × ${r.perHead})</span><span><span class="lqv2-key avg"></span>Average new leads a day</span><span><span class="gov-dot lqv2-spent"></span>Ad spend</span><span><span class="lqv2-key need"></span>Spend needed</span></div>`
+    const legend = SDR ? `<div class="gov-legend"><span><span class="gov-dot lq-rep"></span>New leads</span><span><span class="lqv2-key cap"></span>Capacity (SDRs on × ${r.perHead})</span><span><span class="lqv2-key avg"></span>5-day moving average</span><span><span class="gov-dot lqv2-spent"></span>Ad spend</span><span><span class="lqv2-key need"></span>Spend needed</span></div>`
       : `<div class="gov-legend"><span><span class="gov-dot lq-self"></span>Self-booked</span><span><span class="gov-dot lq-rep"></span>Booked by a rep</span><span><span class="gov-dot lqv2-avail"></span>Available</span><span><span class="lqv2-key cap"></span>Capacity (people on × ${r.perHead})</span></div>`;
     const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
     const avgSelf = past.length ? sum((p) => p.self) / n : null, avgAvail = past.length ? sum((p) => p.cap - p.booked) / n : null, avgCapPast = past.length ? sum((p) => p.cap) / n : avgCap;
