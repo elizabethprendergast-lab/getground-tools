@@ -553,6 +553,20 @@
   .ao-svg .ao-dot, .ao-svg .ao-line, .ao-svg rect:not(.ao-hit) { pointer-events: none; }
   .ao-ytick { font-size: 12px; } .ao-val { font-size: 12px; font-weight: 700; fill: var(--text-primary); } .ao-xl { font-size: 12px; fill: var(--text-secondary); }
   .mb-tiles { margin-top: 14px; }
+  .lq-ok { fill: var(--good); background: var(--good); } .lq-over { fill: var(--camp-8); background: var(--camp-8); } .lq-under { fill: var(--camp-4); background: var(--camp-4); }
+  .lq-fc { opacity: .45; } .lq-fcbg { fill: var(--gridline); opacity: .35; }
+  .lq-diary { fill: var(--camp-7); background: var(--camp-7); stroke: var(--surface-1); stroke-width: 2; }
+  .lq-cap { stroke: var(--text-primary); stroke-width: 2; } .lq-capall { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .lq-low { stroke: var(--camp-4); stroke-width: 1; stroke-dasharray: 2 4; }
+  .lq-key-cap, .lq-key-capall { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--text-primary); vertical-align: middle; margin-right: 6px; }
+  .lq-key-capall { border-top: 2px dashed var(--text-muted); }
+  .lq-today { font-weight: 800; fill: var(--text-primary); }
+  .lq-settings { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 12px 0; font-size: 13px; color: var(--text-secondary); }
+  .lq-in { font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); margin-left: 4px; }
+  .lq-people { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; font-size: 13px; }
+  .lq-pl { color: var(--text-muted); font-weight: 600; }
+  .lq-person { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-1); cursor: pointer; font-weight: 600; }
+  .lq-person.off { opacity: .55; text-decoration: line-through; }
   .mb-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .mb-plat { fill: var(--camp-1); background: var(--camp-1); } .mb-prop { fill: var(--camp-2); background: var(--camp-2); }
   .mb-c1 { fill: var(--camp-1); background: var(--camp-1); } .mb-c2 { fill: var(--camp-2); background: var(--camp-2); } .mb-c3 { fill: var(--camp-3); background: var(--camp-3); } .mb-c4 { fill: var(--camp-4); background: var(--camp-4); }
@@ -1577,6 +1591,7 @@ function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
     if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "liquidity") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=liquidity"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${LQ_TEAMS.map(([k, l]) => `<a class="home-row" href="/?section=liquidity&team=${k}"><span class="nm">${l}: demand vs capacity</span><span class="left">open →</span></a>`).join("")}</section>`;
     if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=meetings"><span class="nm">Meetings booked: by day, Platform / Property, rep / self-booked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
@@ -1593,6 +1608,7 @@ function landingHtml(stats) {
   };
   const hero = (sec) => {
     if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
+    if (sec.key === "liquidity") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=liquidity"><div class="k">${sec.label}</div><div class="v">IC · PC</div><div class="s">demand vs capacity</div></a>`;
     if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
@@ -1791,7 +1807,7 @@ function groupLeadRows(key) {
   const url = `/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}${cfg.until ? `&until=${cfg.until}` : ""}${cfg.conv ? `&conv=${cfg.conv}` : ""}${cfg.bounded ? "&bounded=1" : ""}`;
   if (!(url in govLeads)) {
     govLeads[url] = undefined;
-    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup() || isAdsOv() || isMbTab()) render(); });
+    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup() || isAdsOv() || isMbTab() || lqTeam()) render(); });
   }
   const d = govLeads[url];
   if (d === undefined) return { loading: true };
@@ -2145,6 +2161,158 @@ function formTabHtml(key) {
 }
 // Meta campaigns with a lead form but no call-task campaign on the dashboard, counted here only.
 const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [["mql", "MQL — Company Guide"]] };
+// ---- Liquidity tab (Adam, 8 Dec) ---------------------------------------------------------------------
+// Demand vs supply per working day. Demand = ad leads that day (weekend leads land on Monday) × the team's
+// lead → meeting rate (IC 15%, PC 8%). Supply = people on × meetings each can take (8). IC take Platform
+// leads, PC take Property (matches who books/hosts them). Liquidity = demand ÷ capacity: over 100% = too
+// much demand, under the "low" line = not enough. Dots = meetings actually in the team's diary that day
+// (HubSpot, cancelled left out). SDR: leads per working day vs SDRs on × leads one SDR can work (set by hand).
+// Settings and who's off are kept in this browser only.
+const LQ_TEAMS = [["sdr", "SDR"], ["ic", "IC"], ["pc", "PC"]];
+const lqTeam = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "liquidity") return null; const t = q.get("team"); return t === "sdr" || t === "pc" ? t : t === "ic" || !t ? "ic" : "ic"; };
+const LQ_DEFAULTS = { rate: { ic: 15, pc: 8, sdr: "" }, cap: 8, sdrCap: "", low: 80, weeks: 4, kind: "new", off: { sdr: [], ic: [], pc: [] } };
+let lq = (() => { try { const v = JSON.parse(localStorage.getItem("lq-settings") || "null"); if (v) return { ...LQ_DEFAULTS, ...v, rate: { ...LQ_DEFAULTS.rate, ...(v.rate || {}) }, off: { ...LQ_DEFAULTS.off, ...(v.off || {}) } }; } catch (_) {} return JSON.parse(JSON.stringify(LQ_DEFAULTS)); })();
+const lqSave = () => { try { localStorage.setItem("lq-settings", JSON.stringify(lq)); } catch (_) {} };
+const lqLoad = {}; // url -> payload
+const isWork = (k) => keyDow(k) < 5;
+const nextWork = (k) => { while (!isWork(k)) k = keyAdd(k, 1); return k; };
+// New inbound leads per working day from /api/new-leads (Platform → IC, Property → PC, both → SDR).
+function lqLeadDays(from, to, grps) {
+  const u = `/api/new-leads?from=${from}&to=${to}${lq.kind === "any" ? "&kind=any" : ""}`;
+  if (!(u in lqLoad)) { lqLoad[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { lqLoad[u] = d; if (lqTeam()) render(); }); }
+  const d = lqLoad[u], perDay = {};
+  if (d === undefined) return { perDay, loading: ["new leads"], errors: [] };
+  if (!d || d.error) return { perDay, loading: [], errors: [`new leads: ${(d && d.error) || "network error"}`] };
+  for (const [k, v] of Object.entries(d.days)) { const w = nextWork(k); perDay[w] = (perDay[w] || 0) + grps.reduce((n, g) => n + (v[g] || 0), 0); }
+  return { perDay, loading: [], errors: [], sources: d.sources.filter((x) => grps.includes(x.team)) };
+}
+// SDR meetings booked per day (rep-activity, last ≤ 31 days per SDR).
+function lqSdrBooked(people, from, to) {
+  const out = {}; let loading = false;
+  for (const p of people) {
+    const u = `/api/rep-activity?owner=${p.ownerId}&user=${p.userId}&period=day&from=${from}&to=${to}`;
+    if (!(u in lqLoad)) { lqLoad[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { lqLoad[u] = d; if (lqTeam()) render(); }); }
+    const d = lqLoad[u];
+    if (d === undefined) { loading = true; continue; }
+    if (!d || d.error) continue;
+    for (const b of d.buckets || []) { const k = b.start.slice(0, 10); out[k] = (out[k] || 0) + Object.values(b.meetings || {}).reduce((x, y) => x + y, 0); }
+  }
+  return { perDay: out, loading };
+}
+function liquidityHtml(stats) {
+  const team = lqTeam(), SDR = team === "sdr";
+  const people = REPS.filter((r) => r.group === team.toUpperCase());
+  const off = lq.off[team] || [], on = people.filter((p) => !off.includes(p.key));
+  const today = ldnKey(Date.now());
+  // Working days: the last N weeks up to today, then the next 2 weeks (forecast).
+  const past = [], fut = [];
+  for (let d = keyAdd(today, -7 * lq.weeks + 1); d <= today; d = keyAdd(d, 1)) if (isWork(d)) past.push(d);
+  for (let d = keyAdd(today, 1); fut.length < 10; d = keyAdd(d, 1)) if (isWork(d)) fut.push(d);
+  const grps = team === "ic" ? ["platform"] : team === "pc" ? ["property"] : ["platform", "property"];
+  const { perDay, loading, errors, sources } = lqLeadDays(past[0], today, grps);
+  // SDR: meetings they actually booked (dots); the lead → SDR-booked rate defaults to what they've achieved.
+  const sdrB = SDR ? lqSdrBooked(people, past[0] < keyAdd(today, -30) ? keyAdd(today, -30) : past[0], today) : null;
+  if (sdrB && sdrB.loading) loading.push("SDR bookings");
+  const doneDays = past.filter((d) => d < today);
+  const sdrDays = SDR ? doneDays.filter((d) => d >= keyAdd(today, -30)) : [];
+  const sdrObserved = SDR && sdrDays.length && !sdrB.loading ? sdrDays.reduce((n, d) => n + (sdrB.perDay[d] || 0), 0) / Math.max(1, sdrDays.reduce((n, d) => n + (perDay[d] || 0), 0)) : null;
+  const rateTxt = SDR ? (lq.rate.sdr !== "" && lq.rate.sdr != null ? Number(lq.rate.sdr) : sdrObserved != null ? Math.round(sdrObserved * 1000) / 10 : 0) : lq.rate[team];
+  const rate = (Number(rateTxt) || 0) / 100;
+  const perHead = SDR ? Number(lq.sdrCap) || 0 : Number(lq.cap) || 0;
+  const cap = on.length * perHead, capAll = people.length * perHead;
+  // Diary load (IC / PC only).
+  let diary = null, diaryErr = "";
+  if (!SDR) {
+    const u = `/api/consultant-load?owners=${people.map((p) => p.ownerId).join(",")}&from=${past[0]}&to=${fut[fut.length - 1]}`;
+    if (!(u in lqLoad)) { lqLoad[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { lqLoad[u] = d; if (lqTeam()) render(); }); }
+    const d = lqLoad[u];
+    if (d && !d.error) diary = (k) => Object.values(d.days[k] || {}).reduce((a, b) => a + b, 0);
+    else if (d && d.error) diaryErr = d.error;
+  } else if (!sdrB.loading) diary = (k) => k > today ? null : k < keyAdd(today, -30) ? null : (sdrB.perDay[k] || 0);
+  // Demand per past working day; forecast = average of the complete past working days (today left out).
+  const done = doneDays;
+  const avgLeads = done.length ? done.reduce((n, d) => n + (perDay[d] || 0), 0) / done.length : 0;
+  const avgDemand = avgLeads * rate;
+  const low = (Number(lq.low) || 80) / 100;
+  const state = (dem, c) => !c ? "none" : dem > c ? "over" : dem < c * low ? "under" : "ok";
+  const STATE = { over: ["Too much demand", "lq-over"], ok: ["Balanced", "lq-ok"], under: ["Not enough demand", "lq-under"], none: ["No capacity set", "lq-under"] };
+  const pts = past.map((d) => ({ d, leads: perDay[d] || 0, dem: (perDay[d] || 0) * rate, fc: false, today: d === today }))
+    .concat(fut.map((d) => ({ d, leads: avgLeads, dem: avgDemand, fc: true })));
+  for (const p of pts) { p.cap = cap; p.st = state(p.dem, cap); p.diary = diary ? diary(p.d) : null; }
+  const avgDiaryDays = SDR ? sdrDays : doneDays;
+  const liq = cap ? avgDemand / cap : null, liqAll = capAll ? avgDemand / capAll : null, liqMinus = cap - perHead > 0 ? avgDemand / (cap - perHead) : null;
+  const avgDiary = diary && avgDiaryDays.length ? avgDiaryDays.reduce((n, d) => n + (diary(d) || 0), 0) / avgDiaryDays.length : null;
+  const unit = "meetings";
+  const f1 = (v) => v == null || !isFinite(v) ? "–" : (Math.round(v * 10) / 10).toLocaleString("en-GB");
+  const pc = (v) => v == null || !isFinite(v) ? "–" : Math.round(v * 100) + "%";
+  const st = cap ? state(avgDemand, cap) : "none";
+  const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
+  // Chart: one axis (meetings or leads per working day).
+  const W = 1000, L = 44, R = 10, T = 18, PH = 250, B = 44, H = T + PH + B, n = pts.length, slot = (W - L - R) / n, bw = Math.max(4, Math.min(30, slot * 0.6));
+  const mx = Math.max(1, capAll * 1.1, ...pts.map((p) => Math.max(p.dem, p.diary || 0))), stp = mx <= 25 ? 5 : mx <= 60 ? 10 : 20;
+  const top = Math.ceil(mx / stp / 5) * stp * 5 > mx * 1.6 ? Math.ceil(mx / stp) * stp : Math.ceil(mx / stp / 5) * stp * 5;
+  const y = (v) => T + PH * (1 - v / top);
+  let svg = "";
+  for (let v = 0; v <= top; v += stp) { const i = v; svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="${i ? "ao-grid" : "ao-base"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="ao-tick ao-ytick">${Math.round(v)}</text>`; }
+  const fx = L + slot * past.length; // forecast starts here
+  svg += `<rect x="${fx}" y="${T}" width="${W - R - fx}" height="${PH}" class="lq-fcbg"/><text x="${fx + 6}" y="${T + 12}" class="ao-tick">Next 2 weeks: forecast (average demand)</text>`;
+  pts.forEach((p, i) => {
+    const cx = L + slot * (i + 0.5), x = cx - bw / 2, h = T + PH - y(p.dem);
+    if (p.dem > 0) svg += h > 4 ? `<path d="M${x},${T + PH}V${y(p.dem) + 4}q0,-4 4,-4H${x + bw - 4}q4,0 4,4V${T + PH}Z" class="${STATE[p.st][1]}${p.fc ? " lq-fc" : ""}"/>` : `<rect x="${x}" y="${y(p.dem)}" width="${bw}" height="${h}" class="${STATE[p.st][1]}${p.fc ? " lq-fc" : ""}"/>`;
+    if (p.diary != null && p.diary > 0) svg += `<circle cx="${cx}" cy="${y(p.diary)}" r="5" class="lq-diary"/>`;
+    if (n <= 30 ? i % 1 === 0 : i % 2 === 0) svg += `<text x="${cx}" y="${T + PH + 16}" text-anchor="middle" class="ao-tick ao-xl${p.today ? " lq-today" : ""}">${esc(keyFmt(p.d, { weekday: "narrow" }))}</text><text x="${cx}" y="${T + PH + 30}" text-anchor="middle" class="ao-tick ao-xl${p.today ? " lq-today" : ""}">${esc(keyFmt(p.d, { day: "numeric" }))}</text>`;
+    svg += `<rect x="${L + slot * i}" y="0" width="${slot}" height="${T + PH}" class="ao-hit" data-tip="${esc(`${keyFmt(p.d, { weekday: "long", day: "numeric", month: "short" })}${p.fc ? " (forecast)" : p.today ? " (so far)" : ""}\nLeads: ${f1(p.leads)} × ${rateTxt}% = ${f1(p.dem)} meetings needed\nCapacity: ${f1(p.cap)} (${on.length} on × ${perHead})${p.cap ? `\nLiquidity: ${pc(p.dem / p.cap)} — ${STATE[p.st][0]}` : ""}${p.diary != null ? `\n${SDR ? "Booked by the SDRs" : "In the diary"}: ${p.diary} meetings` : ""}`)}"/>`;
+  });
+  // capacity lines: full team (dashed) and people on (solid)
+  if (capAll) svg += `<line x1="${L}" x2="${W - R}" y1="${y(capAll)}" y2="${y(capAll)}" class="lq-capall"/><text x="${W - R - 4}" y="${y(capAll) - 6}" text-anchor="end" class="ao-tick">Full team ${capAll}</text>`;
+  if (cap && cap !== capAll) svg += `<line x1="${L}" x2="${W - R}" y1="${y(cap)}" y2="${y(cap)}" class="lq-cap"/><text x="${W - R - 4}" y="${y(cap) + 14}" text-anchor="end" class="ao-tick">${on.length} on ${cap}</text>`;
+  else if (cap) svg += `<line x1="${L}" x2="${W - R}" y1="${y(cap)}" y2="${y(cap)}" class="lq-cap"/>`;
+  if (cap && low < 1) svg += `<line x1="${L}" x2="${W - R}" y1="${y(cap * low)}" y2="${y(cap * low)}" class="lq-low"/><text x="${L + 6}" y="${y(cap * low) - 5}" class="ao-tick">${Math.round(low * 100)}% of capacity</text>`;
+  const chart = `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="${esc(team.toUpperCase())} demand vs capacity per working day">${svg}</svg>`;
+  const inp = (attr, v, w = 64, extra = "") => `<input type="number" class="lq-in" style="width:${w}px" ${attr} value="${esc(String(v))}" ${extra}>`;
+  const teamName = { sdr: "SDRs", ic: "Investment Consultants (IC)", pc: "Property Consultants (PC)" }[team];
+  const settings = `<div class="lq-settings">
+      <label>Leads <select data-lq-kind class="lq-in"><option value="new"${lq.kind !== "any" ? " selected" : ""}>New only</option><option value="any"${lq.kind === "any" ? " selected" : ""}>New + returning</option></select></label>
+      ${SDR ? `<label>Lead → SDR-booked meeting ${inp("data-lq-rate", lq.rate.sdr ?? "", 64, `step="0.5" min="0" placeholder="${sdrObserved != null ? Math.round(sdrObserved * 1000) / 10 : ""}"`)} %</label><label>Meetings one SDR can book a day ${inp("data-lq-sdrcap", lq.sdrCap, 64, 'placeholder="set" min="0"')}</label>`
+        : `<label>Lead → meeting rate ${inp("data-lq-rate", lq.rate[team], 60, 'step="0.5" min="0"')} %</label><label>Meetings per person a day ${inp("data-lq-cap", lq.cap, 56, 'min="0"')}</label>`}
+      <label>"Not enough" below ${inp("data-lq-low", lq.low, 56, 'min="0" max="100"')} % of capacity</label>
+      <label>History ${`<select data-lq-weeks class="lq-in">${[2, 4, 6, 8].map((w) => `<option value="${w}"${lq.weeks === w ? " selected" : ""}>${w} weeks</option>`).join("")}</select>`}</label>
+      <button class="gov-pill" data-lq-reset>Reset</button></div>`;
+  const ppl = `<div class="lq-people"><span class="lq-pl">Who's on</span>${people.map((p) => `<label class="lq-person${off.includes(p.key) ? " off" : ""}"><input type="checkbox" data-lq-on="${p.key}"${off.includes(p.key) ? "" : " checked"}>${esc(p.name)}</label>`).join("")}<span class="lq-pl">${on.length} of ${people.length} on${perHead ? ` → ${cap} ${unit} a day` : ""}</span></div>`;
+  const status = `${loading.length ? `<p class="sub warn-t">Still loading leads: ${loading.map(esc).join(", ")}…</p>` : ""}${errors.length ? `<p class="sub warn-t">Couldn't load ${errors.map(esc).join("; ")}</p>` : ""}${diaryErr ? `<p class="sub warn-t">Couldn't load the diaries: ${esc(diaryErr)}</p>` : ""}`;
+  const tiles = SDR
+    ? `<div class="ao-grid ao-g6">${tile("Leads / working day", f1(avgLeads), `new leads, last ${lq.weeks} weeks`)}${tile("Meetings to book / day", f1(avgDemand), `leads × ${rateTxt}%${lq.rate.sdr === "" || lq.rate.sdr == null ? " (their actual rate)" : ""}`)}${tile("SDR capacity / day", perHead ? cap : "–", perHead ? `${on.length} on × ${perHead}` : "set meetings per SDR above")}${tile("Liquidity", pc(liq), STATE[st][0], st === "over" ? "bad" : "")}${tile("One more off", pc(liqMinus), on.length > 1 ? `${on.length - 1} on` : "nobody left", liqMinus > 1 ? "bad" : "")}${tile("Booked / day", f1(avgDiary), "what the SDRs actually booked, last 30 days")}</div>`
+    : `<div class="ao-grid ao-g6">${tile("Leads / working day", f1(avgLeads), `average, last ${lq.weeks} weeks`)}${tile("Meetings needed / day", f1(avgDemand), `leads × ${lq.rate[team]}%`)}${tile("Capacity / day", cap, `${on.length} on × ${perHead}`)}${tile("Liquidity", pc(liq), STATE[st][0], st === "over" ? "bad" : "")}${tile("One more off", pc(liqMinus), on.length > 1 ? `${on.length - 1} on × ${perHead} = ${cap - perHead}` : "nobody left", liqMinus > 1 ? "bad" : "")}${tile("In the diary / day", f1(avgDiary), avgDiary != null && cap ? `${pc(avgDiary / cap)} of capacity, all meetings` : "loading…")}</div>
+      <p class="ao-note">To fill ${cap} slots a day the team needs <b>${rate ? f1(cap / rate) : "–"} leads</b> a working day at ${lq.rate[team]}% (now ${f1(avgLeads)}). Too much demand starts above ${rate ? f1(cap / rate) : "–"} leads a day; not enough below ${rate ? f1(cap * low / rate) : "–"}.</p>`;
+  const legend = `<div class="gov-legend"><span><span class="gov-dot lq-ok"></span>Balanced</span><span><span class="gov-dot lq-over"></span>Too much demand</span><span><span class="gov-dot lq-under"></span>Not enough demand</span><span><span class="gov-dot lq-diary"></span>${SDR ? "Meetings the SDRs booked" : "Meetings in the diary"}</span><span><span class="lq-key-cap"></span>Capacity (people on)</span><span><span class="lq-key-capall"></span>Full team</span></div>`;
+  return `<div class="ao-page"><section class="card">
+    <div class="ao-top"><div class="ao-titlebox"><h2>Liquidity — ${teamName}</h2></div></div>
+    <p class="ao-meta">${SDR ? "New inbound leads (Platform + Property) per working day × the lead → SDR-booked meeting rate = meetings to book, against what the SDRs on can book." : `New inbound ${team === "ic" ? "Platform" : "Property"} leads per working day × the lead → meeting rate = meetings needed, against what the ${team.toUpperCase()}s on can take.`} Weekend leads count on Monday. Settings stay in this browser.</p>
+    ${settings}${ppl}${status}${tiles}</section>
+    <section class="card"><h2>${SDR ? "Leads vs SDR capacity" : "Meetings needed vs capacity"} — per working day</h2><p class="sub">Bars = meetings the leads need that day, coloured by liquidity. Dots = ${SDR ? "meetings the SDRs actually booked that day (last 30 days)" : "meetings actually in the team's diary that day (every source, not just new leads; cancelled left out)"}. Hover a day for the numbers.</p>
+    ${legend}${chart}</section>
+    ${sources && sources.length ? `<section class="card"><h2>Where the leads came from</h2><p class="sub">${lq.kind === "any" ? "Latest" : "First"} form each lead came in on, last ${lq.weeks} weeks. Platform → IC, Property → PC (by form: Google / ChatGPT property pages, Meta Property form, Company Guide, the [P] pages and BuyAssociation are Property). Mortgages, support / ops forms and meeting links are left out.</p>
+      <div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Form</th><th>Team</th><th class="num">Leads</th></tr></thead><tbody>${sources.slice(0, 25).map((x) => `<tr><td>${esc(x.name)}</td><td>${x.team === "platform" ? "Platform → IC" : "Property → PC"}</td><td class="num">${x.n}</td></tr>`).join("")}</tbody></table></div></section>` : ""}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lq-reset]");
+  if (!b || !lqTeam()) return;
+  e.preventDefault(); lq = JSON.parse(JSON.stringify(LQ_DEFAULTS)); lqSave(); render();
+});
+document.addEventListener("change", (e) => {
+  const t = lqTeam(); if (!t) return;
+  const el = e.target, d = el.dataset;
+  if ("lqOn" in d) { const o = lq.off[t] || []; lq.off[t] = el.checked ? o.filter((k) => k !== d.lqOn) : o.concat(d.lqOn); }
+  else if ("lqRate" in d) lq.rate[t] = t === "sdr" && el.value === "" ? "" : Number(el.value) || 0;
+  else if ("lqKind" in d) lq.kind = el.value;
+  else if ("lqCap" in d) lq.cap = Number(el.value) || 0;
+  else if ("lqSdrcap" in d) lq.sdrCap = el.value;
+  else if ("lqLow" in d) lq.low = Number(el.value) || 0;
+  else if ("lqWeeks" in d) lq.weeks = Number(el.value) || 4;
+  else return;
+  lqSave(); render();
+});
+
 // ---- Meetings booked tab (Adam, 4 Dec): Ads → Meetings booked -----------------------------------
 // Every meeting an ad lead (Platform + Property campaign forms) booked in the dates, by when the meeting
 // was created, not when it takes place. Self-booked = the lead booked through a meetings link
@@ -2444,7 +2612,7 @@ document.addEventListener("click", (e) => { if (!isAdsOv() || !ao.ddOpen || e.ta
 // One floating tooltip for every [data-tip] on the Ads Overview (follows the mouse).
 document.addEventListener("mousemove", (e) => {
   let tip = document.getElementById("ao-tip");
-  const t = (isAdsOv() || isSpendTab() || isMbTab()) && e.target.closest && e.target.closest("[data-tip]");
+  const t = (isAdsOv() || isSpendTab() || isMbTab() || lqTeam()) && e.target.closest && e.target.closest("[data-tip]");
   if (!t) { if (tip) tip.style.display = "none"; document.querySelectorAll(".ao-hit.on").forEach((r) => r.classList.remove("on")); return; }
   if (!tip) { tip = document.createElement("div"); tip.id = "ao-tip"; document.body.appendChild(tip); }
   tip.innerHTML = esc(t.getAttribute("data-tip")).split("\n").map((l, i) => i ? `<div>${l}</div>` : `<b>${l}</b>`).join("");
@@ -3098,6 +3266,8 @@ const SECTIONS = [
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
   // Ads Overview (4 Dec): Overview, Creatives and Marketing Spend are sub-tabs (ADS_TABS), not top tabs.
   { key: "ads", label: "Ads Overview", desc: "Ads: Platform / Property funnel and ROAS, the Meta creatives, and marketing spend by day, week or month." },
+  // Liquidity (Adam, 8 Dec): lead demand vs SDR / IC / PC capacity, per working day.
+  { key: "liquidity", label: "Liquidity", desc: "Demand vs supply: leads × conversion rate against how many meetings the IC and PC teams can take (8 a day each), and SDR workload." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -3125,7 +3295,7 @@ const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   // complete-post-purchase archived 8 Dec (status "archived" in tools/tools.json); re-add here to bring it back.
 ];
-const SECTION_COLOR = { ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
+const SECTION_COLOR = { liquidity: "var(--purple)", ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
@@ -3560,7 +3730,7 @@ function renderNav(stats, activeKey) {
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
   const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" || x.key === "ads" || x.key === "spend" ? null : liveIn(x.key).length;
+    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" || x.key === "ads" || x.key === "spend" || x.key === "liquidity" ? null : liveIn(x.key).length;
     return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
   })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
   let sub = "";
@@ -3574,6 +3744,9 @@ function renderNav(stats, activeKey) {
     sub = `<div class="acq-rows">${groupsFor(liveIn(sec), sec).map((g) => `<div class="acq-row"><a class="acq-lbl${grpOn === g.title.toLowerCase() ? " on" : ""}" href="/?section=acquisition&group=${g.title.toLowerCase()}" title="All ${esc(g.title)} meetings by week">${esc(g.title)} <span class="acq-go">Overview →</span></a><div class="sub-items">`
       + g.items.map((p) => `<a href="${projectHref(p, sec)}" class="${p.key === activeKey ? "on" : ""}">${esc(NAV_SHORT[p.key] || p.label)}</a>`).join("")
       + FORM_ONLY.filter((f) => f.grp === g.title).map((f) => `<a href="${campHref(f.key)}" class="${formTabKey() === f.key ? "on" : ""}">${esc(f.label)}</a>`).join("") + `</div></div>`).join("")}</div>`;
+  } else if (sec === "liquidity") {
+    const t = lqTeam();
+    sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Team</span><div class="sub-items">${LQ_TEAMS.map(([k, l]) => `<a href="/?section=liquidity&team=${k}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
   } else if (sec === "ads") {
     const t = adsTab();
     sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Ads</span><div class="sub-items">${ADS_TABS.map(([k, l]) => `<a href="${adsHref(k)}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
@@ -4026,6 +4199,8 @@ function render() {
     main.innerHTML = initiativePageHtml(statsRes, ini);
   } else if (!key && secParam === "ads" && adsTab() === "spend") {
     main.innerHTML = spendTabHtml(statsRes);
+  } else if (!key && secParam === "liquidity") {
+    main.innerHTML = liquidityHtml(statsRes);
   } else if (!key && secParam === "ads" && adsTab() === "meetings") {
     main.innerHTML = meetingsBookedHtml(statsRes);
   } else if (!key && secParam === "ads" && adsTab() === "creatives") {

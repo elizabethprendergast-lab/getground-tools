@@ -1099,6 +1099,8 @@ export default {
     if (url.pathname === "/api/assets") return campaignAssets(url, env);
     if (url.pathname === "/api/referrals") return referrals(url, env);
     if (url.pathname === "/api/meetings") return meetingsBooked(url, env);
+    if (url.pathname === "/api/consultant-load") return consultantLoad(url, env);
+    if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
     if (url.pathname === "/api/chatgpt-ltd") return chatgptLtdReport(url, env, ctx);
     if (url.pathname === "/api/bf-pages") return bfPagesReport(url, env, ctx);
@@ -3921,6 +3923,82 @@ const MEETING_PROPS = ["hs_createdate", "hs_meeting_start_time", "hs_meeting_out
   "hs_meeting_created_from_link_id", "utm_source_of_meeting", "utm_medium_of_meeting", "utm_campaign_of_meeting"];
 const MEETING_CONTACT_PROPS = ["firstname", "lastname", "email", "recent_conversion_event_name", "recent_conversion_date"];
 let ownerNameCache = null, ownerNameCacheAt = 0;
+
+// /api/new-leads?from=YYYY-MM-DD&to=YYYY-MM-DD — new inbound leads per UK day (first_conversion_date),
+// split Platform (→ IC) / Property (→ PC) by the form they first came in on, for the Liquidity tab (Adam,
+// 8 Dec). last_product_intent alone can't split them: the Meta Company Guide (MQL) leads say "Ltd Company
+// Set-up" but are Property leads the PCs book. Mortgages, support / ops forms and meeting links are left out.
+function leadTeam(ev, intent) {
+  ev = ev || ""; intent = intent || "";
+  if (/mortgage/i.test(intent + " " + ev)) return "excluded";
+  if (/Meetings Link|Ops Request|Security Check|Feedback Survey|Sales Referrals|CSAT|Customer Support/i.test(ev)) return "excluded";
+  if (/property/i.test(intent) || /\[P\d\]|property|BuyAssociation|BA Clone|META_Company_Guide|Property Match|Hands Free|Best Setup|Best Budget|off-plan|apartments/i.test(ev)) return "property";
+  return "platform";
+}
+async function newLeads(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) return json({ error: "from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
+    const day = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+    // kind=new (default): first conversion in the day; kind=any: latest conversion in the day (new + returning).
+    const ANY = url.searchParams.get("kind") === "any";
+    const FIELD = ANY ? "recent_conversion_date" : "first_conversion_date", EVF = ANY ? "recent_conversion_event_name" : "first_conversion_event_name";
+    const days = {}, sources = {}; let after, pages = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: FIELD, operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: [FIELD, EVF, "last_product_intent"], limit: 200, ...(after ? { after } : {}) }) });
+      for (const c of j.results || []) {
+        const p = c.properties || {}, d = day(p[FIELD]);
+        if (d < from || d > to) continue;
+        const t = leadTeam(p[EVF], p.last_product_intent);
+        const o = (days[d] ||= { platform: 0, property: 0, excluded: 0 }); o[t]++;
+        const src = String(p[EVF] || "(none)").replace(/\s+/g, " ").slice(0, 80);
+        const so = (sources[src] ||= { team: t, n: 0 }); so.n++;
+      }
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 40);
+    return json({ from, to, days, sources: Object.entries(sources).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n), truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/consultant-load?owners=<owner id,…>&from=YYYY-MM-DD&to=YYYY-MM-DD — meetings each owner hosts
+// per UK day (by start time, cancelled left out), for the Liquidity tab (Adam, 8 Dec): how full the
+// IC / PC diaries actually are next to the demand the leads create.
+async function consultantLoad(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owners = (url.searchParams.get("owners") || "").split(",").filter((x) => /^\d+$/.test(x)).slice(0, 20);
+    const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (!owners.length || !/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) return json({ error: "owners, from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
+    const day = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+    const days = {}; let after, pages = 0, cancelled = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "IN", values: owners },
+          { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: ["hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome"], limit: 200, ...(after ? { after } : {}) }) });
+      for (const m of j.results || []) {
+        const p = m.properties || {}, oc = (p.hs_meeting_outcome || "").toUpperCase();
+        if (oc === "CANCELED" || oc === "CANCELLED") { cancelled++; continue; }
+        const d = day(p.hs_meeting_start_time);
+        if (d < from || d > to) continue;
+        const o = (days[d] ||= {}); o[p.hubspot_owner_id] = (o[p.hubspot_owner_id] || 0) + 1;
+      }
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 30);
+    return json({ from, to, owners, days, cancelled, truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
 
 async function meetingsBooked(url, env) {
   try {
