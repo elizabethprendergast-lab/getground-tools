@@ -557,6 +557,24 @@
   .lq-fc { opacity: .45; }
   .rep-dd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
   .rep-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .rep-camp-dd { min-width: 320px; max-width: 100%; font-weight: 500; }
+  .rep-funnel-x { display: flex; gap: 6px; margin: 12px 0 4px; overflow-x: auto; padding-bottom: 4px; }
+  .rfx-col { flex: 1 1 0; min-width: 92px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; border: 0; border-radius: 10px; background: none; font: inherit; color: var(--text-primary); cursor: pointer; }
+  .rfx-col:hover { background: var(--gridline); } .rfx-col.on { background: color-mix(in srgb, var(--purple) 12%, transparent); }
+  .rfx-track { height: 170px; display: flex; align-items: center; }
+  .rfx-bar { width: 100%; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--purple); color: #fff; font-size: 15px; }
+  .rfx-col.zero .rfx-bar { background: transparent; border: 1.5px dashed var(--border); color: var(--text-muted); }
+  .rfx-col.on .rfx-bar { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--purple); }
+  .rfx-name { font-size: 12px; font-weight: 600; text-align: center; line-height: 1.25; min-height: 46px; } .rfx-col.zero .rfx-name { color: var(--text-muted); font-weight: 500; }
+  .rfx-val { font-size: 12px; color: var(--text-secondary); text-align: center; white-space: nowrap; }
+  .rep-funnel { display: grid; gap: 6px; margin: 10px 0 4px; }
+  .rf-row { display: grid; grid-template-columns: minmax(140px, 240px) 1fr 90px; align-items: center; gap: 12px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text-primary); text-align: left; cursor: pointer; }
+  .rf-row:hover { background: var(--gridline); } .rf-row.on { background: color-mix(in srgb, var(--purple) 12%, transparent); }
+  .rf-name { font-size: 13px; font-weight: 600; } .rf-row.zero .rf-name { color: var(--text-muted); font-weight: 500; }
+  .rf-track { display: flex; justify-content: center; height: 30px; }
+  .rf-bar { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 34px; border-radius: 6px; background: var(--purple); color: #fff; font-size: 13px; }
+  .rf-row.zero .rf-bar { background: transparent; border: 1.5px dashed var(--border); color: var(--text-muted); } .rf-row.on .rf-bar { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--purple); }
+  .rf-val { font-size: 13px; color: var(--text-secondary); text-align: right; white-space: nowrap; }
+  @media (max-width: 600px) { .rf-row { grid-template-columns: 110px 1fr 64px; gap: 8px; } }
   .rep-stage-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
   .rep-deal-table td a { color: var(--text-primary); }
   .rep-mtg-list { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
@@ -3130,6 +3148,26 @@ function repMtgsRender(rep) {
 // ---- Active deals (Adam, 8 Dec): an IC / PC's open deals by name, top of their page. Pipeline dropdown,
 // stage chips (click to filter), collapsible list. /api/rep-deals = deals they own that aren't closed.
 const repDealData = {}; let repDealSel = { pipe: "", stage: "" }, repDealOpen = null;
+// Funnel (Adam, 8 Dec): every open New Build stage in pipeline order. Bar width = deals at this stage or
+// further on (so it narrows like a funnel); the text says how many are sitting at the stage and their value.
+function repDealFunnelHtml(d, rows, money) {
+  const order = (d.stages && d.stages.length ? d.stages : [...new Set(rows.map((r) => r.stage))]).filter(Boolean);
+  rows.forEach((r) => { if (!order.includes(r.stage)) order.push(r.stage); });
+  // Drop empty stages before the first and after the last stage that has deals (Nurture / Enquiries / Reporting).
+  const has = (st) => rows.some((r) => r.stage === st);
+  while (order.length && !has(order[0])) order.shift();
+  while (order.length && !has(order[order.length - 1])) order.pop();
+  if (!order.length) return `<div class="empty-state" style="padding:16px 0">No open New Build deals.</div>`;
+  const here = order.map((st) => rows.filter((r) => r.stage === st));
+  const reached = order.map((_, i) => here.slice(i).reduce((n, x) => n + x.length, 0));
+  const max = Math.max(1, reached[0] || 0);
+  // Sideways (Adam, 8 Dec): stages left → right, bar height = deals at this stage or further on.
+  return `<div class="rep-funnel-x" role="list">${order.map((st, i) => { const n = here[i].length, v = here[i].reduce((a, r) => a + r.amount, 0), h = Math.max(14, reached[i] / max * 100), on = repDealSel.stage === st;
+    return `<button class="rfx-col${on ? " on" : ""}${n ? "" : " zero"}" data-deal-stage="${on ? "" : esc(st)}" role="listitem" title="${esc(`${st}: ${n} deal${n === 1 ? "" : "s"} here (${money(v)}) · ${reached[i]} at this stage or further`)}">
+      <span class="rfx-track"><span class="rfx-bar" style="height:${h.toFixed(1)}%"><b>${n}</b></span></span>
+      <span class="rfx-name">${esc(st)}</span><span class="rfx-val">${n ? money(v) : "&nbsp;"}</span></button>`; }).join("")}</div>
+    <p class="ao-note">Bar = deals at this stage or further on; the number = deals sitting at that stage now. Click a stage to list just those deals (click again for all).</p>`;
+}
 function repDealsRender(rep) {
   const el = document.getElementById("rep-deals");
   if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
@@ -3150,7 +3188,7 @@ function repDealsRender(rep) {
   const total = shown.reduce((n, r) => n + r.amount, 0);
   const open = repDealOpen == null ? shown.length <= 25 : repDealOpen;
   el.innerHTML = head(`${d.rows.length} open New Build | Direct deal${d.rows.length === 1 ? "" : "s"} ${esc(rep.label)} owns, by stage. Click a stage to filter; click a deal to open it in HubSpot.`)
-    + `<div class="rep-stage-chips"><button class="gov-pill${repDealSel.stage ? "" : " on"}" data-deal-stage="">All stages · ${inPipe.length}</button>${stages.map((st) => `<button class="gov-pill${repDealSel.stage === st ? " on" : ""}" data-deal-stage="${esc(st)}">${esc(st)} · ${inPipe.filter((r) => stageKey(r) === st).length}</button>`).join("")}</div>
+    + repDealFunnelHtml(d, inPipe, money) + `
     <details class="rep-mtg-list" id="rep-deal-list"${open ? " open" : ""}><summary><b>Deal details</b> <span class="sub">${shown.length} deal${shown.length === 1 ? "" : "s"}${total ? ` · ${money(total)} total` : ""} · stage order, newest first</span></summary>
       <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Stage</th><th class="num">Amount</th><th class="num">Age</th><th>Last activity</th></tr></thead><tbody>
       ${shown.map((r) => { const a = days(r.created), la = days(r.lastActivity); return `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.stage)}</td><td class="num">${money(r.amount)}</td><td class="num">${a == null ? "–" : a + "d"}</td><td class="nowrap ${la != null && la > 14 ? "warn-t" : ""}">${la == null ? "none logged" : la === 0 ? "today" : la + "d ago"}</td></tr>`; }).join("")}

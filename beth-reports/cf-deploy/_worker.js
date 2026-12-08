@@ -4055,7 +4055,10 @@ async function repDeals(url, env) {
       return { id: d.id, name: p.dealname || "(no name)", pipeline: pi.label || p.pipeline, pipelineOrder: pi.order ?? 99, stage: st.label || p.dealstage, stageOrder: st.order ?? 99,
         amount: Number(p.amount) || 0, created: p.createdate, lastActivity: p.notes_last_updated || null, closeDate: p.closedate || null }; })
       .filter((r) => !(stages[deals.find((d) => d.id === r.id).properties.dealstage] || {}).closed);
-    return json({ owner, rows, truncated: !!after });
+    // Every open stage of the pipeline in order (for the funnel, including stages with no deals).
+    const nb = (pl.results || []).find((p) => p.id === NB_DIRECT_ID);
+    const stageList = nb ? (nb.stages || []).filter((st) => String((st.metadata || {}).isClosed) !== "true").sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)).map((st) => st.label) : [];
+    return json({ owner, rows, stages: stageList, truncated: !!after });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }
