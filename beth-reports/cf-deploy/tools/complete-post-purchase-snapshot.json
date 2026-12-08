@@ -1,0 +1,47 @@
+{
+ "snapshotAt": "2026-12-08T10:25:00Z",
+ "subrequests": 53,
+ "result": {
+  "sinceMs": 1794416400000,
+  "baseline": {
+   "buyers": 21,
+   "upgrades": 7,
+   "stillInWindow": 0,
+   "formPct": 38,
+   "medianDaysToForm": 3.1,
+   "icTouchPct": 43,
+   "icTouchesPerBuyer": 0.9,
+   "lettingsTouchPct": 5,
+   "supportTouchPct": 14,
+   "emailedInPct": 43
+  },
+  "current": {
+   "buyers": 9,
+   "upgrades": 3,
+   "stillInWindow": 8,
+   "formPct": 22,
+   "medianDaysToForm": 4.7,
+   "icTouchPct": 44,
+   "icTouchesPerBuyer": 0.6,
+   "lettingsTouchPct": 0,
+   "supportTouchPct": 11,
+   "emailedInPct": 67
+  },
+  "emailStats": [
+   {
+    "label": "Next steps",
+    "sent": 8,
+    "delivered": 8,
+    "opens": 4,
+    "clicks": 1
+   },
+   {
+    "label": "Insurance",
+    "sent": 4,
+    "delivered": 4,
+    "opens": 2,
+    "clicks": 1
+   }
+  ]
+ }
+}

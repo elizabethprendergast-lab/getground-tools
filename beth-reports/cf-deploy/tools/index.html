@@ -182,7 +182,7 @@ function completePP(t) {
   const pct = (a, d) => (d ? Math.round((100 * a) / d) + "%" : "–");
   return `<section class="item">
     <h2>${esc(t.title)}</h2>
-    <p class="meta">Live since ${fmt(t.sinceMs)} · ${c.buyers} buyers since (${b.buyers} in the baseline, Aug to launch) · first ${t.windowDays} days after purchase</p>
+    <p class="meta">Live since ${fmt(t.sinceMs)} · ${c.buyers} buyers since (${b.buyers} in the baseline, Aug to launch) · first ${t.windowDays} days after purchase${t.snapshotAt ? ` · numbers as of ${fmt(Date.parse(t.snapshotAt))}` : ""}</p>
     <h3 class="sec">Getting set up</h3>
     <div class="tiles">${cmp(c.formPct, b.formPct, "Lettings form received")}${cmp(c.medianDaysToForm, b.medianDaysToForm, "Days to form (median)", "")}</div>
     <h3 class="sec">Who helped them</h3>

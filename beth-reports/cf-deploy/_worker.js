@@ -5258,7 +5258,15 @@ async function toolsApi(url, env) {
     const only = url.searchParams.get("item");
     const tools = [];
     for (const t of live.filter((i) => !only || i.key === only)) {
-      try { tools.push(t.type === "complete-post-purchase" ? await evaluateCompletePP(env, t) : await evaluateTool(env, t, sinceOverride)); }
+      try {
+        // 8 Dec: Complete post-purchase needs well over Cloudflare's 50 subrequests (every Complete buyer
+        // since Aug + their calls/emails/meetings), so the live site serves a snapshot built locally by
+        // scripts/build-tools-snapshot.mjs. Aggregates only (counts/percentages), no personal data.
+        if (t.snapshot && !(env.SNAPSHOT_BUILD && url.searchParams.get("live") === "1")) {
+          const snap = await (await env.ASSETS.fetch(new Request(new URL(`/tools/${t.snapshot}`, url)))).json();
+          tools.push({ ...t, ...snap.result, snapshotAt: snap.snapshotAt });
+        } else tools.push(t.type === "complete-post-purchase" ? await evaluateCompletePP(env, t) : await evaluateTool(env, t, sinceOverride));
+      }
       catch (e) { tools.push({ ...t, error: String(e.message || e) }); }
     }
     return json({ generatedAt: Date.now(), days: days || null, items: [], tools });

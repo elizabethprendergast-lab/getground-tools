@@ -32,6 +32,7 @@
       "title": "Complete post-purchase emails",
       "description": "Next-steps + insurance emails from lettings@ after a Complete purchase (live 11 Nov). Goal: buyers get set up via email, Lettings and Support, without needing their IC.",
       "type": "complete-post-purchase",
+      "snapshot": "complete-post-purchase-snapshot.json",
       "launch": "2026-11-11T17:00:00Z",
       "baselineFrom": "2026-08-01T00:00:00Z",
       "windowDays": 14,
