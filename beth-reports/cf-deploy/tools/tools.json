@@ -29,6 +29,7 @@
     },
     {
       "key": "complete-post-purchase",
+      "status": "archived",
       "title": "Complete post-purchase emails",
       "description": "Next-steps + insurance emails from lettings@ after a Complete purchase (live 11 Nov). Goal: buyers get set up via email, Lettings and Support, without needing their IC.",
       "type": "complete-post-purchase",
