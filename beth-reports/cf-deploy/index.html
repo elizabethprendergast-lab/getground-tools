@@ -593,6 +593,10 @@
   .rf-row.zero .rf-bar { background: transparent; border: 1.5px dashed var(--border); color: var(--text-muted); } .rf-row.on .rf-bar { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--purple); }
   .rf-val { font-size: 13px; color: var(--text-secondary); text-align: right; white-space: nowrap; }
   @media (max-width: 600px) { .rf-row { grid-template-columns: 110px 1fr 64px; gap: 8px; } }
+  .or-row { cursor: pointer; } .or-row:hover td { background: var(--gridline); } .or-row.on td { background: color-mix(in srgb, var(--purple) 10%, transparent); }
+  .or-bar { display: inline-block; vertical-align: middle; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--camp-8) 25%, transparent); margin-right: 8px; overflow: hidden; }
+  .or-bar i { display: block; height: 100%; background: var(--good); }
+  .or-oc { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--gridline); color: var(--text-secondary); }
   .rep-stage-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
   .rep-deal-table td a { color: var(--text-primary); }
   .rep-mtg-list { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
@@ -3387,7 +3391,71 @@ function pipeCampLabel(k, d) {
   const ini = INITIATIVES.find((i) => i.parts.includes(k));
   return ini ? ini.label : NAV_SHORT[k] || ((d && d.campaigns) || {})[k] || k;
 }
+// ---- Meeting outcome review (Adam, 8 Dec): ICs + PCs together — meetings that happened with no outcome logged,
+// by person, so you can see who needs to update HubSpot. "Logged" = a result outcome (Positive, Follow up, Not a fit,
+// GG product too generic, Negative, Existing client/support); Scheduled / Completed / Rescheduled / blank = needs
+// updating; no-shows and cancelled are left out. Data: /api/rep-meetings with every IC + PC as owner.
+const isOutcomeView = () => new URLSearchParams(location.search).get("view") === "outcomes";
+const OUTCOME_RESULTS = new Set(["POSITIVE", "FOLLOW UP", "NOT A FIT", "GG PRODUCT TOO GENERIC", "NEGATIVE", "EXISTING CLIENT/SUPPORT"]);
+const OR_PRESETS = [["thisweek", "This week"], ["lastweek", "Last week"], ["thismonth", "This month"], ["lastmonth", "Last month"], ["30d", "Last 30 days"]];
+let orSel = { preset: "thismonth", person: "" }, orData = {};
+function orRange() {
+  const t = ldnKey(Date.now()), mon = keyMon(t);
+  switch (orSel.preset) {
+    case "thisweek": return [mon, t];
+    case "lastweek": return [keyAdd(mon, -7), keyAdd(mon, -1)];
+    case "lastmonth": { const end = keyAdd(keyM1(t), -1); return [keyM1(end), end]; }
+    case "30d": return [keyAdd(t, -29), t];
+    default: return [keyM1(t), t];
+  }
+}
+function outcomeReviewRender() {
+  const main = document.getElementById("main"); if (!main) return;
+  const people = REPS.filter((r) => r.group === "IC" || r.group === "PC");
+  const [from, to] = orRange();
+  const u = `/api/rep-meetings?owner=${people.map((p) => p.ownerId).join(",")}&from=${from}&to=${to}`;
+  if (!(u in orData)) { orData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { orData[u] = d; if (isOutcomeView()) outcomeReviewRender(); }); }
+  const d = orData[u];
+  const pills = `<div class="gov-pills">${OR_PRESETS.map(([k, l]) => `<button class="gov-pill${orSel.preset === k ? " on" : ""}" data-or-preset="${k}">${l}</button>`).join("")}</div>`;
+  const head = `<section class="card rep-card"><h2>Meeting outcome review — ICs &amp; PCs</h2>
+    <p class="sub">${esc(keyFmt(from, { weekday: "short", day: "numeric", month: "short" }))} – ${esc(keyFmt(to, { weekday: "short", day: "numeric", month: "short" }))} · meetings that have happened and still need an outcome in HubSpot (Positive, Follow up, Not a fit…). "Scheduled", "Completed" or blank counts as not logged; no-shows and cancelled are left out.</p>${pills}`;
+  if (d === undefined) { main.innerHTML = head + `<div class="empty-state">Loading meetings…</div></section>`; wireOr(main); return; }
+  if (!d || d.error) { main.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; wireOr(main); return; }
+  const now = Date.now();
+  const happened = d.rows.filter((m) => m.status === "Happened" && Date.parse(m.startTime) <= now);
+  const todo = (m) => !OUTCOME_RESULTS.has(String(m.outcome || "").toUpperCase());
+  const stats = people.map((p) => { const ms = happened.filter((m) => m.ownerId === p.ownerId), t = ms.filter(todo); return { p, n: ms.length, todo: t.length, logged: ms.length - t.length }; })
+    .sort((a, b) => b.todo - a.todo || b.n - a.n);
+  const N = happened.length, T = happened.filter(todo).length;
+  const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
+  const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
+  const allDone = stats.filter((x) => x.n && !x.todo);
+  const tiles = `<div class="ao-grid ao-g4" style="margin-top:12px">${tile("Meetings happened", N, "ICs + PCs")}${tile("Outcome logged", N - T, pct(N - T, N) + " of meetings")}${tile("Need updating", T, pct(T, N) + " still blank / Scheduled / Completed", T ? "bad" : "")}${tile("All logged", allDone.length ? allDone.map((x) => esc(x.p.label)).join(", ") : "–", allDone.length ? "nothing left to update :)" : "nobody yet")}</div>`;
+  const maxN = Math.max(1, ...stats.map((x) => x.n));
+  const table = `<div class="mtg-table-wrap" style="overflow-x:auto;margin-top:14px"><table class="mtg-table or-table"><thead><tr><th>Person</th><th>Team</th><th class="num">Happened</th><th class="num">Logged</th><th class="num">Need updating</th><th>Logged so far</th></tr></thead><tbody>
+    ${stats.map((x) => `<tr class="or-row${orSel.person === x.p.ownerId ? " on" : ""}" data-or-person="${orSel.person === x.p.ownerId ? "" : x.p.ownerId}" title="Click to list ${esc(x.p.label)}'s meetings">
+      <td><b>${esc(x.p.name)}</b></td><td>${x.p.group}</td><td class="num">${x.n}</td><td class="num">${x.logged}</td><td class="num ${x.todo ? "neg" : ""}"><b>${x.todo}</b></td>
+      <td class="nowrap"><div class="or-bar" style="width:${Math.max(40, x.n / maxN * 160)}px"><i style="width:${x.n ? x.logged / x.n * 100 : 0}%"></i></div><span class="sub">${pct(x.logged, x.n)}</span></td></tr>`).join("")}</tbody></table></div>`;
+  const list = happened.filter(todo).filter((m) => !orSel.person || m.ownerId === orSel.person).sort((a, b) => (a.host || "").localeCompare(b.host || "") || String(a.startTime).localeCompare(String(b.startTime)));
+  const byHost = [...new Set(list.map((m) => m.host))];
+  const ocLabel = (o) => !o ? "blank" : o.charAt(0) + o.slice(1).toLowerCase().replace(/_/g, " ");
+  const detail = `<details class="rep-mtg-list" id="or-list"${orSel.person || list.length <= 30 ? " open" : ""}><summary><b>Meetings to update</b> <span class="sub">${list.length}${orSel.person ? ` for ${esc(people.find((p) => p.ownerId === orSel.person).name)} · <a href="#" data-or-person="">show everyone</a>` : ", by person"} · click a name to open them in HubSpot</span></summary>
+    ${byHost.map((h) => { const ms = list.filter((m) => m.host === h); return `<div class="gov-day"><h3>${esc(h || "Unknown")}<span class="ph-note">${ms.length} to update</span></h3>
+      <div class="mtg-table-wrap"><table class="mtg-table gov-list"><thead><tr><th>When</th><th>Contact</th><th>Campaign</th><th>Booked by</th><th>Outcome now</th><th></th></tr></thead><tbody>
+      ${ms.map((m) => `<tr><td class="nowrap">${esc(keyFmt(ldnKey(m.startTime), { weekday: "short", day: "numeric", month: "short" }))} ${esc(new Date(m.startTime).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }))}</td>
+        <td>${m.contactId ? `<a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(m.contactId)}" target="_blank" rel="noopener">${esc(m.name)}</a>` : esc(m.name)}</td>
+        <td>${esc(m.campaign)}</td><td class="nowrap">${m.selfBooked ? `<span class="fl-self">Self-booked</span>` : m.bookedBy ? `<span class="mb-by">${esc(m.bookedBy)}</span>` : `<span class="fl-rep">Rep</span>`}</td>
+        <td><span class="or-oc">${esc(ocLabel(m.outcome))}</span></td>
+        <td class="nowrap"><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-47/${esc(m.id)}" target="_blank" rel="noopener">Open meeting ↗</a></td></tr>`).join("")}</tbody></table></div></div>`; }).join("") || `<div class="empty-state">Nothing to update — every meeting has an outcome.</div>`}</details>`;
+  main.innerHTML = head + tiles + table + `</section><section class="card rep-card">` + detail + `</section>`;
+  wireOr(main);
+}
+function wireOr(main) {
+  main.querySelectorAll("[data-or-preset]").forEach((b) => b.addEventListener("click", () => { orSel.preset = b.dataset.orPreset; outcomeReviewRender(); }));
+  main.querySelectorAll("[data-or-person]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); orSel.person = b.dataset.orPerson; outcomeReviewRender(); }));
+}
 function pipelineRender() {
+  if (isOutcomeView()) { outcomeReviewRender(); return; }
   const main = document.getElementById("main");
   if (!main) return;
   if (!document.getElementById("pipe-deals")) main.innerHTML = `<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
@@ -4448,7 +4516,7 @@ function renderNav(stats, activeKey) {
     // Sales overview (Adam, 3 Dec): rep buttons with initials, in three rows — SDR, IC, PC.
     const cur = currentRepKey();
     const chip = (r) => `<a href="/?rep=${r.key}" class="rep-chip${r.key === cur ? " on" : ""}"><span class="av">${esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span><span class="nm">${esc(r.name || r.label)}</span></a>`;
-    const pv = `<div class="acq-row"><span class="acq-lbl">All</span><div class="rep-switch"><a href="/?section=reps" class="rep-chip${isPipelineView() && pipeTeam() === "ic" ? " on" : ""}"><span class="av">∑</span><span class="nm">IC pipeline overview</span></a><a href="/?section=reps&pipe=pc" class="rep-chip${isPipelineView() && pipeTeam() === "pc" ? " on" : ""}"><span class="av">∑</span><span class="nm">PC pipeline overview</span></a></div></div>`;
+    const pv = `<div class="acq-row"><span class="acq-lbl">All</span><div class="rep-switch"><a href="/?section=reps" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "ic" ? " on" : ""}"><span class="av">∑</span><span class="nm">IC pipeline overview</span></a><a href="/?section=reps&pipe=pc" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "pc" ? " on" : ""}"><span class="av">∑</span><span class="nm">PC pipeline overview</span></a><a href="/?section=reps&view=outcomes" class="rep-chip${isOutcomeView() ? " on" : ""}"><span class="av">✓</span><span class="nm">Meeting outcome review</span></a></div></div>`;
     sub = `<div class="acq-rows">${pv}${REP_GROUPS.map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g)}</span><div class="rep-switch">${REPS.filter((r) => r.group === g).map(chip).join("")}</div></div>`).join("")}</div>`;
   } else if (sec) {
     const groups = groupsFor(liveIn(sec), sec);
