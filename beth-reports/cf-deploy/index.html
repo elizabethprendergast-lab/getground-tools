@@ -95,6 +95,7 @@
   .subnav .nav-closed-menu a:hover, .subnav .nav-closed-menu a.on { background: var(--accent-soft); color: var(--text-primary); }
   .calls-view #emails-slot, .calls-view #assets-slot { display: none; }
   .pick-hint { color: var(--text-muted); font-size: 14px; text-align: center; padding: 48px 0; }
+  .pipe-sel { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); max-width: 240px; }
   .pipe-row { cursor: pointer; } .pipe-row:hover td { background: var(--sec-soft); } .pipe-row.on td { background: var(--sec-soft); font-weight: 600; }
   .pipe-caret { display: inline-block; width: 12px; color: var(--text-muted); } .pipe-table td.num, .pipe-table th.num { text-align: right; } .pipe-table .muted { color: var(--text-muted); }
   .pipe-detail > td { background: var(--surface-2, transparent); padding: 4px 8px 14px 28px; }
@@ -3153,74 +3154,86 @@ function groupOverviewHtml(stats, grp) {
   }
   return top + byCamp + detail;
 }
-// ---- Pipeline overview (Beth, 8 Dec): Sales Overview → "Pipeline overview" chip. Every open Plans deal and
-// every upcoming IC meeting, grouped by campaign (or by rep), split Complete / Core. One request
-// (/api/pipeline-overview, cached 10 min on the server); only loads when this page is opened.
-const isPipelineView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "reps" && !q.get("rep"); }; // the Sales Overview landing page itself (Beth, 8 Dec) — was a separate ?view=pipeline
-let pipeData, pipeSel = { by: "campaign", age: "90", open: {} };
+// ---- Pipeline overview (Beth, 8 Dec): the Sales Overview landing page, laid out like an IC's own page (Adam's):
+// Active deals (stage funnel + deal list, all ICs' open Plans deals, filter by campaign / type / rep) and the
+// Meetings card for all ICs together. Deals: /api/pipeline-overview (cached 10 min); meetings: /api/rep-meetings
+// with every IC as owner. Campaign = audience list, else latest call campaign before the deal, else Other / inbound.
+const isPipelineView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "reps" && !q.get("rep"); };
+// Built on first use: REPS is declared further down the script.
+let pipeRepObj; const pipeRep = () => pipeRepObj || (pipeRepObj = { key: "__pipeline", name: "all Investment Consultants", label: "the ICs", group: "IC", ownerId: REPS.filter((r) => r.group === "IC").map((r) => r.ownerId).join(",") });
+let pipeData, pipeSel = { camp: "", type: "", owner: "", age: "90", stage: "" }, pipeListOpen = null;
 const PIPE_TYPES = ["Complete", "Core", "Type not set"];
+const pipeCamp = (k) => { const ini = INITIATIVES.find((i) => i.parts.includes(k)); return ini ? ini.parts[0] : k; };
 function pipeCampLabel(k, d) {
   if (k === "other") return "Other / inbound";
   const ini = INITIATIVES.find((i) => i.parts.includes(k));
-  return ini ? ini.label : NAV_SHORT[k] || (d.campaigns || {})[k] || k;
+  return ini ? ini.label : NAV_SHORT[k] || ((d && d.campaigns) || {})[k] || k;
 }
-function pipeCampHref(k) { if (k === "other") return ""; const ini = INITIATIVES.find((i) => i.parts.includes(k)); return ini ? `/?initiative=${ini.key}` : `/?campaign=${k}`; }
 function pipelineRender() {
   const main = document.getElementById("main");
   if (!main) return;
+  if (!document.getElementById("pipe-deals")) main.innerHTML = `<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
+  pipeDealsRender();
+  repMtgsRender(pipeRep());
+}
+function pipeDealsRender() {
+  const el = document.getElementById("pipe-deals");
+  if (!el) return;
   if (pipeData === undefined) {
     pipeData = null;
-    fetch("/api/pipeline-overview?days=14").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { pipeData = d; if (isPipelineView()) pipelineRender(); });
+    fetch("/api/pipeline-overview?days=14").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { pipeData = d; if (isPipelineView()) pipeDealsRender(); });
   }
   const d = pipeData;
-  const head = `<section class="card"><h2>Pipeline overview — Plans</h2>`;
-  if (!d) { main.innerHTML = head + `<p class="sub">Loading open deals and upcoming meetings…</p></section>`; return; }
-  if (d.error) { main.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc(d.error)}</p></section>`; return; }
-  const cutoff = pipeSel.age === "90" ? Date.now() - 90 * 864e5 : 0;
-  const deals = d.deals.filter((r) => Date.parse(r.created) >= cutoff), mtgs = d.meetings;
+  const head = (sub) => `<section class="card rep-card"><h2>Active deals — Plans · all ICs</h2><p class="sub">${sub}</p>`;
+  if (!d) { el.innerHTML = head("Loading deals…") + `</section>`; return; }
+  if (d.error) { el.innerHTML = head(`<span class="warn-t">Couldn't load deals: ${esc(d.error)}</span>`) + `</section>`; return; }
   const money = (n) => n ? "£" + Math.round(n).toLocaleString("en-GB") : "–";
-  const dayFmt = (t) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
-  const age = (t) => Math.max(0, Math.round((Date.now() - Date.parse(t)) / 864e5));
-  // One row per initiative (Black Friday = its ads + reengage + post-webinar parts together).
-  const camp = (k) => { const ini = INITIATIVES.find((i) => i.parts.includes(k)); return ini ? ini.parts[0] : k; };
-  const keyOf = (r) => pipeSel.by === "rep" ? r.owner || "Unassigned" : camp(r.campaign);
-  const labelOf = (k) => pipeSel.by === "rep" ? esc(k) : (() => { const h = pipeCampHref(k), l = esc(pipeCampLabel(k, d)); return h ? `<a href="${h}">${l}</a>` : l; })();
-  const groups = new Map();
-  const g = (k) => groups.get(k) || (groups.set(k, { deals: [], mtgs: [] }), groups.get(k));
-  deals.forEach((r) => g(keyOf(r)).deals.push(r)); mtgs.forEach((r) => g(keyOf(r)).mtgs.push(r));
-  const rows = [...groups.entries()].sort((a, b) => (a[0] === "other") - (b[0] === "other") || (b[1].deals.length + b[1].mtgs.length) - (a[1].deals.length + a[1].mtgs.length));
+  const days = (t) => t ? Math.max(0, Math.round((Date.now() - Date.parse(t)) / 864e5)) : null;
+  const cutoff = pipeSel.age === "90" ? Date.now() - 90 * 864e5 : 0;
+  const all = d.deals.filter((r) => Date.parse(r.created) >= cutoff).map((r) => ({ ...r, camp: pipeCamp(r.campaign) }));
+  const base = all.filter((r) => (!pipeSel.camp || r.camp === pipeSel.camp) && (!pipeSel.type || r.type === pipeSel.type) && (!pipeSel.owner || r.owner === pipeSel.owner));
+  const shown = base.filter((r) => !pipeSel.stage || r.stage === pipeSel.stage).sort((a, b) => a.stageOrder - b.stageOrder || String(b.created).localeCompare(String(a.created)));
+  const tally = (key) => { const m = new Map(); all.forEach((r) => m.set(r[key], (m.get(r[key]) || 0) + 1)); return [...m.entries()].sort((a, b) => (a[0] === "other") - (b[0] === "other") || b[1] - a[1]); };
+  const opt = (k, v, l, n) => `<option value="${esc(v)}"${pipeSel[k] === v ? " selected" : ""}>${esc(l)}${n != null ? ` (${n})` : ""}</option>`;
+  const pill = (k, v, l) => `<button class="gov-pill${pipeSel[k] === v ? " on" : ""}" data-pipe-${k}="${esc(v)}">${l}</button>`;
   const cnt = (arr, t) => arr.filter((r) => r.type === t).length;
-  const tile = (l, v, s) => `<div class="stat-tile"><div class="label">${l}</div><div class="value">${v}</div><div class="sub2">${s || "&nbsp;"}</div></div>`;
-  const pill = (k, v, l) => `<button class="gov-pill${pipeSel[k] === v ? " on" : ""}" data-pipe-${k}="${v}">${l}</button>`;
-  const cell = (n) => n ? `<b>${n}</b>` : `<span class="muted">–</span>`;
-  const detail = (k, x) => `<tr class="pipe-detail"><td colspan="6">
-      ${x.deals.length ? `<table class="mtg-table"><thead><tr><th>Deal</th><th>Type</th><th>Stage</th>${pipeSel.by === "rep" ? "<th>Campaign</th>" : "<th>Owner</th>"}<th class="num">Amount</th><th class="num">Age</th></tr></thead><tbody>
-        ${x.deals.sort((a, b) => a.stageOrder - b.stageOrder || String(b.created).localeCompare(String(a.created))).map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.type)}</td><td class="nowrap">${esc(r.stage)}</td><td class="muted">${pipeSel.by === "rep" ? esc(pipeCampLabel(r.campaign, d)) : esc(r.owner)}</td><td class="num">${money(r.amount)}</td><td class="num">${age(r.created)}d</td></tr>`).join("")}</tbody></table>` : ""}
-      ${x.mtgs.length ? `<table class="mtg-table" style="margin-top:10px"><thead><tr><th>Meeting</th><th>When</th><th>Type</th>${pipeSel.by === "rep" ? "<th>Campaign</th>" : "<th>With</th>"}<th>Booked</th></tr></thead><tbody>
-        ${x.mtgs.map((r) => `<tr><td>${r.contactId ? `<a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(r.contactId)}" target="_blank" rel="noopener">${esc(r.contact)}</a>` : esc(r.contact)}</td><td class="nowrap">${esc(dayFmt(r.startTime))}</td><td class="nowrap">${esc(r.type)}</td><td class="muted">${pipeSel.by === "rep" ? esc(pipeCampLabel(r.campaign, d)) : esc(r.owner)}</td><td class="muted">${r.selfBooked ? "Self-booked" : "By rep"}</td></tr>`).join("")}</tbody></table>` : ""}
-    </td></tr>`;
-  main.innerHTML = head + `<p class="sub">Open Plans deals${pipeSel.age === "90" ? " opened in the last 90 days" : " (all open)"} and IC meetings in the next ${d.days} days. A deal or meeting is credited to the campaign whose audience list the person is on, otherwise their latest call campaign before it was opened/booked, otherwise Other / inbound. Click a row for the deals and meetings.</p>
-    <div class="ao-tiles">
-      ${tile("Open deals", deals.length, `${cnt(deals, "Complete")} Complete · ${cnt(deals, "Core")} Core${cnt(deals, "Type not set") ? ` · ${cnt(deals, "Type not set")} not set` : ""}`)}
-      ${tile("Deal value", money(deals.reduce((n, r) => n + r.amount, 0)), "where an amount is set")}
-      ${tile(`Meetings · next ${d.days} days`, mtgs.length, `${mtgs.filter((m) => m.selfBooked).length} self-booked`)}
-      ${tile("Campaigns in play", [...new Set([...deals, ...mtgs].map((r) => camp(r.campaign)))].filter((k) => k !== "other").length, "")}
-    </div>
-    <div class="gov-controls" style="margin-top:16px"><div class="gov-views">${pill("by", "campaign", "By campaign")}${pill("by", "rep", "By rep")}</div>
-      <div class="gov-pills">${pill("age", "90", "Opened last 90 days")}${pill("age", "all", "All open deals")}</div></div>
-    <div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>${pipeSel.by === "rep" ? "Rep" : "Campaign"}</th><th class="num">Complete</th><th class="num">Core</th><th class="num">Not set</th><th class="num">Deals</th><th class="num">Meetings</th></tr></thead><tbody>
-      ${rows.map(([k, x]) => { const id = `${pipeSel.by}:${k}`, on = !!pipeSel.open[id];
-        return `<tr class="pipe-row${on ? " on" : ""}" data-pipe-row="${esc(id)}"><td><span class="pipe-caret">${on ? "▾" : "▸"}</span> ${labelOf(k)}</td>${PIPE_TYPES.map((t) => `<td class="num">${cell(cnt(x.deals, t))}</td>`).join("")}<td class="num">${cell(x.deals.length)}</td><td class="num">${cell(x.mtgs.length)}</td></tr>${on ? detail(k, x) : ""}`; }).join("")}
-    </tbody></table></div>
-    <p class="ao-note">Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))} (refreshes every 10 min). Meeting type = the person's open deal, if they have one.${d.truncated ? " Some results were cut off (over 1,000)." : ""}</p></section>`;
-  main.querySelectorAll("[data-pipe-by]").forEach((b) => b.addEventListener("click", () => { pipeSel.by = b.dataset.pipeBy; pipelineRender(); }));
-  main.querySelectorAll("[data-pipe-age]").forEach((b) => b.addEventListener("click", () => { pipeSel.age = b.dataset.pipeAge; pipelineRender(); }));
-  main.querySelectorAll("[data-pipe-row]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("a")) return; const id = tr.dataset.pipeRow; pipeSel.open[id] = !pipeSel.open[id]; pipelineRender(); }));
+  const filters = `<div class="gov-controls">
+      <div class="gov-views">${pill("type", "", "All types")}${PIPE_TYPES.map((t) => pill("type", t, t === "Type not set" ? "Not set" : t)).join("")}</div>
+      <div class="gov-pills">
+        <select class="pipe-sel" data-pipe-sel="camp">${opt("camp", "", "All campaigns")}${tally("camp").map(([k, n]) => opt("camp", k, pipeCampLabel(k, d), n)).join("")}</select>
+        <select class="pipe-sel" data-pipe-sel="owner">${opt("owner", "", "All reps")}${tally("owner").map(([k, n]) => opt("owner", k, k, n)).join("")}</select>
+        ${pill("age", "90", "Opened last 90 days")}${pill("age", "all", "All open")}</div></div>`;
+  // Same sideways stage funnel as an IC's own page (repDealFunnelHtml reads repDealSel.stage for the selected column).
+  repDealSel = { pipe: "", stage: pipeSel.stage };
+  const byCamp = new Map(); base.forEach((r) => { const x = byCamp.get(r.camp) || []; x.push(r); byCamp.set(r.camp, x); });
+  const campRows = [...byCamp.entries()].sort((a, b) => (a[0] === "other") - (b[0] === "other") || b[1].length - a[1].length);
+  const campTable = pipeSel.camp ? "" : `<details class="rep-mtg-list" id="pipe-camp-list" open><summary><b>By campaign</b> <span class="sub">${campRows.length} campaign${campRows.length === 1 ? "" : "s"} · click one to filter</span></summary>
+      <div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>Campaign</th><th class="num">Complete</th><th class="num">Core</th><th class="num">Not set</th><th class="num">Deals</th><th class="num">Value</th></tr></thead><tbody>
+      ${campRows.map(([k, x]) => `<tr class="pipe-row" data-pipe-camp="${esc(k)}"><td>${esc(pipeCampLabel(k, d))}</td>${PIPE_TYPES.map((t) => `<td class="num">${cnt(x, t) || '<span class="muted">–</span>'}</td>`).join("")}<td class="num"><b>${x.length}</b></td><td class="num">${money(x.reduce((n, r) => n + r.amount, 0))}</td></tr>`).join("")}
+      </tbody></table></div></details>`;
+  const total = shown.reduce((n, r) => n + r.amount, 0);
+  const open = pipeListOpen == null ? !!(pipeSel.stage || pipeSel.camp) : pipeListOpen;
+  const filt = [pipeSel.camp && pipeCampLabel(pipeSel.camp, d), pipeSel.type, pipeSel.owner, pipeSel.stage].filter(Boolean);
+  el.innerHTML = head(`${base.length} open Plans deal${base.length === 1 ? "" : "s"}${pipeSel.age === "90" ? " opened in the last 90 days" : ""}${filt.length ? ` · ${esc(filt.join(" · "))} <a href="#" data-pipe-clear>clear</a>` : ""} — ${cnt(base, "Complete")} Complete, ${cnt(base, "Core")} Core${cnt(base, "Type not set") ? `, ${cnt(base, "Type not set")} type not set` : ""}. Click a stage or campaign to filter; click a deal to open it in HubSpot.`)
+    + filters + repDealFunnelHtml({ stages: d.stages || [] }, base, money) + campTable + `
+    <details class="rep-mtg-list" id="pipe-deal-list"${open ? " open" : ""}><summary><b>Deal details</b> <span class="sub">${shown.length} deal${shown.length === 1 ? "" : "s"}${total ? ` · ${money(total)} total` : ""} · stage order, newest first</span></summary>
+      <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Type</th><th>Campaign</th><th>Rep</th><th>Stage</th><th class="num">Amount</th><th class="num">Age</th></tr></thead><tbody>
+      ${shown.map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.type === "Type not set" ? "Not set" : r.type)}</td><td>${esc(pipeCampLabel(r.camp, d))}</td><td class="nowrap">${esc(r.owner)}</td><td class="nowrap">${esc(r.stage)}</td><td class="num">${money(r.amount)}</td><td class="num">${days(r.created)}d</td></tr>`).join("")}
+      </tbody></table></div></details>
+    <p class="ao-note">Campaign = the campaign audience list the person is on, else their latest call campaign before the deal opened, else Other / inbound. "Not set" = the deal's Core / Complete field is empty and the name doesn't say. Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
+  const re = () => pipeDealsRender();
+  el.querySelectorAll("[data-deal-stage]").forEach((b) => b.addEventListener("click", () => { pipeSel.stage = b.dataset.dealStage; pipeListOpen = true; re(); }));
+  el.querySelectorAll("[data-pipe-type]").forEach((b) => b.addEventListener("click", () => { pipeSel.type = b.dataset.pipeType; re(); }));
+  el.querySelectorAll("[data-pipe-age]").forEach((b) => b.addEventListener("click", () => { pipeSel.age = b.dataset.pipeAge; re(); }));
+  el.querySelectorAll("[data-pipe-sel]").forEach((s) => s.addEventListener("change", () => { pipeSel[s.dataset.pipeSel] = s.value; pipeSel.stage = ""; re(); }));
+  el.querySelectorAll("[data-pipe-camp]").forEach((tr) => tr.addEventListener("click", () => { pipeSel.camp = tr.dataset.pipeCamp; pipeSel.stage = ""; pipeListOpen = true; re(); }));
+  el.querySelectorAll("[data-pipe-clear]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); pipeSel = { ...pipeSel, camp: "", type: "", owner: "", stage: "" }; pipeListOpen = null; re(); }));
+  const det = document.getElementById("pipe-deal-list"); if (det) det.addEventListener("toggle", () => { pipeListOpen = det.open; });
 }
 // ---- IC / PC meetings on their Sales Overview page (Adam, 8 Dec): the Acquisition overview's meetings
 // (tiles, chart, By campaign, day-by-day list) filtered to meetings this person is "With", across the
 // Platform and Property campaigns. Same date filters (gov state) as the Acquisition overview.
-const repMtgRep = () => { const r = REPS.find((x) => x.key === currentRepKey()); return r && (r.group === "IC" || r.group === "PC") ? r : null; };
+const repMtgRep = () => { if (isPipelineView()) return pipeRep(); const r = REPS.find((x) => x.key === currentRepKey()); return r && (r.group === "IC" || r.group === "PC") ? r : null; };
 function repMtgsRender(rep) {
   const el = document.getElementById("rep-mtgs");
   if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
@@ -3337,7 +3350,7 @@ function repMeetingsHtml(stats, rep) {
     ${govControlsHtml()}`;
   if (d === undefined) return head + `<div class="empty-state">Loading ${esc(rep.label)}'s meetings…</div></section>`;
   if (!d || d.error) return head + `<p class="sub warn-t">Couldn't load meetings: ${esc((d && d.error) || "network error")}</p></section>`;
-  const rows = d.rows.map((m) => ({ ...m, host: rep.name, camp: m.campaign, key: ldnKey(m.startTime || m.bookedAt) }));
+  const rows = d.rows.map((m) => ({ ...m, host: m.host || rep.name, camp: m.campaign, key: ldnKey(m.startTime || m.bookedAt) }));
   const counts = {}; rows.forEach((r) => { counts[r.camp] = (counts[r.camp] || 0) + 1; });
   const order = Object.keys(counts).sort((a, b) => counts[b] - counts[a]), labels = Object.fromEntries(order.map((k) => [k, k]));
   const legend = `<div class="gov-legend">${order.map((k, i) => `<span><span class="gov-dot c${i % GOV_SLOTS + 1}"></span>${esc(k)} <b>${counts[k]}</b></span>`).join("")}</div>`;

@@ -3986,14 +3986,15 @@ async function repMeetings(url, env) {
     const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
     const owner = url.searchParams.get("owner") || "", from = url.searchParams.get("from"), to = url.searchParams.get("to");
     const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
-    if (!/^\d+$/.test(owner) || !isDay(from) || !isDay(to)) return json({ error: "owner, from and to (YYYY-MM-DD) are required" }, 400);
+    if (!/^\d+(,\d+)*$/.test(owner) || !isDay(from) || !isDay(to)) return json({ error: "owner, from and to (YYYY-MM-DD) are required" }, 400);
+    const ownerIds = owner.split(",").slice(0, 10); // several = Sales Overview pipeline page (all ICs)
     const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
     const meetings = []; let after, pages = 0;
     do {
       const j = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
-        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner },
+        filterGroups: [{ filters: [ownerIds.length > 1 ? { propertyName: "hubspot_owner_id", operator: "IN", values: ownerIds } : { propertyName: "hubspot_owner_id", operator: "EQ", value: owner },
           { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
-        properties: ["hs_meeting_title", "hs_meeting_start_time", "hs_createdate", "hs_meeting_outcome", "hs_meeting_source", "hs_created_by_user_id"],
+        properties: ["hs_meeting_title", "hs_meeting_start_time", "hs_createdate", "hs_meeting_outcome", "hs_meeting_source", "hs_created_by_user_id", "hubspot_owner_id"],
         sorts: [{ propertyName: "hs_meeting_start_time", direction: "ASCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
       meetings.push(...(j.results || []));
       after = j.paging && j.paging.next && j.paging.next.after;
@@ -4003,8 +4004,8 @@ async function repMeetings(url, env) {
     const contacts = await batchRead(API, H, "contacts", cids, ["firstname", "lastname", "email", "power_dialler__active_task"]);
     let c2d = {}, deals = {}, stageInfo = { pipelines: {}, stages: {} };
     try { c2d = await batchAssociations(API, H, "contacts", "deals", cids); deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())], ["dealname", "dealstage", "pipeline", "createdate", "closedate"]); stageInfo = await dealStageInfo(API, H); } catch (_) {}
-    const users = {};
-    try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) if (o.userId) users[String(o.userId)] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
+    const users = {}, ownerNames = {};
+    try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) { const n = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; ownerNames[o.id] = n; if (o.userId) users[String(o.userId)] = n; } } catch (_) {}
     const now = Date.now();
     const rows = [];
     for (const m of meetings) {
@@ -4022,7 +4023,7 @@ async function repMeetings(url, env) {
       else if (v) { result = v[0]; tone = v[1]; }
       const self = p.hs_meeting_source === "MEETINGS_PUBLIC";
       rows.push({ id: m.id, contactId: cid || null, name: [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || "(no contact)", title: p.hs_meeting_title || "",
-        startTime: p.hs_meeting_start_time, bookedAt: p.hs_createdate, status, result, tone, selfBooked: self,
+        startTime: p.hs_meeting_start_time, bookedAt: p.hs_createdate, status, result, tone, selfBooked: self, host: ownerNames[p.hubspot_owner_id] || "",
         bookedBy: self ? "" : users[String(p.hs_created_by_user_id || "")] || "",
         campaign: String(c.power_dialler__active_task || "").replace(/\s+/g, " ").trim().replace(/^Call \| /, "") || "No call campaign" });
     }
@@ -4081,7 +4082,7 @@ const PIPELINE_COHORTS = { "rra-cantonese-webinar": ["24980", "24979"] };
 const PIPELINE_IC_HOSTS = ["78571230", "1297173186", "76256251", "29178925"]; // Ryan, Chey, Asya, Yoana (REPS group IC)
 async function pipelineOverview(url, env) {
   const days = Math.min(60, Math.max(1, Number(url.searchParams.get("days")) || 14));
-  const cacheKey = new Request(`https://cache.local/pipeline-overview/v1/${days}`);
+  const cacheKey = new Request(`https://cache.local/pipeline-overview/v2/${days}`);
   if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
   try {
     const API = "https://api.hubapi.com";
@@ -4141,7 +4142,8 @@ async function pipelineOverview(url, env) {
         campaign: campaignFor(cid, p.hs_createdate) }; });
     const used = new Set([...deals, ...mtgs].map((r) => r.campaign));
     const campaigns = Object.fromEntries([...used].map((k) => [k, k === "other" ? "Other / inbound" : projLabel[k] || k]));
-    const body = JSON.stringify({ generatedAt: new Date().toISOString(), days, deals, meetings: mtgs, campaigns, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
+    const stageList = Object.values(stages).sort((a, b) => a.order - b.order).map((st) => st.label).filter((l) => !/closed/i.test(l));
+    const body = JSON.stringify({ generatedAt: new Date().toISOString(), days, deals, meetings: mtgs, campaigns, stages: stageList, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
     try { await caches.default.put(cacheKey, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch (_) {}
     return new Response(body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
