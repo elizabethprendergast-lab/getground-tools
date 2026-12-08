@@ -2389,12 +2389,12 @@ function lqOffPlannerHtml() {
   const people = REPS.filter((r) => ["SDR", "IC", "PC"].includes(r.group));
   const sel = people.find((p) => p.ownerId === lq.offPerson) || people[0];
   const m1 = lq.offMonth || keyM1(today), mEnd = keyMEnd(m1);
-  const days = (cal && cal.people && cal.people[sel.ownerId]) || {};
-  const manual = (cal && cal.manual && cal.manual[sel.ownerId]) || {};
+  const days = (cal && cal.manual && cal.manual[sel.ownerId]) || {};
+  const manual = days;
   const cells = []; for (let i = 0; i < keyDow(m1); i++) cells.push(`<span class="dop-day pad"></span>`);
   for (let d = m1; d <= mEnd; d = keyAdd(d, 1)) { const f = days[d] || 0, we = keyDow(d) > 4;
     cells.push(`<button class="dop-day${f === 1 ? " off" : f === 0.5 ? " half" : ""}${we ? " we" : ""}${d === today ? " today" : ""}" data-dop-day="${d}"${we ? " disabled" : ""} title="${esc(keyFmt(d, { weekday: "long", day: "numeric", month: "short" }))}: ${f === 1 ? "off" : f === 0.5 ? "half day off" : "working"}${manual[d] === undefined && f ? " (from Google Calendar)" : ""}">${Number(d.slice(8))}${f === 0.5 ? "<i>½</i>" : ""}</button>`); }
-  const upcoming = people.map((p) => { const ds = Object.entries((cal && cal.people && cal.people[p.ownerId]) || {}).filter(([d, f]) => f && d >= today).sort();
+  const upcoming = people.map((p) => { const ds = Object.entries((cal && cal.manual && cal.manual[p.ownerId]) || {}).filter(([d, f]) => f && d >= today).sort();
     return ds.length ? `<div class="dop-up"><b>${esc(p.name)}</b> ${ds.slice(0, 12).map(([d, f]) => `<span class="lqp-off">${esc(keyFmt(d, { day: "numeric", month: "short" }))}${f < 1 ? " ½" : ""}</span>`).join(" ")}${ds.length > 12 ? ` +${ds.length - 12}` : ""}</div>` : ""; }).join("");
   return `<details class="dop" id="dop"${lq.offOpen ? " open" : ""}><summary><b>Days off</b> <span class="sub">log who's off — click a day: off → half day → working. Saved for everyone.</span></summary>
     <div class="dop-body"><div class="dop-left">
@@ -2410,7 +2410,7 @@ document.addEventListener("click", (e) => {
   const mb = e.target.closest("[data-dop-month]"); if (mb) { e.preventDefault(); lq.offMonth = mb.dataset.dopMonth; lqSave(); render(); return; }
   const b = e.target.closest("[data-dop-day]"); if (!b || b.disabled) return; e.preventDefault();
   const people = REPS.filter((r) => ["SDR", "IC", "PC"].includes(r.group)), sel = people.find((p) => p.ownerId === lq.offPerson) || people[0];
-  const d = b.dataset.dopDay, cur = ((lqCal && lqCal.people && lqCal.people[sel.ownerId]) || {})[d] || 0, next = cur === 0 ? 1 : cur === 1 ? 0.5 : 0;
+  const d = b.dataset.dopDay, cur = Number(((lqCal && lqCal.manual && lqCal.manual[sel.ownerId]) || {})[d]) || 0, next = cur === 0 ? 1 : cur === 1 ? 0.5 : 0;
   if (!lqCal || lqCal.error) lqCal = { connected: true, people: {}, manual: {} };
   lqCal.connected = true; (lqCal.people[sel.ownerId] ||= {})[d] = next; ((lqCal.manual ||= {})[sel.ownerId] ||= {})[d] = next; if (!next) delete lqCal.people[sel.ownerId][d];
   render();
@@ -2427,7 +2427,7 @@ function lqV2Html(stats, rows) {
   const NAME = { ic: "Investment Consultants", pc: "Property Consultants", sdr: "SDRs" };
   const pills = `<div class="lqv2-filter"><div class="gov-pills">${LQV2_RANGES.map(([k, l]) => `<button class="gov-pill${rk === k ? " on" : ""}" data-lqv2-range="${k}">${l}</button>`).join("")}</div>
     <div class="ao-dates"><label>From<input type="date" data-lqv2-from value="${from}"></label><label>To<input type="date" data-lqv2-to value="${to}"></label></div></div>`;
-  const calNote = cal === undefined ? "" : `<p class="sub">Who's off comes from the Days off planner above${cal && cal.calendar ? " (and Google Calendar)" : ""}; anyone not logged counts as working.</p>`;
+  const calNote = cal === undefined ? "" : `<p class="sub">Who's off comes only from the Days off planner above; anyone not logged there counts as working.</p>`;
   const block = (r) => {
     const team = r.team, people = r.people;
     const SDR = team === "sdr";
@@ -2446,7 +2446,8 @@ function lqV2Html(stats, rows) {
     const sp = lqTeamSpendByDay(stats, team === "ic" ? ["platform"] : team === "pc" ? ["property"] : ["platform", "property"], from, to);
     if (dl === undefined || sp === null) return `<section class="lqv2-team"><h3>${NAME[team]}</h3><p class="sub">Loading ${esc(keyFmt(from, { day: "numeric", month: "short" }))} – ${esc(keyFmt(to, { day: "numeric", month: "short" }))}…</p></section>`;
     if (!dl || dl.error) return `<section class="lqv2-team"><h3>${NAME[team]}</h3><p class="sub warn-t">Couldn't load calendars: ${esc((dl && dl.error) || "")}</p></section>`;
-    const offOf = (p, d) => r.offKeys.includes(p.key) ? 1 : cal && cal.people && cal.people[p.ownerId] ? cal.people[p.ownerId][d] || 0 : 0;
+    // Only the Days off planner counts here (Adam, 8 Dec) — not the Liquidity tab's "Who's on" ticks or any calendar feed.
+    const offOf = (p, d) => { const v = cal && cal.manual && cal.manual[p.ownerId] ? cal.manual[p.ownerId][d] : 0; return Number(v) || 0; };
     const pts = days.map((d) => {
       const offs = people.map((p) => ({ p, f: offOf(p, d) })).filter((x) => x.f);
       const on = people.length - offs.reduce((n, x) => n + x.f, 0), cap = on * r.perHead;
