@@ -1105,6 +1105,7 @@ export default {
     if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
     if (url.pathname === "/api/rep-deals") return repDeals(url, env);
     if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
+    if (url.pathname === "/api/hot-dismiss") return hotDismiss(request, url, env);
     if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
     if (url.pathname === "/api/chatgpt-ltd") return chatgptLtdReport(url, env, ctx);
@@ -4083,6 +4084,24 @@ const aircallClean = (t) => String(t || "")
   .replace(/\b(?:Outbound|Inbound)\s+(?:answered|unanswered|missed)\s+call\s+on\s+.*?\s+(?:made|answered)\s+by\s+[A-Za-z'’ -]+?(?=\s+-\s+|$)/gi, " ")
   .replace(/\bVoicemail on [A-Za-z'’ -]+/gi, " ").replace(/-?\s*Call back\s+[^+\d]*\+?\d[\d ]{6,}/gi, " ")
   .replace(/\(Voicemail\)|Call ID:\s*\d+|Recording:?\s*\S+|https?:\/\/\S+/gi, " ").replace(/\+?\d[\d ]{9,}\d/g, " ").replace(/\(\s*Call Summary:\s*/gi, "").replace(/^[\s-–—|]+|[\s-–—|]+$/g, "").replace(/\s{2,}/g, " ").trim();
+// Kill a hot lead (Adam, 8 Dec), shared for everyone, per IC / PC, in SPEND_KV "hot-dismiss:<owner>".
+// Snooze reasons hide it until a newer signal arrives; permanent ones hide it for good. POST {owner, contactId,
+// reason} to add, {owner, contactId, undo: true} to remove.
+const HOT_REASONS = { called: { label: "Already called", snooze: true }, booked: { label: "Booked / in hand", snooze: true }, notint: { label: "Not interested", snooze: false }, dead: { label: "Dead / not a fit", snooze: false } };
+async function hotDismiss(request, url, env) {
+  if (!env.SPEND_KV) return json({ error: "SPEND_KV not bound" }, 500);
+  if (request.method === "GET") { const owner = url.searchParams.get("owner") || ""; if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
+    return json((await env.SPEND_KV.get(`hot-dismiss:${owner}`, "json")) || {}); }
+  if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
+  let b; try { b = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const owner = String(b.owner || ""), cid = String(b.contactId || "");
+  if (!/^\d+$/.test(owner) || !/^\d+$/.test(cid)) return json({ error: "owner and contactId required" }, 400);
+  const key = `hot-dismiss:${owner}`, map = (await env.SPEND_KV.get(key, "json")) || {};
+  if (b.undo) delete map[cid];
+  else { if (!HOT_REASONS[b.reason]) return json({ error: "bad reason" }, 400); map[cid] = { reason: b.reason, at: new Date().toISOString(), name: String(b.name || "").slice(0, 80) }; }
+  await env.SPEND_KV.put(key, JSON.stringify(map));
+  return json({ ok: true, hidden: Object.keys(map).length });
+}
 async function repHotLeads(url, env) {
   try {
     const API = "https://api.hubapi.com";
@@ -4145,8 +4164,14 @@ async function repHotLeads(url, env) {
     // Drop anyone already in their pipeline (open deal they own) or closed won.
     let c2d = {}, deals = {};
     try { c2d = await batchAssociations(API, H, "contacts", "deals", ids); deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())].slice(0, 500), ["pipeline", "hubspot_owner_id", "hs_is_closed", "hs_is_closed_won", "dealstage"]); } catch (_) {}
+    const killed = env.SPEND_KV ? (await env.SPEND_KV.get(`hot-dismiss:${owner}`, "json")) || {} : {};
+    const hidden = [];
     const rows = [];
     for (const c of cands) {
+      const kd = killed[c.cid];
+      if (kd) { const r = HOT_REASONS[kd.reason] || {};
+        // Permanent → always hidden; snoozed → hidden unless there's a signal newer than the kill.
+        if (!r.snooze || c.last.ts <= Date.parse(kd.at)) { hidden.push({ contactId: c.cid, name: kd.name || "", reason: r.label || kd.reason, at: kd.at }); continue; } }
       const ds = (c2d[c.cid] || []).map((d) => deals[d]).filter(Boolean);
       if (ds.some((d) => d.pipeline === PIPE && String(d.hs_is_closed) !== "true" && String(d.hubspot_owner_id) === owner)) continue; // in Active deals already
       if (ds.some((d) => String(d.hs_is_closed_won) === "true")) continue;
@@ -4161,11 +4186,14 @@ async function repHotLeads(url, env) {
       why.push(booked ? `next step booked ${new Date(next).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "no next step booked");
       if (lastC) why.push(`last contacted ${Math.round((now - lastC) / 864e5)}d ago`);
       const snip = c.xs.find((x) => x.text && x.text.length > 12 && x.type !== "meetings");
+      if (kd) why.unshift(`new since marked “${(HOT_REASONS[kd.reason] || {}).label || kd.reason}” on ${new Date(kd.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`);
       rows.push({ contactId: c.cid, name: [k.firstname, k.lastname].filter(Boolean).join(" ") || k.email || `Contact ${c.cid}`, score, heat: score >= 7 ? "Hot" : score >= 5 ? "Warm" : "Worth a look",
         why, snippet: snip ? snip.text.slice(0, 220) : "", lastSignal: new Date(c.last.ts).toISOString(), nextStep: booked ? new Date(next).toISOString() : null });
     }
     rows.sort((a, b) => b.score - a.score || b.lastSignal.localeCompare(a.lastSignal));
-    return json({ owner, days, scanned: { calls: calls.length, notes: notes.length, meetings: mtgs.length }, rows: rows.slice(0, 40) });
+    // Killed leads no longer in the candidates still show in "Hidden" so they can be undone.
+    for (const [cid, kd] of Object.entries(killed)) if (!hidden.some((h) => h.contactId === cid) && !rows.some((r) => r.contactId === cid)) hidden.push({ contactId: cid, name: kd.name || "", reason: (HOT_REASONS[kd.reason] || {}).label || kd.reason, at: kd.at });
+    return json({ owner, days, scanned: { calls: calls.length, notes: notes.length, meetings: mtgs.length }, rows: rows.slice(0, 40), hidden });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }

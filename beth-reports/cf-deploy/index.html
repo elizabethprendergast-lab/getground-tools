@@ -559,6 +559,7 @@
   .rep-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .rep-camp-dd { min-width: 320px; max-width: 100%; font-weight: 500; }
   .hot-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
   .hot-badge.h-hot { background: var(--camp-8); color: #fff; } .hot-badge.h-warm { background: var(--camp-4); color: #3a2a00; } .hot-badge.h-look { background: var(--gridline); color: var(--text-secondary); }
+  .hot-kill { font-size: 12px; padding: 4px 6px; }
   .hot-snip { margin-top: 4px; font-size: 12px; color: var(--text-muted); line-height: 1.4; }
   .rep-hot-table td { vertical-align: top; } .rep-hot-table td a { color: var(--text-primary); }
   .rep-funnel-x { display: flex; gap: 6px; margin: 12px 0 4px; overflow-x: auto; padding-bottom: 4px; }
@@ -3213,16 +3214,28 @@ function repHotRender(rep) {
   const head = `<section class="card rep-card"><h2>Hot leads — worth a follow-up</h2><p class="sub">People ${esc(rep.label)} has met in the last 60 days (meetings that happened), picked on what's happened since their latest meeting: the meeting outcome (Positive / Follow up / no-show to rebook / nothing logged), then ${esc(rep.label)}'s calls since (Positive / Progress to deal / Thinking about it / Ring back later) and notes that sound keen. Left out: anyone whose latest call or note was negative, anyone already in ${esc(rep.label)}'s ${rep.group === "IC" ? "Plans" : "New Build"} deals, and closed won.</p>`;
   if (d === undefined) { el.innerHTML = head + `<p class="sub">Reading calls, notes and meetings…</p></section>`; return; }
   if (!d || d.error) { el.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; return; }
-  if (!d.rows.length) { el.innerHTML = head + `<div class="empty-state">Nobody stands out right now.</div></section>`; return; }
+  const hid = d.hidden || [];
+  const hiddenHtml = hid.length ? `<details class="rep-mtg-list"><summary><b>Hidden (${hid.length})</b> <span class="sub">killed leads · "Already called" and "Booked" come back if something new happens</span></summary>
+    <table class="mtg-table"><tbody>${hid.map((h) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(h.contactId)}" target="_blank" rel="noopener">${esc(h.name || "Contact " + h.contactId)}</a></td><td>${esc(h.reason)}</td><td class="nowrap">${new Date(h.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td><td><button class="gov-pill" data-hot-undo="${esc(h.contactId)}">Undo</button></td></tr>`).join("")}</tbody></table></details>` : "";
+  const wire = () => {
+    const post = (body) => fetch("/api/hot-dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: rep.ownerId, ...body }) })
+      .then((r) => r.json()).catch((e) => ({ error: String(e) })).then((res) => { if (res && res.error) alert("Couldn't save: " + res.error); delete repHotData[u]; repHotRender(rep); });
+    el.querySelectorAll("[data-hot-kill]").forEach((sel) => sel.addEventListener("change", () => { if (!sel.value) return; sel.closest("tr").style.opacity = ".35"; post({ contactId: sel.dataset.hotKill, name: sel.dataset.hotName, reason: sel.value }); }));
+    el.querySelectorAll("[data-hot-undo]").forEach((b) => b.addEventListener("click", () => { b.disabled = true; post({ contactId: b.dataset.hotUndo, undo: true }); }));
+  };
+  if (!d.rows.length) { el.innerHTML = head + `<div class="empty-state">Nobody stands out right now.</div>${hiddenHtml}</section>`; wire(); return; }
   const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const shown = repHotAll ? d.rows : d.rows.slice(0, 12);
-  el.innerHTML = head + `<div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-hot-table"><thead><tr><th></th><th>Lead</th><th>Why follow up</th><th>Last signal</th><th>Next step</th></tr></thead><tbody>
+  el.innerHTML = head + `<div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-hot-table"><thead><tr><th></th><th>Lead</th><th>Why follow up</th><th>Last signal</th><th>Next step</th><th></th></tr></thead><tbody>
     ${shown.map((r) => `<tr><td><span class="hot-badge h-${r.heat === "Hot" ? "hot" : r.heat === "Warm" ? "warm" : "look"}">${esc(r.heat)}</span></td>
       <td class="nowrap"><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(r.contactId)}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
       <td><div>${r.why.map(esc).join(" · ")}</div>${r.snippet ? `<div class="hot-snip">“${esc(r.snippet)}”</div>` : ""}</td>
-      <td class="nowrap">${day(r.lastSignal)}</td><td class="nowrap">${r.nextStep ? day(r.nextStep) : `<span class="warn-t">none</span>`}</td></tr>`).join("")}
-    </tbody></table></div>${d.rows.length > 12 ? `<button class="gov-pill" id="rep-hot-more" style="margin-top:10px">${repHotAll ? "Show top 12" : `Show all ${d.rows.length}`}</button>` : ""}</section>`;
+      <td class="nowrap">${day(r.lastSignal)}</td><td class="nowrap">${r.nextStep ? day(r.nextStep) : `<span class="warn-t">none</span>`}</td>
+      <td class="nowrap"><select class="lq-in hot-kill" data-hot-kill="${esc(r.contactId)}" data-hot-name="${esc(r.name)}" title="Kill this lead"><option value="">Kill…</option><option value="called">Already called</option><option value="booked">Booked / in hand</option><option value="notint">Not interested</option><option value="dead">Dead / not a fit</option></select></td></tr>`).join("")}
+    </tbody></table></div>${d.rows.length > 12 ? `<button class="gov-pill" id="rep-hot-more" style="margin-top:10px">${repHotAll ? "Show top 12" : `Show all ${d.rows.length}`}</button>` : ""}
+    ${hiddenHtml}</section>`;
   const b = document.getElementById("rep-hot-more"); if (b) b.addEventListener("click", () => { repHotAll = !repHotAll; repHotRender(rep); });
+  wire();
 }
 const repMtgData = {}; // url -> payload (undefined = loading)
 let repMtgOpen = false; // meeting list open/closed, kept across redraws
