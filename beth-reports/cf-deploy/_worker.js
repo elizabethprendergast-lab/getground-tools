@@ -3979,22 +3979,23 @@ async function consultantLoad(url, env) {
     if (!owners.length || !/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) return json({ error: "owners, from and to (YYYY-MM-DD) are required" }, 400);
     const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
     const day = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
-    const days = {}; let after, pages = 0, cancelled = 0;
+    const days = {}, self = {}; let after, pages = 0, cancelled = 0;
     do {
       const j = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
         filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "IN", values: owners },
           { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
-        properties: ["hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome"], limit: 200, ...(after ? { after } : {}) }) });
+        properties: ["hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome", "hs_meeting_source"], limit: 200, ...(after ? { after } : {}) }) });
       for (const m of j.results || []) {
         const p = m.properties || {}, oc = (p.hs_meeting_outcome || "").toUpperCase();
         if (oc === "CANCELED" || oc === "CANCELLED") { cancelled++; continue; }
         const d = day(p.hs_meeting_start_time);
         if (d < from || d > to) continue;
         const o = (days[d] ||= {}); o[p.hubspot_owner_id] = (o[p.hubspot_owner_id] || 0) + 1;
+        if (p.hs_meeting_source === "MEETINGS_PUBLIC") self[d] = (self[d] || 0) + 1; // self-booked through a booking link
       }
       after = j.paging && j.paging.next && j.paging.next.after;
     } while (after && ++pages < 30);
-    return json({ from, to, owners, days, cancelled, truncated: !!after });
+    return json({ from, to, owners, days, self, cancelled, truncated: !!after });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }
