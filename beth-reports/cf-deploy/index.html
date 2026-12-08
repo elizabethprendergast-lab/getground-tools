@@ -559,7 +559,16 @@
   .rep-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .rep-camp-dd { min-width: 320px; max-width: 100%; font-weight: 500; }
   .hot-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
   .hot-badge.h-hot { background: var(--camp-8); color: #fff; } .hot-badge.h-warm { background: var(--camp-4); color: #3a2a00; } .hot-badge.h-look { background: var(--gridline); color: var(--text-secondary); }
-  .hot-kill { font-size: 12px; padding: 4px 6px; }
+  .hot-kill-cell { position: relative; width: 36px; text-align: right; }
+  .hot-x { width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-muted); font-size: 13px; line-height: 1; cursor: pointer; }
+  .hot-x:hover { color: var(--camp-8); border-color: var(--camp-8); background: color-mix(in srgb, var(--camp-8) 8%, var(--surface-1)); }
+  .hot-pop { position: absolute; right: 0; top: 34px; z-index: 20; width: 230px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); box-shadow: 0 10px 30px rgba(0,0,0,.14); display: grid; gap: 4px; text-align: left; }
+  .hot-pop[hidden] { display: none; }
+  .hot-pop-t { font-size: 12px; font-weight: 700; color: var(--text-secondary); padding: 2px 6px 4px; }
+  .hot-opt { display: grid; gap: 1px; padding: 7px 9px; border: 0; border-radius: 8px; background: none; font: inherit; text-align: left; color: var(--text-primary); cursor: pointer; }
+  .hot-opt:hover { background: var(--gridline); } .hot-opt b { font-size: 13px; } .hot-opt span { font-size: 11px; color: var(--text-muted); }
+  .hot-cancel { margin-top: 2px; padding: 6px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+  tr.hot-gone { opacity: .3; transition: opacity .2s; }
   .hot-snip { margin-top: 4px; font-size: 12px; color: var(--text-muted); line-height: 1.4; }
   .rep-hot-table td { vertical-align: top; } .rep-hot-table td a { color: var(--text-primary); }
   .rep-funnel-x { display: flex; gap: 6px; margin: 12px 0 4px; overflow-x: auto; padding-bottom: 4px; }
@@ -3220,7 +3229,11 @@ function repHotRender(rep) {
   const wire = () => {
     const post = (body) => fetch("/api/hot-dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: rep.ownerId, ...body }) })
       .then((r) => r.json()).catch((e) => ({ error: String(e) })).then((res) => { if (res && res.error) alert("Couldn't save: " + res.error); delete repHotData[u]; repHotRender(rep); });
-    el.querySelectorAll("[data-hot-kill]").forEach((sel) => sel.addEventListener("change", () => { if (!sel.value) return; sel.closest("tr").style.opacity = ".35"; post({ contactId: sel.dataset.hotKill, name: sel.dataset.hotName, reason: sel.value }); }));
+    const closeAll = () => el.querySelectorAll("[data-hot-pop]").forEach((p) => { p.hidden = true; });
+    el.querySelectorAll("[data-hot-open]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const p = el.querySelector(`[data-hot-pop="${b.dataset.hotOpen}"]`); const was = p.hidden; closeAll(); p.hidden = !was; }));
+    el.querySelectorAll("[data-hot-close]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); closeAll(); }));
+    el.querySelectorAll("[data-hot-kill]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const tr = b.closest("tr"); tr.classList.add("hot-gone"); closeAll(); post({ contactId: b.dataset.hotKill, name: b.dataset.hotName, reason: b.dataset.reason }); }));
+    if (!repHotRender.docWired) { repHotRender.docWired = true; document.addEventListener("click", (e) => { if (!e.target.closest(".hot-kill-cell")) document.querySelectorAll("[data-hot-pop]").forEach((p) => { p.hidden = true; }); }); }
     el.querySelectorAll("[data-hot-undo]").forEach((b) => b.addEventListener("click", () => { b.disabled = true; post({ contactId: b.dataset.hotUndo, undo: true }); }));
   };
   if (!d.rows.length) { el.innerHTML = head + `<div class="empty-state">Nobody stands out right now.</div>${hiddenHtml}</section>`; wire(); return; }
@@ -3231,7 +3244,10 @@ function repHotRender(rep) {
       <td class="nowrap"><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(r.contactId)}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
       <td><div>${r.why.map(esc).join(" · ")}</div>${r.snippet ? `<div class="hot-snip">“${esc(r.snippet)}”</div>` : ""}</td>
       <td class="nowrap">${day(r.lastSignal)}</td><td class="nowrap">${r.nextStep ? day(r.nextStep) : `<span class="warn-t">none</span>`}</td>
-      <td class="nowrap"><select class="lq-in hot-kill" data-hot-kill="${esc(r.contactId)}" data-hot-name="${esc(r.name)}" title="Kill this lead"><option value="">Kill…</option><option value="called">Already called</option><option value="booked">Booked / in hand</option><option value="notint">Not interested</option><option value="dead">Dead / not a fit</option></select></td></tr>`).join("")}
+      <td class="hot-kill-cell"><button class="hot-x" data-hot-open="${esc(r.contactId)}" title="Kill this lead" aria-label="Kill ${esc(r.name)}">✕</button>
+        <div class="hot-pop" data-hot-pop="${esc(r.contactId)}" hidden><div class="hot-pop-t">Kill ${esc(r.name.split(" ")[0])}?</div>
+          ${[["called", "Already called", "back if something new happens"], ["booked", "Booked / in hand", "back if something new happens"], ["notint", "Not interested", "hidden for good"], ["dead", "Dead / not a fit", "hidden for good"]].map(([k, l, sub]) => `<button class="hot-opt" data-hot-kill="${esc(r.contactId)}" data-hot-name="${esc(r.name)}" data-reason="${k}"><b>${l}</b><span>${sub}</span></button>`).join("")}
+          <button class="hot-cancel" data-hot-close>Cancel</button></div></td></tr>`).join("")}
     </tbody></table></div>${d.rows.length > 12 ? `<button class="gov-pill" id="rep-hot-more" style="margin-top:10px">${repHotAll ? "Show top 12" : `Show all ${d.rows.length}`}</button>` : ""}
     ${hiddenHtml}</section>`;
   const b = document.getElementById("rep-hot-more"); if (b) b.addEventListener("click", () => { repHotAll = !repHotAll; repHotRender(rep); });
