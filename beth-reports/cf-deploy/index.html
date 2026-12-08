@@ -598,6 +598,8 @@
   .rep-mtg-list { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
   .rep-mtg-list > summary { cursor: pointer; font-size: 15px; padding: 6px 0; list-style-position: inside; }
   .rep-mtg-list > summary .sub { font-weight: 400; margin-left: 6px; }
+  .lqv2-month { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 3; } .lqv2-mname { font-weight: 700; fill: var(--text-secondary); }
+  .lqv2-filter { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px 16px; margin: 6px 0 10px; }
   .lqv2-team { margin-top: 22px; } .lqv2-team h3 { margin: 0 0 10px; font-size: 17px; }
   .lqv2-cap { fill: none; stroke: var(--text-primary); stroke-width: 2; } .lqv2-tgt { fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
   .lqv2-need { fill: none; stroke: var(--camp-2); stroke-width: 2; } .lqv2-needdot { fill: var(--camp-2); stroke: var(--surface-1); stroke-width: 1.5; }
@@ -2339,11 +2341,17 @@ function lqCalFetch() {
 // from Google Calendar), and ad spend that day (Meta + Google, matched to the team's campaigns) against the spend
 // needed to fill the team to the target: (target × capacity − meetings) ÷ rate × cost per new ad lead. For days
 // still ahead, "meetings" = today's average (bookings for those days aren't all in yet).
-const LQV2_RANGES = [["lastmonth", "Last month"], ["thismonth", "This month"], ["next2", "Next 2 weeks"]];
+// Date filter (Adam, 8 Dec): the usual presets + custom; the charts are always one bar per working day.
+const LQV2_RANGES = [["thisweek", "This week"], ["lastweek", "Last week"], ["thismonth", "This month"], ["lastmonth", "Last month"], ["nextmonth", "Next month"], ["next2", "Next 2 weeks"], ["last3", "Last 3 months"], ["custom", "Custom"]];
 function lqV2Range() {
-  const t = ldnKey(Date.now()), r = lq.v2Range || "thismonth";
+  const t = ldnKey(Date.now()), r = lq.v2Range || "thismonth", mon = keyMon(t);
+  if (r === "thisweek") return [mon, keyAdd(mon, 4), r];
+  if (r === "lastweek") return [keyAdd(mon, -7), keyAdd(mon, -3), r];
   if (r === "lastmonth") { const end = keyAdd(keyM1(t), -1); return [keyM1(end), end, r]; }
+  if (r === "nextmonth") { const m1 = keyAdd(keyMEnd(keyM1(t)), 1); return [m1, keyMEnd(m1), r]; }
   if (r === "next2") { const d = []; for (let k = keyAdd(t, 1); d.length < 10; k = keyAdd(k, 1)) if (isWork(k)) d.push(k); return [d[0], d[d.length - 1], r]; }
+  if (r === "last3") return [keyM1(keyAdd(keyM1(keyAdd(keyM1(t), -1)), -1)), t, r]; // 1st of the month two months back → today
+  if (r === "custom") { const a = lq.v2From || keyM1(t), b = lq.v2To || keyMEnd(keyM1(t)); return a <= b ? [a, b, r] : [b, a, r]; }
   return [keyM1(t), keyMEnd(keyM1(t)), r];
 }
 function lqTeamSpendByDay(stats, grps, from, to) {
@@ -2365,7 +2373,8 @@ function lqV2Html(stats, rows) {
   const mk = (v) => v == null || !isFinite(v) ? "–" : Math.abs(v) >= 10000 ? (v < 0 ? "−" : "") + "£" + Math.round(Math.abs(v) / 1000) + "k" : m0(v);
   const f1 = (v) => v == null || !isFinite(v) ? "–" : (Math.round(v * 10) / 10).toLocaleString("en-GB");
   const NAME = { ic: "Investment Consultants", pc: "Property Consultants", sdr: "SDRs" };
-  const pills = `<div class="gov-pills">${LQV2_RANGES.map(([k, l]) => `<button class="gov-pill${rk === k ? " on" : ""}" data-lqv2-range="${k}">${l}</button>`).join("")}</div>`;
+  const pills = `<div class="lqv2-filter"><div class="gov-pills">${LQV2_RANGES.map(([k, l]) => `<button class="gov-pill${rk === k ? " on" : ""}" data-lqv2-range="${k}">${l}</button>`).join("")}</div>
+    <div class="ao-dates"><label>From<input type="date" data-lqv2-from value="${from}"></label><label>To<input type="date" data-lqv2-to value="${to}"></label></div></div>`;
   const calNote = cal === undefined ? "" : !cal || cal.error || !cal.connected ? `<p class="sub warn-t">Google Calendar isn't connected yet, so capacity assumes everyone was working (except anyone unticked on the Liquidity tab).</p>`
     : `<p class="sub">Who's off from Google Calendar, updated ${esc(new Date(cal.updatedAt).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }))}.${cal.from && cal.from > from ? ` <span class="warn-t">Calendar data starts ${esc(keyFmt(cal.from, { day: "numeric", month: "short" }))}; earlier days count everyone as working.</span>` : ""}</p>`;
   const block = (r) => {
@@ -2421,7 +2430,10 @@ function lqV2Html(stats, rows) {
       if (p.booked && nn <= 23) svg += `<text x="${cx(i)}" y="${y1(p.booked) - 4}" text-anchor="middle" class="ao-tick ao-val${p.booked > p.cap ? " lq-overt" : ""}">${p.booked}</text>`;
       if (p.offs.length) svg += `<text x="${cx(i)}" y="${T + P1 + 13}" text-anchor="middle" class="ao-tick lqv2-off">${esc(p.offs.map((o) => o.p.label[0] + (o.f < 1 ? "½" : "")).join(""))} off</text>`;
       if (SDR && p.spent) svg += `<rect x="${x}" y="${y2(p.spent)}" width="${bw}" height="${y2t + P2 - y2(p.spent)}" rx="2" class="lqv2-spent"/>`;
-      if (nn <= 23 || i % 2 === 0) svg += `<text x="${cx(i)}" y="${H - 18}" text-anchor="middle" class="ao-tick ao-xl${p.d === today ? " lq-today" : ""}">${esc(keyFmt(p.d, { weekday: "narrow" }))}</text><text x="${cx(i)}" y="${H - 5}" text-anchor="middle" class="ao-tick ao-xl${p.d === today ? " lq-today" : ""}">${esc(keyFmt(p.d, { day: "numeric" }))}</text>`;
+      // Month dividers + month name when the range crosses a month; long ranges label Mondays only.
+      if (i > 0 && p.d.slice(0, 7) !== pts[i - 1].d.slice(0, 7)) svg += `<line x1="${L + slot * i}" x2="${L + slot * i}" y1="${T}" y2="${H - B}" class="lqv2-month"/>`;
+      if (i === 0 || p.d.slice(0, 7) !== pts[i - 1].d.slice(0, 7)) { const mPts = pts.filter((q) => q.d.slice(0, 7) === p.d.slice(0, 7)).length; if (pts.length > mPts || nn > 23) svg += `<text x="${L + slot * i + 4}" y="${T + 11}" class="ao-tick lqv2-mname">${esc(keyFmt(p.d, { month: "long" }))}</text>`; }
+      if (nn <= 23 || keyDow(p.d) === 0) svg += `<text x="${cx(i)}" y="${H - 18}" text-anchor="middle" class="ao-tick ao-xl${p.d === today ? " lq-today" : ""}">${esc(keyFmt(p.d, { weekday: "narrow" }))}</text><text x="${cx(i)}" y="${H - 5}" text-anchor="middle" class="ao-tick ao-xl${p.d === today ? " lq-today" : ""}">${esc(keyFmt(p.d, { day: "numeric" }))}</text>`;
       const avail = p.cap - p.booked;
       svg += `<rect x="${L + slot * i}" y="0" width="${slot}" height="${H - B}" class="ao-hit" data-tip="${esc(SDR
         ? `${keyFmt(p.d, { weekday: "long", day: "numeric", month: "short" })}${p.ahead ? " (ahead)" : ""}\nNew leads: ${p.booked}\nCapacity: ${f1(p.cap)} (${f1(p.on)} of ${people.length} on${p.offs.length ? " · off: " + p.offs.map((o) => o.p.label + (o.f < 1 ? " ½" : "")).join(", ") : ""})\nLiquidity: ${p.liq == null ? "–" : Math.round(p.liq * 100) + "%"}${p.ahead ? " at today's average" : ""}\nAd spend: ${p.spent == null ? "–" : m0(p.spent)} · needed: ${m0(p.need)}`
@@ -2444,12 +2456,15 @@ function lqV2Html(stats, rows) {
     const sdrSet = SDR ? `<div class="lq-settings" style="margin:-4px 0 10px"><label>New leads one SDR should call a day <input type="number" class="lq-in" style="width:60px" data-lq-sdrleads min="0" value="${esc(String(r.perHead))}"></label><span class="sub">Capacity = SDRs on × this. Bars = new leads that day (weekend leads on Monday).</span></div>` : "";
     return `<section class="lqv2-team"${SDR ? ' data-lq-team="sdr"' : ""}><h3>${NAME[team]}</h3>${sdrSet}${tiles}${legend}${chart}${table}</section>`;
   };
-  return `<div class="ao-page"><section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity v2</h2></div>${pills}</div>
+  return `<div class="ao-page"><section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity v2</h2></div></div>${pills}
     <p class="ao-meta"><b>${esc(keyFmt(from, { weekday: "short", day: "numeric", month: "short" }))} – ${esc(keyFmt(to, { weekday: "short", day: "numeric", month: "short" }))}</b> · working days · SDRs: new leads a day against how many they should call, plus ad spend. IC / PC: meetings in their calendars (self-booked + by a rep) against capacity (people on × 8, who's off from Google Calendar), and how much is still available. Days still ahead are shaded (booked so far). Hover a day for the numbers. Settings are on the <a href="/?section=ads&tab=liquidity">Liquidity</a> tab.</p>
     ${calNote}${["sdr", "ic", "pc"].map((k) => rows.find((x) => x.team === k)).filter(Boolean).map(block).join("")}
     <p class="ao-note">IC / PC: capacity = people on × ${lq.cap} meetings a day; available = capacity − meetings booked (self-booked + by a rep); liquidity = available ÷ capacity. SDRs: spend needed = (target × capacity − new leads) × cost per new ad lead.</p></section></div>`;
 }
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-lqv2-range]"); if (!b || adsTab() !== "liquidity2") return; e.preventDefault(); lq.v2Range = b.dataset.lqv2Range; lqSave(); render(); });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-lqv2-range]"); if (!b || adsTab() !== "liquidity2") return; e.preventDefault();
+  if (b.dataset.lqv2Range === "custom") { const [f, t] = lqV2Range(); lq.v2From = f; lq.v2To = t; } lq.v2Range = b.dataset.lqv2Range; lqSave(); render(); });
+document.addEventListener("change", (e) => { if (adsTab() !== "liquidity2" || !e.target.matches("[data-lqv2-from],[data-lqv2-to]") || !e.target.value) return;
+  const [f, t] = lqV2Range(); lq.v2Range = "custom"; lq.v2From = e.target.matches("[data-lqv2-from]") ? e.target.value : f; lq.v2To = e.target.matches("[data-lqv2-to]") ? e.target.value : t; lqSave(); render(); });
 function lqPlanHtml(rows) {
   const cal = lqCalFetch();
   const m0 = (v) => v == null || !isFinite(v) ? "–" : "£" + Math.round(Math.abs(v)).toLocaleString("en-GB");
