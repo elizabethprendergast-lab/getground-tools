@@ -3156,7 +3156,7 @@ function groupOverviewHtml(stats, grp) {
 // ---- Pipeline overview (Beth, 8 Dec): Sales Overview → "Pipeline overview" chip. Every open Plans deal and
 // every upcoming IC meeting, grouped by campaign (or by rep), split Complete / Core. One request
 // (/api/pipeline-overview, cached 10 min on the server); only loads when this page is opened.
-const isPipelineView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "reps" && q.get("view") === "pipeline"; };
+const isPipelineView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "reps" && !q.get("rep"); }; // the Sales Overview landing page itself (Beth, 8 Dec) — was a separate ?view=pipeline
 let pipeData, pipeSel = { by: "campaign", age: "90", open: {} };
 const PIPE_TYPES = ["Complete", "Core", "Type not set"];
 function pipeCampLabel(k, d) {
