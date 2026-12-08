@@ -1616,8 +1616,8 @@ function landingHtml(stats) {
   const projects = sortedByPriority(stats.projects || []);
   const panel = (sec) => {
     if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
-    if (sec.key === "liquidity") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=liquidity"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${LQ_TEAMS.map(([k, l]) => `<a class="home-row" href="/?section=liquidity&team=${k}"><span class="nm">${l}: demand vs capacity</span><span class="left">open →</span></a>`).join("")}</section>`;
-    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=meetings"><span class="nm">Meetings booked: by day, Platform / Property, rep / self-booked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "liquidity") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=liquidity"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${LQ_TEAMS.map(([k, l]) => `<a class="home-row" href="/?section=ads&tab=liquidity&team=${k}"><span class="nm">${l}: demand vs capacity</span><span class="left">open →</span></a>`).join("")}</section>`;
+    if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=meetings"><span class="nm">Meetings booked: by day, Platform / Property, rep / self-booked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=liquidity"><span class="nm">Liquidity: do IC / PC / SDRs have enough demand, leads + ad spend needed</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
     if (sec.key === "campaigns") {
@@ -1633,7 +1633,7 @@ function landingHtml(stats) {
   };
   const hero = (sec) => {
     if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
-    if (sec.key === "liquidity") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=liquidity"><div class="k">${sec.label}</div><div class="v">IC · PC</div><div class="s">demand vs capacity</div></a>`;
+    if (sec.key === "liquidity") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=liquidity"><div class="k">${sec.label}</div><div class="v">IC · PC</div><div class="s">demand vs capacity</div></a>`;
     if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
@@ -1932,10 +1932,11 @@ function groupLeadsHtml(stats, grp) {
 // in the same dates, matched to our campaigns by Meta campaign name.
 // Ads Overview is one top tab with sub-tabs Overview / Creatives / Marketing Spend (Adam, 4 Dec), like Sales Overview.
 // Old links (?section=creatives, ?section=spend) are rewritten to ?section=ads&tab=… on load.
-const ADS_TABS = [["overview", "Overview"], ["meetings", "Meetings booked"], ["creatives", "Creatives"], ["spend", "Marketing Spend"]];
+// Liquidity lives here as an Ads sub-tab (Adam, 8 Dec), was its own top tab for a day.
+const ADS_TABS = [["overview", "Overview"], ["meetings", "Meetings booked"], ["liquidity", "Liquidity"], ["creatives", "Creatives"], ["spend", "Marketing Spend"]];
 (() => { const q = new URLSearchParams(location.search), s = q.get("section");
-  if (s === "creatives" || s === "spend") { q.set("section", "ads"); q.set("tab", s); history.replaceState(null, "", "/?" + q.toString()); } })();
-const adsTab = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "ads") return null; const t = q.get("tab"); return t === "creatives" || t === "spend" || t === "meetings" ? t : "overview"; };
+  if (s === "creatives" || s === "spend" || s === "liquidity") { q.set("section", "ads"); q.set("tab", s); history.replaceState(null, "", "/?" + q.toString()); } })();
+const adsTab = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "ads") return null; const t = q.get("tab"); return t === "creatives" || t === "spend" || t === "meetings" || t === "liquidity" ? t : "overview"; };
 const adsHref = (t) => t === "overview" ? "/?section=ads" : `/?section=ads&tab=${t}`;
 const isAdsOv = () => adsTab() === "overview";
 let ao = { preset: "week", from: "", to: "", scope: "platform", sel: { platform: [], property: [] } }; // sel = picked campaigns (empty = all)
@@ -2194,8 +2195,7 @@ const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [
 // (HubSpot, cancelled left out). SDR: leads per working day vs SDRs on × leads one SDR can work (set by hand).
 // Settings and who's off are kept in this browser only.
 const LQ_TEAMS = [["sdr", "SDR"], ["ic", "IC"], ["pc", "PC"]];
-const LQ_SUBTABS = [["overview", "Liq Overview"], ...LQ_TEAMS];
-const lqTeam = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "liquidity") return null; const t = q.get("team"); return t === "sdr" || t === "pc" || t === "ic" ? t : "overview"; };
+const lqTeam = () => { const q = new URLSearchParams(location.search); if (q.get("section") !== "ads" || q.get("tab") !== "liquidity") return null; const t = q.get("team"); return t === "sdr" || t === "pc" || t === "ic" ? t : "overview"; };
 const LQ_DEFAULTS = { rate: { ic: 15, pc: 8, sdr: "" }, cap: 8, sdrCap: "", low: 80, target: 90, weeks: 4, kind: "new", off: { sdr: [], ic: [], pc: [] } };
 let lq = (() => { try { const v = JSON.parse(localStorage.getItem("lq-settings") || "null"); if (v) return { ...LQ_DEFAULTS, ...v, rate: { ...LQ_DEFAULTS.rate, ...(v.rate || {}) }, off: { ...LQ_DEFAULTS.off, ...(v.off || {}) } }; } catch (_) {} return JSON.parse(JSON.stringify(LQ_DEFAULTS)); })();
 const lqSave = () => { try { localStorage.setItem("lq-settings", JSON.stringify(lq)); } catch (_) {} };
@@ -2244,7 +2244,7 @@ function lqSimpleHtml(rows) {
     const pct = Math.round(used / r.cap * 100);
     const verdict = r.st === "over" ? "has more demand than it can take" : r.st === "ok" ? "is about right" : "has spare capacity";
     return `<div class="lqs-card" data-lq-team="${r.team}">
-      <div class="lqs-h"><a href="/?section=liquidity&team=${r.team}">${NAME[r.team]}</a><span class="lq-badge ${r.stCls}">${esc(r.stLabel)}</span></div>
+      <div class="lqs-h"><a href="/?section=ads&tab=liquidity&team=${r.team}">${NAME[r.team]}</a><span class="lq-badge ${r.stCls}">${esc(r.stLabel)}</span></div>
       <p class="lqs-say">${r.on} ${SDR ? "SDRs" : "people"} can ${SDR ? "book" : "take"} <b>${r.cap} meetings a day</b>${SDR ? "" : ` and get about <b>${Math.round(used)} booked</b>`}. The team ${verdict}: about <b>${pct}% full</b>.</p>
       <div class="lqs-bar" title="${esc(SDR ? `${Math.round(repM * 10) / 10} meetings a day to book · capacity ${r.cap}` : `${Math.round(selfM * 10) / 10} self-booked + ${Math.round(repM * 10) / 10} booked by reps a day · capacity ${r.cap}`)}">
         ${selfM ? `<i class="lq-self" style="width:${w(selfM)}%"></i>` : ""}<i class="${SDR ? "lqs-new " + r.stCls : "lq-rep"}" style="width:${w(repM)}%"></i>
@@ -2254,7 +2254,7 @@ function lqSimpleHtml(rows) {
         <div><div class="lqs-l">New leads a day</div><div class="lqs-v">${n0(r.avgLeads)} <span class="lqs-arrow">→</span> <b>${n0(r.needLeads)}</b></div><div class="lqs-s">now → needed</div></div>
         <div><div class="lqs-l">Ad spend a day</div><div class="lqs-v">${m0(r.spendDay)} <span class="lqs-arrow">→</span> <b>${m0(r.needSpend)}</b></div><div class="lqs-s">now → needed · ${m0(r.cpl)} per lead</div></div>
       </div>
-      <label class="lqs-off">Who's on: ${r.on} of ${r.of} · <a href="/?section=liquidity&team=${r.team}">change</a></label></div>`;
+      <label class="lqs-off">Who's on: ${r.on} of ${r.of} · <a href="/?section=ads&tab=liquidity&team=${r.team}">change</a></label></div>`;
   };
   return `<div class="lqs-grid">${rows.map(card).join("")}</div>
     <p class="ao-note">"Needed" = what it takes to fill each team to ${lq.target}% of capacity, based on the last ${lq.weeks} weeks' conversion and cost per lead (cost per lead usually rises when spend grows fast, so step up and re-check weekly). SDR covers all leads, IC Platform and PC Property — don't add the SDR spend to IC + PC.</p>`;
@@ -2272,7 +2272,7 @@ function lqOverviewHtml(stats) {
       <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"]].map(([k, l]) => `<a href="#" class="${lq.view === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
     <p class="ao-meta">Demand (new inbound leads × lead → meeting rate) against capacity (people on × meetings a day), per working day, last ${lq.weeks} weeks — and the daily leads and ad spend to fill each team to ${lq.target}%. Click a team for its settings.</p>
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table gov-table"><thead><tr><th>Team</th><th class="num">People on</th><th class="num">Leads / day</th><th class="num">Meetings needed / day</th><th class="num">Capacity / day</th><th class="num">${"In the diary / day"}</th><th class="num">Liquidity</th><th>Status</th><th class="num">Leads / day needed</th><th class="num">Ad spend / day</th><th class="num">Now</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td class="camp"><a href="/?section=liquidity&team=${r.team}">${r.team.toUpperCase()}</a></td><td class="num">${r.on} of ${r.of}</td><td class="num">${f1(r.avgLeads)}</td><td class="num">${f1(r.avgDemand)}</td><td class="num">${r.cap || "–"}</td><td class="num">${f1(r.avgDiary)}</td><td class="num">${pc(r.liq)}</td><td>${badge(r)}</td><td class="num"><b>${f1(r.needLeads)}</b></td><td class="num"><b>${m0(r.needSpend)}</b></td><td class="num">${m0(r.spendDay)}</td></tr>`).join("")}
+    ${rows.map((r) => `<tr><td class="camp"><a href="/?section=ads&tab=liquidity&team=${r.team}">${r.team.toUpperCase()}</a></td><td class="num">${r.on} of ${r.of}</td><td class="num">${f1(r.avgLeads)}</td><td class="num">${f1(r.avgDemand)}</td><td class="num">${r.cap || "–"}</td><td class="num">${f1(r.avgDiary)}</td><td class="num">${pc(r.liq)}</td><td>${badge(r)}</td><td class="num"><b>${f1(r.needLeads)}</b></td><td class="num"><b>${m0(r.needSpend)}</b></td><td class="num">${m0(r.spendDay)}</td></tr>`).join("")}
     </tbody></table></div><p class="ao-note">SDR = all new leads (Platform + Property); IC = Platform; PC = Property. "In the diary" for SDR = meetings the SDRs booked. Ad spend for SDR covers both, so don't add it to IC + PC.</p></section>`;
   return `<div class="ao-page">${table}${LQ_TEAMS.map(([k]) => liquidityHtml(stats, k, "compact")).join("")}</div>`;
 }
@@ -2412,10 +2412,11 @@ function liquidityHtml(stats, team = lqTeam(), mode = "full") {
       <p class="ao-note">Demand = meetings booked into the ${team.toUpperCase()}s' calendars (self-booked through a link + booked by a rep), averaged over the last ${lq.weeks} weeks' working days. Over ${cap} a day = too much demand; under ${Math.round(cap * low)} = not enough.</p>`;
   const legend = `<div class="gov-legend">${SDR ? `<span><span class="gov-dot lq-ok"></span>Balanced</span><span><span class="gov-dot lq-over"></span>Too much demand</span><span><span class="gov-dot lq-under"></span>Not enough demand</span>` : ""}${SDR ? `<span><span class="gov-dot lq-diary"></span>Meetings the SDRs booked</span>` : `<span><span class="gov-dot lq-self"></span>Self-booked</span><span><span class="gov-dot lq-rep"></span>Booked by a rep</span>`}<span><span class="lq-key-cap"></span>Capacity (people on)</span><span><span class="lq-key-capall"></span>Full team</span></div>`;
   if (mode === "data") return { avgSelf, loading: loading.length > 0 || (!SDR && avgDemand == null) || (cap && spendDay == null), team, on: on.length, of: people.length, perHead, other, target, adLeads, cpl, avgLeads, avgDemand, cap, avgDiary, liq, st, stLabel: STATE[st][0], stCls: STATE[st][1], needLeads: recoReady ? needLeads : null, needSpend: recoReady ? needSpend : null, spendDay };
-  if (mode === "compact") return `<section class="card" data-lq-team="${team}"><div class="ao-top"><div class="ao-titlebox"><h2><a href="/?section=liquidity&team=${team}">${teamName}</a> <span class="lq-badge ${STATE[st][1]}">${esc(STATE[st][0])}${liq != null ? " · " + pc(liq) : ""}</span></h2></div></div>
+  if (mode === "compact") return `<section class="card" data-lq-team="${team}"><div class="ao-top"><div class="ao-titlebox"><h2><a href="/?section=ads&tab=liquidity&team=${team}">${teamName}</a> <span class="lq-badge ${STATE[st][1]}">${esc(STATE[st][0])}${liq != null ? " · " + pc(liq) : ""}</span></h2></div></div>
     ${ppl}${status}${tiles}${reco}
     <h3 class="ao-h">${SDR ? "Leads vs SDR capacity" : "Meetings booked vs capacity"} — per working day</h3>${legend}${chart}</section>`;
   return `<div class="ao-page" data-lq-team="${team}"><section class="card">
+    <p class="sub" style="margin:0 0 6px"><a href="/?section=ads&tab=liquidity">← Liquidity</a></p>
     <div class="ao-top"><div class="ao-titlebox"><h2>Liquidity — ${teamName}</h2></div></div>
     <p class="ao-meta">${SDR ? "New inbound leads (Platform + Property) per working day × the lead → SDR-booked meeting rate = meetings to book, against what the SDRs on can book." : `Meetings booked into the ${team.toUpperCase()}s' calendars per working day (self-booked + booked by a rep), against what the ${team.toUpperCase()}s on can take. The lead → meeting rate is used for the recommendation.`} Weekend leads count on Monday. Settings stay in this browser.</p>
     ${settings}${ppl}${status}${tiles}${reco}</section>
@@ -3399,8 +3400,6 @@ const SECTIONS = [
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
   // Ads Overview (4 Dec): Overview, Creatives and Marketing Spend are sub-tabs (ADS_TABS), not top tabs.
   { key: "ads", label: "Ads Overview", desc: "Ads: Platform / Property funnel and ROAS, the Meta creatives, and marketing spend by day, week or month." },
-  // Liquidity (Adam, 8 Dec): lead demand vs SDR / IC / PC capacity, per working day.
-  { key: "liquidity", label: "Liquidity", desc: "Demand vs supply: leads × conversion rate against how many meetings the IC and PC teams can take (8 a day each), and SDR workload." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -3877,9 +3876,6 @@ function renderNav(stats, activeKey) {
     sub = `<div class="acq-rows">${groupsFor(liveIn(sec), sec).map((g) => `<div class="acq-row"><a class="acq-lbl${grpOn === g.title.toLowerCase() ? " on" : ""}" href="/?section=acquisition&group=${g.title.toLowerCase()}" title="All ${esc(g.title)} meetings by week">${esc(g.title)} <span class="acq-go">Overview →</span></a><div class="sub-items">`
       + g.items.map((p) => `<a href="${projectHref(p, sec)}" class="${p.key === activeKey ? "on" : ""}">${esc(NAV_SHORT[p.key] || p.label)}</a>`).join("")
       + FORM_ONLY.filter((f) => f.grp === g.title).map((f) => `<a href="${campHref(f.key)}" class="${formTabKey() === f.key ? "on" : ""}">${esc(f.label)}</a>`).join("") + `</div></div>`).join("")}</div>`;
-  } else if (sec === "liquidity") {
-    const t = lqTeam();
-    sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Team</span><div class="sub-items">${LQ_SUBTABS.map(([k, l]) => `<a href="/?section=liquidity${k === "overview" ? "" : "&team=" + k}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
   } else if (sec === "ads") {
     const t = adsTab();
     sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Ads</span><div class="sub-items">${ADS_TABS.map(([k, l]) => `<a href="${adsHref(k)}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
@@ -4332,7 +4328,7 @@ function render() {
     main.innerHTML = initiativePageHtml(statsRes, ini);
   } else if (!key && secParam === "ads" && adsTab() === "spend") {
     main.innerHTML = spendTabHtml(statsRes);
-  } else if (!key && secParam === "liquidity") {
+  } else if (!key && secParam === "ads" && adsTab() === "liquidity") {
     main.innerHTML = liquidityHtml(statsRes);
   } else if (!key && secParam === "ads" && adsTab() === "meetings") {
     main.innerHTML = meetingsBookedHtml(statsRes);
