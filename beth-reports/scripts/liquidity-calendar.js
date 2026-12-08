@@ -6,7 +6,7 @@
 // emails leave Google. INGEST_KEY is a shared secret (Cloudflare secret CAL_INGEST_KEY) — never commit it.
 var ENDPOINT = 'https://beth-reports.pages.dev/api/calendar-ingest';
 var INGEST_KEY = 'PASTE_KEY_HERE';
-var PAST_DAYS = 28, AHEAD_DAYS = 21;
+var PAST_DAYS = 62, AHEAD_DAYS = 21; // 62 days back so Liquidity v2 can show last month
 // HubSpot owner id + work email for each SDR / IC / PC.
 var PEOPLE = [
   // { ownerId: '12345', email: 'name@getground.co.uk' },
