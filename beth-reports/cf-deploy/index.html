@@ -95,6 +95,9 @@
   .subnav .nav-closed-menu a:hover, .subnav .nav-closed-menu a.on { background: var(--accent-soft); color: var(--text-primary); }
   .calls-view #emails-slot, .calls-view #assets-slot { display: none; }
   .pick-hint { color: var(--text-muted); font-size: 14px; text-align: center; padding: 48px 0; }
+  .pipe-row { cursor: pointer; } .pipe-row:hover td { background: var(--sec-soft); } .pipe-row.on td { background: var(--sec-soft); font-weight: 600; }
+  .pipe-caret { display: inline-block; width: 12px; color: var(--text-muted); } .pipe-table td.num, .pipe-table th.num { text-align: right; } .pipe-table .muted { color: var(--text-muted); }
+  .pipe-detail > td { background: var(--surface-2, transparent); padding: 4px 8px 14px 28px; }
   .ov-hero { background: var(--surface-1); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); padding: 24px 26px; margin-bottom: 20px;
     background-image: radial-gradient(1200px 200px at 0% 0%, var(--accent-soft), transparent 60%), radial-gradient(800px 200px at 100% 0%, var(--purple-soft), transparent 60%); }
   .ov-hero h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; }
@@ -3150,6 +3153,70 @@ function groupOverviewHtml(stats, grp) {
   }
   return top + byCamp + detail;
 }
+// ---- Pipeline overview (Beth, 8 Dec): Sales Overview → "Pipeline overview" chip. Every open Plans deal and
+// every upcoming IC meeting, grouped by campaign (or by rep), split Complete / Core. One request
+// (/api/pipeline-overview, cached 10 min on the server); only loads when this page is opened.
+const isPipelineView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "reps" && q.get("view") === "pipeline"; };
+let pipeData, pipeSel = { by: "campaign", age: "90", open: {} };
+const PIPE_TYPES = ["Complete", "Core", "Type not set"];
+function pipeCampLabel(k, d) {
+  if (k === "other") return "Other / inbound";
+  const ini = INITIATIVES.find((i) => i.parts.includes(k));
+  return ini ? ini.label : NAV_SHORT[k] || (d.campaigns || {})[k] || k;
+}
+function pipeCampHref(k) { if (k === "other") return ""; const ini = INITIATIVES.find((i) => i.parts.includes(k)); return ini ? `/?initiative=${ini.key}` : `/?campaign=${k}`; }
+function pipelineRender() {
+  const main = document.getElementById("main");
+  if (!main) return;
+  if (pipeData === undefined) {
+    pipeData = null;
+    fetch("/api/pipeline-overview?days=14").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { pipeData = d; if (isPipelineView()) pipelineRender(); });
+  }
+  const d = pipeData;
+  const head = `<section class="card"><h2>Pipeline overview — Plans</h2>`;
+  if (!d) { main.innerHTML = head + `<p class="sub">Loading open deals and upcoming meetings…</p></section>`; return; }
+  if (d.error) { main.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc(d.error)}</p></section>`; return; }
+  const cutoff = pipeSel.age === "90" ? Date.now() - 90 * 864e5 : 0;
+  const deals = d.deals.filter((r) => Date.parse(r.created) >= cutoff), mtgs = d.meetings;
+  const money = (n) => n ? "£" + Math.round(n).toLocaleString("en-GB") : "–";
+  const dayFmt = (t) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  const age = (t) => Math.max(0, Math.round((Date.now() - Date.parse(t)) / 864e5));
+  // One row per initiative (Black Friday = its ads + reengage + post-webinar parts together).
+  const camp = (k) => { const ini = INITIATIVES.find((i) => i.parts.includes(k)); return ini ? ini.parts[0] : k; };
+  const keyOf = (r) => pipeSel.by === "rep" ? r.owner || "Unassigned" : camp(r.campaign);
+  const labelOf = (k) => pipeSel.by === "rep" ? esc(k) : (() => { const h = pipeCampHref(k), l = esc(pipeCampLabel(k, d)); return h ? `<a href="${h}">${l}</a>` : l; })();
+  const groups = new Map();
+  const g = (k) => groups.get(k) || (groups.set(k, { deals: [], mtgs: [] }), groups.get(k));
+  deals.forEach((r) => g(keyOf(r)).deals.push(r)); mtgs.forEach((r) => g(keyOf(r)).mtgs.push(r));
+  const rows = [...groups.entries()].sort((a, b) => (a[0] === "other") - (b[0] === "other") || (b[1].deals.length + b[1].mtgs.length) - (a[1].deals.length + a[1].mtgs.length));
+  const cnt = (arr, t) => arr.filter((r) => r.type === t).length;
+  const tile = (l, v, s) => `<div class="stat-tile"><div class="label">${l}</div><div class="value">${v}</div><div class="sub2">${s || "&nbsp;"}</div></div>`;
+  const pill = (k, v, l) => `<button class="gov-pill${pipeSel[k] === v ? " on" : ""}" data-pipe-${k}="${v}">${l}</button>`;
+  const cell = (n) => n ? `<b>${n}</b>` : `<span class="muted">–</span>`;
+  const detail = (k, x) => `<tr class="pipe-detail"><td colspan="6">
+      ${x.deals.length ? `<table class="mtg-table"><thead><tr><th>Deal</th><th>Type</th><th>Stage</th>${pipeSel.by === "rep" ? "<th>Campaign</th>" : "<th>Owner</th>"}<th class="num">Amount</th><th class="num">Age</th></tr></thead><tbody>
+        ${x.deals.sort((a, b) => a.stageOrder - b.stageOrder || String(b.created).localeCompare(String(a.created))).map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.type)}</td><td class="nowrap">${esc(r.stage)}</td><td class="muted">${pipeSel.by === "rep" ? esc(pipeCampLabel(r.campaign, d)) : esc(r.owner)}</td><td class="num">${money(r.amount)}</td><td class="num">${age(r.created)}d</td></tr>`).join("")}</tbody></table>` : ""}
+      ${x.mtgs.length ? `<table class="mtg-table" style="margin-top:10px"><thead><tr><th>Meeting</th><th>When</th><th>Type</th>${pipeSel.by === "rep" ? "<th>Campaign</th>" : "<th>With</th>"}<th>Booked</th></tr></thead><tbody>
+        ${x.mtgs.map((r) => `<tr><td>${r.contactId ? `<a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(r.contactId)}" target="_blank" rel="noopener">${esc(r.contact)}</a>` : esc(r.contact)}</td><td class="nowrap">${esc(dayFmt(r.startTime))}</td><td class="nowrap">${esc(r.type)}</td><td class="muted">${pipeSel.by === "rep" ? esc(pipeCampLabel(r.campaign, d)) : esc(r.owner)}</td><td class="muted">${r.selfBooked ? "Self-booked" : "By rep"}</td></tr>`).join("")}</tbody></table>` : ""}
+    </td></tr>`;
+  main.innerHTML = head + `<p class="sub">Open Plans deals${pipeSel.age === "90" ? " opened in the last 90 days" : " (all open)"} and IC meetings in the next ${d.days} days. A deal or meeting is credited to the campaign whose audience list the person is on, otherwise their latest call campaign before it was opened/booked, otherwise Other / inbound. Click a row for the deals and meetings.</p>
+    <div class="ao-tiles">
+      ${tile("Open deals", deals.length, `${cnt(deals, "Complete")} Complete · ${cnt(deals, "Core")} Core${cnt(deals, "Type not set") ? ` · ${cnt(deals, "Type not set")} not set` : ""}`)}
+      ${tile("Deal value", money(deals.reduce((n, r) => n + r.amount, 0)), "where an amount is set")}
+      ${tile(`Meetings · next ${d.days} days`, mtgs.length, `${mtgs.filter((m) => m.selfBooked).length} self-booked`)}
+      ${tile("Campaigns in play", [...new Set([...deals, ...mtgs].map((r) => camp(r.campaign)))].filter((k) => k !== "other").length, "")}
+    </div>
+    <div class="gov-controls" style="margin-top:16px"><div class="gov-views">${pill("by", "campaign", "By campaign")}${pill("by", "rep", "By rep")}</div>
+      <div class="gov-pills">${pill("age", "90", "Opened last 90 days")}${pill("age", "all", "All open deals")}</div></div>
+    <div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>${pipeSel.by === "rep" ? "Rep" : "Campaign"}</th><th class="num">Complete</th><th class="num">Core</th><th class="num">Not set</th><th class="num">Deals</th><th class="num">Meetings</th></tr></thead><tbody>
+      ${rows.map(([k, x]) => { const id = `${pipeSel.by}:${k}`, on = !!pipeSel.open[id];
+        return `<tr class="pipe-row${on ? " on" : ""}" data-pipe-row="${esc(id)}"><td><span class="pipe-caret">${on ? "▾" : "▸"}</span> ${labelOf(k)}</td>${PIPE_TYPES.map((t) => `<td class="num">${cell(cnt(x.deals, t))}</td>`).join("")}<td class="num">${cell(x.deals.length)}</td><td class="num">${cell(x.mtgs.length)}</td></tr>${on ? detail(k, x) : ""}`; }).join("")}
+    </tbody></table></div>
+    <p class="ao-note">Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))} (refreshes every 10 min). Meeting type = the person's open deal, if they have one.${d.truncated ? " Some results were cut off (over 1,000)." : ""}</p></section>`;
+  main.querySelectorAll("[data-pipe-by]").forEach((b) => b.addEventListener("click", () => { pipeSel.by = b.dataset.pipeBy; pipelineRender(); }));
+  main.querySelectorAll("[data-pipe-age]").forEach((b) => b.addEventListener("click", () => { pipeSel.age = b.dataset.pipeAge; pipelineRender(); }));
+  main.querySelectorAll("[data-pipe-row]").forEach((tr) => tr.addEventListener("click", (e) => { if (e.target.closest("a")) return; const id = tr.dataset.pipeRow; pipeSel.open[id] = !pipeSel.open[id]; pipelineRender(); }));
+}
 // ---- IC / PC meetings on their Sales Overview page (Adam, 8 Dec): the Acquisition overview's meetings
 // (tiles, chart, By campaign, day-by-day list) filtered to meetings this person is "With", across the
 // Platform and Property campaigns. Same date filters (gov state) as the Acquisition overview.
@@ -4147,7 +4214,8 @@ function renderNav(stats, activeKey) {
     // Sales overview (Adam, 3 Dec): rep buttons with initials, in three rows — SDR, IC, PC.
     const cur = currentRepKey();
     const chip = (r) => `<a href="/?rep=${r.key}" class="rep-chip${r.key === cur ? " on" : ""}"><span class="av">${esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span><span class="nm">${esc(r.name || r.label)}</span></a>`;
-    sub = `<div class="acq-rows">${REP_GROUPS.map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g)}</span><div class="rep-switch">${REPS.filter((r) => r.group === g).map(chip).join("")}</div></div>`).join("")}</div>`;
+    const pv = `<div class="acq-row"><span class="acq-lbl">All</span><div class="rep-switch"><a href="/?section=reps&view=pipeline" class="rep-chip${isPipelineView() ? " on" : ""}"><span class="av">∑</span><span class="nm">Pipeline overview</span></a></div></div>`;
+    sub = `<div class="acq-rows">${pv}${REP_GROUPS.map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g)}</span><div class="rep-switch">${REPS.filter((r) => r.group === g).map(chip).join("")}</div></div>`).join("")}</div>`;
   } else if (sec) {
     const groups = groupsFor(liveIn(sec), sec);
     sub = groups.map((g) => `<div class="sub-group"><span class="grp">${esc(g.title)}</span><div class="sub-items">`
@@ -4578,6 +4646,7 @@ function render() {
   const main = document.getElementById("main");
   main.classList.toggle("calls-view", new URLSearchParams(location.search).get("view") === "calls");
 
+  if (isPipelineView()) { delete main.dataset.rep; pipelineRender(); return; }
   const repSel = REPS.find((r) => r.key === currentRepKey());
   if (repSel) {
     // Redraw the shell whenever the rep changes (it used to keep the previous rep's page until data came back).
@@ -4704,6 +4773,15 @@ async function load({ force = false } = {}) {
   // Rep tabs (e.g. Billy) don't need the main /api/stats load at all: paint the page straight
   // away and fetch only that rep's endpoints. Counts on the other tabs come from this tab's last
   // saved load if there is one, otherwise they're left off until you visit those tabs.
+  if (isPipelineView()) {
+    if (force) pipeData = undefined;
+    let st = cache.stats;
+    if (!st) { try { const saved = JSON.parse(sessionStorage.getItem(lastLoadKey()) || "null"); if (saved && saved.stats) { cache = saved; st = saved.stats; } } catch (_) {} }
+    renderNav(st ? withMergedProjects(sliceStats(st)) : { projects: [], noStats: true }, null);
+    delete document.getElementById("main").dataset.rep;
+    pipelineRender();
+    return;
+  }
   const repOnly = REPS.find((r) => r.key === currentRepKey());
   if (repOnly) {
     if (force) { repCache.queue = {}; repCache.activity = {}; repCache.plan = {}; }
@@ -4766,7 +4844,7 @@ document.addEventListener("click", (e) => {
 });
 // The Billy tab can be opened without the main stats load; leaving it for a tab that needs them
 // triggers that load instead of rendering an empty page.
-const navRender = () => (cache.stats || REPS.some((r) => r.key === currentRepKey()) ? (REPS.some((r) => r.key === currentRepKey()) ? load() : render()) : load());
+const navRender = () => (isPipelineView() ? load() : cache.stats || REPS.some((r) => r.key === currentRepKey()) ? (REPS.some((r) => r.key === currentRepKey()) ? load() : render()) : load());
 window.addEventListener("popstate", navRender);
 // Restored from the back/forward cache mid-load: finish loading rather than sit on "Loading…".
 window.addEventListener("pageshow", (e) => { if (e.persisted && !cache.stats) load(); });

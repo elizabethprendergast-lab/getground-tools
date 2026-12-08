@@ -1104,6 +1104,7 @@ export default {
     if (url.pathname === "/api/consultant-load") return consultantLoad(url, env);
     if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
     if (url.pathname === "/api/rep-deals") return repDeals(url, env);
+    if (url.pathname === "/api/pipeline-overview") return pipelineOverview(url, env);
     if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
     if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (url.pathname === "/api/hot-dismiss") return hotDismiss(request, url, env);
@@ -4064,6 +4065,85 @@ async function repDeals(url, env) {
     const nb = (pl.results || []).find((p) => p.id === PIPE);
     const stageList = nb ? (nb.stages || []).filter((st) => String((st.metadata || {}).isClosed) !== "true").sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)).map((st) => st.label) : [];
     return json({ owner, pipeline: nb ? nb.label : "", rows, stages: stageList, truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/pipeline-overview?days=14 — Sales Overview → Pipeline (Beth, 8 Dec): every open Plans deal and every
+// upcoming IC meeting (next `days` days), each credited to a campaign and typed Core / Complete.
+// Campaign = (1) the contact is on a campaign audience list (PIPELINE_COHORTS, e.g. the RRA webinar lists —
+// people who replied to an invite never got a call task), else (2) the contact's latest call task created
+// before the deal / meeting whose subject matches a report project, else "Other / inbound".
+// Type = Complete / Core from the deal (plans___product_type, else the deal name); a meeting takes the type of
+// the contact's open Plans deal, else "Not known yet". ~20-30 HubSpot calls; cached 10 min (?fresh=1 skips).
+const PIPELINE_COHORTS = { "rra-cantonese-webinar": ["24980", "24979"] };
+const PIPELINE_IC_HOSTS = ["78571230", "1297173186", "76256251", "29178925"]; // Ryan, Chey, Asya, Yoana (REPS group IC)
+async function pipelineOverview(url, env) {
+  const days = Math.min(60, Math.max(1, Number(url.searchParams.get("days")) || 14));
+  const cacheKey = new Request(`https://cache.local/pipeline-overview/v1/${days}`);
+  if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const search = async (obj, body, max = 5) => { const out = []; let after, n = 0;
+      do { const j = await hsFetch(`${API}/crm/v3/objects/${obj}/search`, { method: "POST", headers: H, body: JSON.stringify({ ...body, limit: 200, ...(after ? { after } : {}) }) });
+        out.push(...(j.results || [])); after = j.paging && j.paging.next && j.paging.next.after; } while (after && ++n < max);
+      return { rows: out, truncated: !!after }; };
+    const pl = await hsFetch(`${API}/crm/v3/pipelines/deals`, { headers: H });
+    const stages = {};
+    for (const p of pl.results || []) if (p.id === PLANS_PIPELINE_ID) for (const st of p.stages || []) stages[st.id] = { label: st.label, order: st.displayOrder || 0 };
+    const D = await search("deals", { filterGroups: [{ filters: [{ propertyName: "pipeline", operator: "EQ", value: PLANS_PIPELINE_ID }, { propertyName: "hs_is_closed", operator: "EQ", value: "false" }] }],
+      properties: ["dealname", "dealstage", "amount", "createdate", "hubspot_owner_id", "plans___product_type", "notes_last_updated"], sorts: [{ propertyName: "createdate", direction: "DESCENDING" }] });
+    const now = Date.now();
+    const M = await search("meetings", { filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "IN", values: PIPELINE_IC_HOSTS },
+      { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(now - 3600e3), highValue: String(now + days * 864e5) }] }],
+      properties: ["hs_meeting_title", "hs_meeting_start_time", "hs_createdate", "hubspot_owner_id", "hs_meeting_outcome", "hs_meeting_source"], sorts: [{ propertyName: "hs_meeting_start_time", direction: "ASCENDING" }] }, 3);
+    const meetings = M.rows.filter((m) => !/^CANCEL/.test(String((m.properties || {}).hs_meeting_outcome || "").toUpperCase()));
+    const d2c = await batchAssociations(API, H, "deals", "contacts", D.rows.map((d) => d.id));
+    const m2c = await batchAssociations(API, H, "meetings", "contacts", meetings.map((m) => m.id));
+    const cids = [...new Set([...Object.values(d2c), ...Object.values(m2c)].map((a) => a[0]).filter(Boolean))];
+    const contacts = await batchRead(API, H, "contacts", cids, ["firstname", "lastname", "email"]);
+    // Campaign audience lists.
+    const cohortOf = {};
+    for (const [key, lists] of Object.entries(PIPELINE_COHORTS)) for (const L of lists) { let after;
+      do { const j = await hsFetch(`${API}/crm/v3/lists/${L}/memberships?limit=250${after ? `&after=${after}` : ""}`, { headers: H });
+        for (const r of j.results || []) if (!cohortOf[String(r.recordId)]) cohortOf[String(r.recordId)] = key;
+        after = j.paging && j.paging.next && j.paging.next.after; } while (after); }
+    // Latest few call tasks per contact (task ids rise over time, so the highest ids are the newest).
+    const c2t = await batchAssociations(API, H, "contacts", "tasks", cids.filter((c) => !cohortOf[c]));
+    for (const k of Object.keys(c2t)) c2t[k] = c2t[k].sort((a, b) => (BigInt(b) > BigInt(a) ? 1 : -1)).slice(0, 6);
+    const tasks = await batchRead(API, H, "tasks", [...new Set(Object.values(c2t).flat())], ["hs_task_subject", "hs_createdate", "hs_object_source_detail_1"]);
+    const report = REPORTS["mrr-nov-sprint"];
+    const projLabel = Object.fromEntries((report.projects || []).map((p) => [p.key, p.label]));
+    const campaignFor = (cid, refIso) => {
+      if (!cid) return "other";
+      if (cohortOf[cid]) return cohortOf[cid];
+      const ref = (Date.parse(refIso) || now) + 3600e3;
+      const ts = (c2t[cid] || []).map((id) => tasks[id]).filter((t) => t && (Date.parse(t.hs_createdate) || 0) <= ref).sort((a, b) => String(b.hs_createdate).localeCompare(String(a.hs_createdate)));
+      for (const t of ts) { const k = classifyProject(report, t); if (k !== "other") return k; }
+      return "other";
+    };
+    const typeOf = (p) => { const t = String(p.plans___product_type || ""); if (/complete/i.test(t)) return "Complete"; if (/core/i.test(t)) return "Core";
+      const n = String(p.dealname || ""); return /complete/i.test(n) ? "Complete" : /\bcore\b/i.test(n) ? "Core" : "Type not set"; };
+    const owners = {};
+    try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
+    const nm = (cid) => { const c = contacts[cid] || {}; return [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || "(no contact)"; };
+    const openTypeByContact = {};
+    const deals = D.rows.map((d) => { const p = d.properties || {}, cid = (d2c[d.id] || [])[0] || null, st = stages[p.dealstage] || {}, type = typeOf(p);
+      if (cid && (!openTypeByContact[cid] || openTypeByContact[cid] === "Type not set")) openTypeByContact[cid] = type;
+      return { id: d.id, name: p.dealname || "(no name)", contactId: cid, contact: cid ? nm(cid) : "", type, stage: st.label || p.dealstage, stageOrder: st.order ?? 99,
+        amount: Number(p.amount) || 0, created: p.createdate, lastActivity: p.notes_last_updated || null, ownerId: p.hubspot_owner_id || "", owner: owners[p.hubspot_owner_id] || "Unassigned",
+        campaign: campaignFor(cid, p.createdate) }; });
+    const mtgs = meetings.map((m) => { const p = m.properties || {}, cid = (m2c[m.id] || [])[0] || null;
+      return { id: m.id, title: p.hs_meeting_title || "", contactId: cid, contact: cid ? nm(cid) : "(no contact)", startTime: p.hs_meeting_start_time, bookedAt: p.hs_createdate,
+        selfBooked: p.hs_meeting_source === "MEETINGS_PUBLIC", ownerId: p.hubspot_owner_id || "", owner: owners[p.hubspot_owner_id] || "", type: (cid && openTypeByContact[cid]) || "Not known yet",
+        campaign: campaignFor(cid, p.hs_createdate) }; });
+    const used = new Set([...deals, ...mtgs].map((r) => r.campaign));
+    const campaigns = Object.fromEntries([...used].map((k) => [k, k === "other" ? "Other / inbound" : projLabel[k] || k]));
+    const body = JSON.stringify({ generatedAt: new Date().toISOString(), days, deals, meetings: mtgs, campaigns, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
+    try { await caches.default.put(cacheKey, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch (_) {}
+    return new Response(body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }
