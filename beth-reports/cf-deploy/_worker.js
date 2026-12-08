@@ -1088,6 +1088,8 @@ export default {
     // Google Ads script (Adam, 4 Dec): runs hourly inside the Google Ads account and POSTs daily
     // campaign spend here. Own key (GOOGLE_INGEST_KEY), no site password; stored in KV (SPEND_KV).
     if (url.pathname === "/api/google-spend-ingest") return googleSpendIngest(request, env);
+    if (url.pathname === "/api/calendar-ingest") return calendarIngest(request, env);
+    if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (!isAuthed(request, env)) {
       if (url.pathname.startsWith("/api/")) return json({ error: "Authentication required" }, 401);
       return new Response(loginPageHtml(url.pathname + url.search, false), { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -1099,6 +1101,12 @@ export default {
     if (url.pathname === "/api/assets") return campaignAssets(url, env);
     if (url.pathname === "/api/referrals") return referrals(url, env);
     if (url.pathname === "/api/meetings") return meetingsBooked(url, env);
+    if (url.pathname === "/api/consultant-load") return consultantLoad(url, env);
+    if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
+    if (url.pathname === "/api/rep-deals") return repDeals(url, env);
+    if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
+    if (url.pathname === "/api/hot-dismiss") return hotDismiss(request, url, env);
+    if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
     if (url.pathname === "/api/chatgpt-ltd") return chatgptLtdReport(url, env, ctx);
     if (url.pathname === "/api/bf-pages") return bfPagesReport(url, env, ctx);
@@ -3922,6 +3930,309 @@ const MEETING_PROPS = ["hs_createdate", "hs_meeting_start_time", "hs_meeting_out
 const MEETING_CONTACT_PROPS = ["firstname", "lastname", "email", "recent_conversion_event_name", "recent_conversion_date"];
 let ownerNameCache = null, ownerNameCacheAt = 0;
 
+// /api/new-leads?from=YYYY-MM-DD&to=YYYY-MM-DD — new inbound leads per UK day (first_conversion_date),
+// split Platform (→ IC) / Property (→ PC) by the form they first came in on, for the Liquidity tab (Adam,
+// 8 Dec). last_product_intent alone can't split them: the Meta Company Guide (MQL) leads say "Ltd Company
+// Set-up" but are Property leads the PCs book. Mortgages, support / ops forms and meeting links are left out.
+function leadTeam(ev, intent) {
+  ev = ev || ""; intent = intent || "";
+  if (/mortgage/i.test(intent + " " + ev)) return "excluded";
+  if (/Meetings Link|Ops Request|Security Check|Feedback Survey|Sales Referrals|CSAT|Customer Support/i.test(ev)) return "excluded";
+  if (/property/i.test(intent) || /\[P\d\]|property|BuyAssociation|BA Clone|META_Company_Guide|Property Match|Hands Free|Best Setup|Best Budget|off-plan|apartments/i.test(ev)) return "property";
+  return "platform";
+}
+async function newLeads(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) return json({ error: "from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
+    const day = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+    // kind=new (default): first conversion in the day; kind=any: latest conversion in the day (new + returning).
+    const ANY = url.searchParams.get("kind") === "any";
+    const FIELD = ANY ? "recent_conversion_date" : "first_conversion_date", EVF = ANY ? "recent_conversion_event_name" : "first_conversion_event_name";
+    const days = {}, sources = {}; let after, pages = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: FIELD, operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: [FIELD, EVF, "last_product_intent"], limit: 200, ...(after ? { after } : {}) }) });
+      for (const c of j.results || []) {
+        const p = c.properties || {}, d = day(p[FIELD]);
+        if (d < from || d > to) continue;
+        const t = leadTeam(p[EVF], p.last_product_intent);
+        const o = (days[d] ||= { platform: 0, property: 0, excluded: 0 }); o[t]++;
+        const src = String(p[EVF] || "(none)").replace(/\s+/g, " ").slice(0, 80);
+        const so = (sources[src] ||= { team: t, n: 0 }); so.n++;
+      }
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 40);
+    return json({ from, to, days, sources: Object.entries(sources).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n), truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/rep-meetings?owner=<owner id>&from=YYYY-MM-DD&to=YYYY-MM-DD — one IC / PC's meetings (they're the
+// host), by the day they take place, for their Sales Overview page (Adam, 8 Dec). Only that person's
+// meetings are fetched (one search), not every campaign's. Per meeting: contact, campaign (the contact's
+// call campaign, power_dialler__active_task), who booked it (self-booked through a link, or the HubSpot user
+// who created it), status, and result (closed won > deal opened since booking > the meeting outcome).
+async function repMeetings(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owner = url.searchParams.get("owner") || "", from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+    if (!/^\d+$/.test(owner) || !isDay(from) || !isDay(to)) return json({ error: "owner, from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
+    const meetings = []; let after, pages = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner },
+          { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: ["hs_meeting_title", "hs_meeting_start_time", "hs_createdate", "hs_meeting_outcome", "hs_meeting_source", "hs_created_by_user_id"],
+        sorts: [{ propertyName: "hs_meeting_start_time", direction: "ASCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+      meetings.push(...(j.results || []));
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 10);
+    const m2c = await batchAssociations(API, H, "meetings", "contacts", meetings.map((m) => m.id));
+    const cids = [...new Set(Object.values(m2c).flat())];
+    const contacts = await batchRead(API, H, "contacts", cids, ["firstname", "lastname", "email", "power_dialler__active_task"]);
+    let c2d = {}, deals = {}, stageInfo = { pipelines: {}, stages: {} };
+    try { c2d = await batchAssociations(API, H, "contacts", "deals", cids); deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())], ["dealname", "dealstage", "pipeline", "createdate", "closedate"]); stageInfo = await dealStageInfo(API, H); } catch (_) {}
+    const users = {};
+    try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) if (o.userId) users[String(o.userId)] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
+    const now = Date.now();
+    const rows = [];
+    for (const m of meetings) {
+      const p = m.properties || {}, oc = (p.hs_meeting_outcome || "").toUpperCase(), v = MEETING_VERDICT[oc];
+      const status = oc === "CANCELED" || oc === "CANCELLED" ? "Cancelled" : oc === "NO_SHOW" ? "No-show" : Date.parse(p.hs_meeting_start_time) > now && !v ? "Upcoming" : "Happened";
+      const cid = (m2c[m.id] || [])[0], c = (cid && contacts[cid]) || {};
+      const booked = Date.parse(p.hs_createdate);
+      const ds = (c2d[cid] || []).map((d) => deals[d] && { id: d, ...deals[d] }).filter(Boolean).map((d) => { const st = stageInfo.stages[d.dealstage] || {}; return { ...d, stage: st.label || d.dealstage, won: isClosedPlansDeal(d) || !!st.won }; });
+      const won = ds.find((d) => d.won && Date.parse(d.createdate) >= booked - 3600e3), opened = ds.find((d) => Date.parse(d.createdate) >= booked - 3600e3);
+      let result = "No outcome logged", tone = "neutral";
+      if (status === "Upcoming") result = "—";
+      else if (status !== "Happened") { result = status; tone = "negative"; }
+      else if (won) { result = `Closed won — ${won.stage}`; tone = "positive"; }
+      else if (opened) { result = `Deal opened — ${opened.stage}`; tone = "positive"; }
+      else if (v) { result = v[0]; tone = v[1]; }
+      const self = p.hs_meeting_source === "MEETINGS_PUBLIC";
+      rows.push({ id: m.id, contactId: cid || null, name: [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || "(no contact)", title: p.hs_meeting_title || "",
+        startTime: p.hs_meeting_start_time, bookedAt: p.hs_createdate, status, result, tone, selfBooked: self,
+        bookedBy: self ? "" : users[String(p.hs_created_by_user_id || "")] || "",
+        campaign: String(c.power_dialler__active_task || "").replace(/\s+/g, " ").trim().replace(/^Call \| /, "") || "No call campaign" });
+    }
+    return json({ owner, from, to, rows, truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/rep-deals?owner=<owner id> — one IC / PC's open New Build | Direct deals (deal owner = them), for the top of their Sales
+// Overview page (Adam, 8 Dec): name, pipeline, stage (in pipeline order), amount, created, last activity.
+async function repDeals(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owner = url.searchParams.get("owner") || "";
+    if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
+    // pipe=plans → Plans (ICs), otherwise New Build | Direct (PCs) — Adam, 8 Dec.
+    const PIPE = url.searchParams.get("pipe") === "plans" ? PLANS_PIPELINE_ID : NB_DIRECT_ID;
+    const pl = await hsFetch(`${API}/crm/v3/pipelines/deals`, { headers: H });
+    const pipes = {}, stages = {};
+    for (const p of pl.results || []) { pipes[p.id] = { label: p.label, order: p.displayOrder || 0 };
+      for (const st of p.stages || []) stages[st.id] = { label: st.label, order: st.displayOrder || 0, closed: String((st.metadata || {}).isClosed) === "true" }; }
+    const deals = []; let after, pages = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({
+        // New Build | Direct only (Adam, 8 Dec): the deals they own in that pipeline.
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_is_closed", operator: "EQ", value: "false" },
+          { propertyName: "pipeline", operator: "EQ", value: PIPE }] }],
+        properties: ["dealname", "dealstage", "pipeline", "amount", "createdate", "notes_last_updated", "hs_lastmodifieddate", "closedate"],
+        sorts: [{ propertyName: "createdate", direction: "DESCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+      deals.push(...(j.results || []));
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 10);
+    const rows = deals.map((d) => { const p = d.properties || {}, st = stages[p.dealstage] || {}, pi = pipes[p.pipeline] || {};
+      return { id: d.id, name: p.dealname || "(no name)", pipeline: pi.label || p.pipeline, pipelineOrder: pi.order ?? 99, stage: st.label || p.dealstage, stageOrder: st.order ?? 99,
+        amount: Number(p.amount) || 0, created: p.createdate, lastActivity: p.notes_last_updated || null, closeDate: p.closedate || null }; })
+      .filter((r) => !(stages[deals.find((d) => d.id === r.id).properties.dealstage] || {}).closed);
+    // Every open stage of the pipeline in order (for the funnel, including stages with no deals).
+    const nb = (pl.results || []).find((p) => p.id === PIPE);
+    const stageList = nb ? (nb.stages || []).filter((st) => String((st.metadata || {}).isClosed) !== "true").sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)).map((st) => st.label) : [];
+    return json({ owner, pipeline: nb ? nb.label : "", rows, stages: stageList, truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/rep-hot-leads?owner=<owner id>&pipe=plans|nb&days=60 — people an IC / PC has MET (a meeting they hosted
+// that happened) who are worth following up, judged only on what happened from that meeting on, and why
+// (Adam, 8 Dec). Same positive rules as the Re-engage / Upsell pages: a call outcome of Positive / Progress
+// to deal / Thinking about it (plus Ring back later), a meeting outcome of Positive / Follow up (or a no-show
+// to rebook), and buying words in their notes or call notes. Dropped: anyone whose latest signal is negative
+// (Not interested / Not a fit / Uninterested / Wrong number, or the note classifier says so), anyone already
+// in that person's open deals in their pipeline, and closed-won. Scored by signal strength, recency, and
+// whether a next step is already booked (notes_next_activity_date).
+const HOT_WORDS = /\b(interested|keen|call ?back|ring back|follow ?up|send (?:over|him|her|them|the|a|info|details|proposal|pricing)|next week|wants? to|looking (?:to|for)|ready to|budget|pricing|quote|proposal|book (?:in|a)|speak (?:to|with) (?:his|her|their|my) (?:wife|husband|partner|accountant|broker)|think(?:ing)? (?:about|it over)|come back to|get back to|deposit|reserve)\b/i;
+const COLD_WORDS = /not interest|uninterested|not a fit|no longer|don'?t call|do not call|unsubscrib|already (?:got|have|with|paying)|wrong number|passed away|dissolv|offboard/i;
+// Aircall writes "Outbound answered call on X made by Y - Call back NAME +44… Call ID: 123" into call bodies;
+// strip that so only what the rep actually wrote is read (and "Call back" isn't taken as a hot word).
+const aircallClean = (t) => String(t || "")
+  .replace(/\b(?:Outbound|Inbound)\s+(?:answered|unanswered|missed)\s+call\s+on\s+.*?\s+(?:made|answered)\s+by\s+[A-Za-z'’ -]+?(?=\s+-\s+|$)/gi, " ")
+  .replace(/\bVoicemail on [A-Za-z'’ -]+/gi, " ").replace(/-?\s*Call back\s+[^+\d]*\+?\d[\d ]{6,}/gi, " ")
+  .replace(/\(Voicemail\)|Call ID:\s*\d+|Recording:?\s*\S+|https?:\/\/\S+/gi, " ").replace(/\+?\d[\d ]{9,}\d/g, " ").replace(/\(\s*Call Summary:\s*/gi, "").replace(/^[\s-–—|]+|[\s-–—|]+$/g, "").replace(/\s{2,}/g, " ").trim();
+// Kill a hot lead (Adam, 8 Dec), shared for everyone, per IC / PC, in SPEND_KV "hot-dismiss:<owner>".
+// Snooze reasons hide it until a newer signal arrives; permanent ones hide it for good. POST {owner, contactId,
+// reason} to add, {owner, contactId, undo: true} to remove.
+const HOT_REASONS = { called: { label: "Already called", snooze: true }, booked: { label: "Booked / in hand", snooze: true }, notint: { label: "Not interested", snooze: false }, dead: { label: "Dead / not a fit", snooze: false } };
+async function hotDismiss(request, url, env) {
+  if (!env.SPEND_KV) return json({ error: "SPEND_KV not bound" }, 500);
+  if (request.method === "GET") { const owner = url.searchParams.get("owner") || ""; if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
+    return json((await env.SPEND_KV.get(`hot-dismiss:${owner}`, "json")) || {}); }
+  if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
+  let b; try { b = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const owner = String(b.owner || ""), cid = String(b.contactId || "");
+  if (!/^\d+$/.test(owner) || !/^\d+$/.test(cid)) return json({ error: "owner and contactId required" }, 400);
+  const key = `hot-dismiss:${owner}`, map = (await env.SPEND_KV.get(key, "json")) || {};
+  if (b.undo) delete map[cid];
+  else { if (!HOT_REASONS[b.reason]) return json({ error: "bad reason" }, 400); map[cid] = { reason: b.reason, at: new Date().toISOString(), name: String(b.name || "").slice(0, 80) }; }
+  await env.SPEND_KV.put(key, JSON.stringify(map));
+  return json({ ok: true, hidden: Object.keys(map).length });
+}
+async function repHotLeads(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owner = url.searchParams.get("owner") || "";
+    if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
+    const PIPE = url.searchParams.get("pipe") === "plans" ? PLANS_PIPELINE_ID : NB_DIRECT_ID;
+    const days = Math.min(120, Math.max(7, Number(url.searchParams.get("days")) || 60));
+    const since = Date.now() - days * 864e5, now = Date.now();
+    const search = async (type, filters, properties, max = 4) => { const out = []; let after, n = 0;
+      do { const j = await hsFetch(`${API}/crm/v3/objects/${type}/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters }], properties,
+          sorts: [{ propertyName: "hs_timestamp", direction: "DESCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+        out.push(...(j.results || [])); after = j.paging && j.paging.next && j.paging.next.after; } while (after && ++n < max); return out; };
+    const byOwner = (ts = "hs_timestamp") => [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: ts, operator: "GTE", value: String(since) }];
+    const dl = {}; try { for (const d of await hsFetch(`${API}/calling/v1/dispositions`, { headers: H })) dl[d.id] = d.label; } catch (_) {}
+    const [calls, notes, mtgs] = await Promise.all([
+      search("calls", byOwner(), ["hs_timestamp", "hs_call_disposition", "hs_call_body"]),
+      search("notes", byOwner(), ["hs_timestamp", "hs_note_body"], 3),
+      search("meetings", byOwner(), ["hs_timestamp", "hs_meeting_outcome", "hs_meeting_start_time", "hs_meeting_title"], 2),
+    ]);
+    // Signals per engagement.
+    const sig = []; // { type, id, ts, weight, label, neg, text }
+    const CALL_W = { "Progress to deal": 5, "Positive": 4, "Thinking about it": 3, "Ring back later": 2 };
+    for (const c of calls) { const p = c.properties || {}, lbl = dl[p.hs_call_disposition] || "", body = aircallClean(stripHtml(p.hs_call_body || "")).slice(0, 400);
+      const neg = /^(Not a fit|Uninterested|Wrong number|Not interested)$/i.test(lbl) || COLD_WORDS.test(body);
+      const w = CALL_W[lbl] || (HOT_WORDS.test(body) ? 2 : 0);
+      if (w || neg) sig.push({ type: "calls", id: c.id, ts: Date.parse(p.hs_timestamp), weight: neg ? 0 : w, neg, label: CALL_W[lbl] ? `${lbl} call` : "Call note sounds keen", text: body }); }
+    for (const n of notes) { const p = n.properties || {}, body = aircallClean(stripHtml(p.hs_note_body || "")).slice(0, 400), cls = classifyNote(body);
+      const neg = (cls && cls !== "No answer") || COLD_WORDS.test(body), hot = HOT_WORDS.test(body);
+      if (hot || neg) sig.push({ type: "notes", id: n.id, ts: Date.parse(p.hs_timestamp), weight: neg ? 0 : 2, neg, label: "Note sounds keen", text: body }); }
+    for (const m of mtgs) { const p = m.properties || {}, oc = (p.hs_meeting_outcome || "").toUpperCase(), start = Date.parse(p.hs_meeting_start_time || p.hs_timestamp);
+      if (start > now) continue;
+      if (oc === "CANCELED" || oc === "CANCELLED") continue;
+      // Every meeting that happened counts (Adam, 8 Dec: hot leads are people they've MET); no outcome = worth a look.
+      const w = oc === "POSITIVE" ? 4 : oc === "FOLLOW UP" ? 3 : 1, neg = oc === "NOT A FIT" || oc === "GG PRODUCT TOO GENERIC";
+      sig.push({ type: "meetings", id: m.id, ts: start, weight: neg ? 0 : w, neg, met: true, label: oc === "POSITIVE" ? "Positive meeting" : oc === "FOLLOW UP" ? "Meeting: follow up" : oc === "NO_SHOW" ? "No-show — rebook" : "Met — no outcome logged", text: p.hs_meeting_title || "" }); }
+    if (!sig.length) return json({ owner, days, rows: [] });
+    // Engagement → contact.
+    const contactOf = {};
+    for (const type of ["calls", "notes", "meetings"]) { const ids = sig.filter((x) => x.type === type).map((x) => x.id).slice(0, 600);
+      if (ids.length) { const m = await batchAssociations(API, H, type, "contacts", ids); for (const id of ids) if (m[id] && m[id][0]) contactOf[`${type}:${id}`] = String(m[id][0]); } }
+    const per = {};
+    for (const x of sig) { const cid = contactOf[`${x.type}:${x.id}`]; if (!cid) continue; (per[cid] ||= []).push(x); }
+    // Only people this IC / PC has met, and only what happened from their latest meeting on (Adam, 8 Dec).
+    for (const cid of Object.keys(per)) {
+      const metAt = Math.max(...per[cid].filter((x) => x.met).map((x) => x.ts));
+      if (!isFinite(metAt)) { delete per[cid]; continue; }
+      per[cid] = per[cid].filter((x) => x.ts >= metAt - 3600e3);
+    }
+    // Latest signal negative → drop. Score the rest.
+    let cands = Object.entries(per).map(([cid, xs]) => { xs.sort((a, b) => b.ts - a.ts);
+      if (xs[0].neg) return null;
+      const pos = xs.filter((x) => !x.neg && x.weight), best = pos.reduce((a, x) => x.weight > a.weight ? x : a, pos[0]);
+      if (!best) return null;
+      return { cid, xs: pos, best, last: pos[0] }; }).filter(Boolean);
+    cands.sort((a, b) => b.best.weight - a.best.weight || b.last.ts - a.last.ts);
+    cands = cands.slice(0, 120);
+    const ids = cands.map((c) => c.cid);
+    const contacts = await batchRead(API, H, "contacts", ids, ["firstname", "lastname", "email", "notes_next_activity_date", "notes_last_contacted"]);
+    // Drop anyone already in their pipeline (open deal they own) or closed won.
+    let c2d = {}, deals = {};
+    try { c2d = await batchAssociations(API, H, "contacts", "deals", ids); deals = await batchRead(API, H, "deals", [...new Set(Object.values(c2d).flat())].slice(0, 500), ["pipeline", "hubspot_owner_id", "hs_is_closed", "hs_is_closed_won", "dealstage"]); } catch (_) {}
+    const killed = env.SPEND_KV ? (await env.SPEND_KV.get(`hot-dismiss:${owner}`, "json")) || {} : {};
+    const hidden = [];
+    const rows = [];
+    for (const c of cands) {
+      const kd = killed[c.cid];
+      if (kd) { const r = HOT_REASONS[kd.reason] || {};
+        // Permanent → always hidden; snoozed → hidden unless there's a signal newer than the kill.
+        if (!r.snooze || c.last.ts <= Date.parse(kd.at)) { hidden.push({ contactId: c.cid, name: kd.name || "", reason: r.label || kd.reason, at: kd.at }); continue; } }
+      const ds = (c2d[c.cid] || []).map((d) => deals[d]).filter(Boolean);
+      if (ds.some((d) => d.pipeline === PIPE && String(d.hs_is_closed) !== "true" && String(d.hubspot_owner_id) === owner)) continue; // in Active deals already
+      if (ds.some((d) => String(d.hs_is_closed_won) === "true")) continue;
+      const k = contacts[c.cid] || {}, next = k.notes_next_activity_date ? Date.parse(k.notes_next_activity_date) : null, lastC = k.notes_last_contacted ? Date.parse(k.notes_last_contacted) : null;
+      const ageD = Math.round((now - c.last.ts) / 864e5);
+      let score = c.best.weight + (ageD <= 7 ? 2 : ageD <= 21 ? 1 : 0) + (c.xs.filter((x) => !x.met).length > 1 ? 1 : 0);
+      const booked = next && next > now - 864e5;
+      if (booked) score -= 2; else score += 1;
+      const why = [`${c.best.label} (${new Date(c.best.ts).toLocaleDateString("en-GB", { day: "numeric", month: "short" })})`];
+      const after = c.xs.filter((x) => !x.met).length;
+      if (after && !(c.best && !c.best.met && after === 1)) why.push(`${after} keen call${after === 1 ? "" : "s"} / note${after === 1 ? "" : "s"} since the meeting`);
+      why.push(booked ? `next step booked ${new Date(next).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "no next step booked");
+      if (lastC) why.push(`last contacted ${Math.round((now - lastC) / 864e5)}d ago`);
+      const snip = c.xs.find((x) => x.text && x.text.length > 12 && x.type !== "meetings");
+      if (kd) why.unshift(`new since marked “${(HOT_REASONS[kd.reason] || {}).label || kd.reason}” on ${new Date(kd.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`);
+      rows.push({ contactId: c.cid, name: [k.firstname, k.lastname].filter(Boolean).join(" ") || k.email || `Contact ${c.cid}`, score, heat: score >= 7 ? "Hot" : score >= 5 ? "Warm" : "Worth a look",
+        why, snippet: snip ? snip.text.slice(0, 220) : "", lastSignal: new Date(c.last.ts).toISOString(), nextStep: booked ? new Date(next).toISOString() : null });
+    }
+    rows.sort((a, b) => b.score - a.score || b.lastSignal.localeCompare(a.lastSignal));
+    // Killed leads no longer in the candidates still show in "Hidden" so they can be undone.
+    for (const [cid, kd] of Object.entries(killed)) if (!hidden.some((h) => h.contactId === cid) && !rows.some((r) => r.contactId === cid)) hidden.push({ contactId: cid, name: kd.name || "", reason: (HOT_REASONS[kd.reason] || {}).label || kd.reason, at: kd.at });
+    return json({ owner, days, scanned: { calls: calls.length, notes: notes.length, meetings: mtgs.length }, rows: rows.slice(0, 40), hidden });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/consultant-load?owners=<owner id,…>&from=YYYY-MM-DD&to=YYYY-MM-DD — meetings each owner hosts
+// per UK day (by start time, cancelled left out), for the Liquidity tab (Adam, 8 Dec): how full the
+// IC / PC diaries actually are next to the demand the leads create.
+async function consultantLoad(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owners = (url.searchParams.get("owners") || "").split(",").filter((x) => /^\d+$/.test(x)).slice(0, 20);
+    const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (!owners.length || !/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) return json({ error: "owners, from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Date.parse(`${from}T00:00:00Z`) - 3600e3, toMs = Date.parse(`${to}T23:59:59.999Z`);
+    const day = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+    const days = {}, self = {}; let after, pages = 0, cancelled = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/meetings/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "IN", values: owners },
+          { propertyName: "hs_meeting_start_time", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: ["hs_meeting_start_time", "hubspot_owner_id", "hs_meeting_outcome", "hs_meeting_source"], limit: 200, ...(after ? { after } : {}) }) });
+      for (const m of j.results || []) {
+        const p = m.properties || {}, oc = (p.hs_meeting_outcome || "").toUpperCase();
+        if (oc === "CANCELED" || oc === "CANCELLED") { cancelled++; continue; }
+        const d = day(p.hs_meeting_start_time);
+        if (d < from || d > to) continue;
+        const o = (days[d] ||= {}); o[p.hubspot_owner_id] = (o[p.hubspot_owner_id] || 0) + 1;
+        if (p.hs_meeting_source === "MEETINGS_PUBLIC") self[d] = (self[d] || 0) + 1; // self-booked through a booking link
+      }
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 30);
+    return json({ from, to, owners, days, self, cancelled, truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
 async function meetingsBooked(url, env) {
   try {
     const API = "https://api.hubapi.com";
@@ -5419,6 +5730,35 @@ async function googleSpendIngest(request, env) {
     rows: kept.concat(fresh).sort((a, b) => a.date.localeCompare(b.date) || b.spend - a.spend) };
   await env.SPEND_KV.put(GOOGLE_SPEND_KEY, JSON.stringify(out));
   return json({ ok: true, received: fresh.length, stored: out.rows.length });
+}
+// Liquidity v2 (Adam, 8 Dec): who's off, from the team's Google Calendars. A Google Apps Script in Adam's
+// account (scripts/liquidity-calendar.js, hourly, read-only calendar access) posts, per HubSpot owner id,
+// the days they're off (1 = all day, 0.5 = half day) — Out-of-office events and all-day "holiday / leave /
+// sick" events only. No event titles, times or emails are sent or stored. Header X-Ingest-Key = CAL_INGEST_KEY.
+const CAL_OFF_KEY = "cal-off-v1";
+async function calendarIngest(request, env) {
+  if (request.method !== "POST") return json({ error: "POST only" }, 405);
+  if (!env.CAL_INGEST_KEY || !(await sameSecret(request.headers.get("x-ingest-key") || "", env.CAL_INGEST_KEY))) return json({ error: "bad key" }, 401);
+  if (!env.SPEND_KV) return json({ error: "SPEND_KV not bound" }, 500);
+  let body; try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+  const from = String(body.from || ""), to = String(body.to || "");
+  if (!isDay(from) || !isDay(to) || from > to) return json({ error: "from / to (YYYY-MM-DD) required" }, 400);
+  const people = {};
+  for (const [id, days] of Object.entries(body.people || {}).slice(0, 40)) {
+    if (!/^\d+$/.test(id) || typeof days !== "object" || !days) continue;
+    const o = {};
+    for (const [d, v] of Object.entries(days)) { const f = Number(v); if (isDay(d) && d >= from && d <= to && (f === 0.5 || f === 1)) o[d] = f; }
+    people[id] = o;
+  }
+  const noAccess = (Array.isArray(body.noAccess) ? body.noAccess : []).map(String).filter((x) => /^\d+$/.test(x)).slice(0, 40);
+  const out = { updatedAt: new Date().toISOString(), from, to, people, noAccess };
+  await env.SPEND_KV.put(CAL_OFF_KEY, JSON.stringify(out));
+  return json({ ok: true, people: Object.keys(people).length, offDays: Object.values(people).reduce((n, o) => n + Object.keys(o).length, 0), noAccess: noAccess.length });
+}
+async function calendarOff(env) {
+  const d = env.SPEND_KV ? await env.SPEND_KV.get(CAL_OFF_KEY, "json") : null;
+  return new Response(JSON.stringify(d ? { connected: true, ...d } : { connected: false, people: {} }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 async function googleSpend(url, env) {
   const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "9999-12-31";
