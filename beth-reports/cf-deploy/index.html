@@ -624,6 +624,8 @@
   .lqv2-spent { fill: var(--camp-1); background: var(--camp-1); opacity: .75; } .lqv2-off { fill: var(--camp-8); font-weight: 700; }
   .lqv2-avail { fill: color-mix(in srgb, var(--good) 10%, transparent); stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 4 3; background: color-mix(in srgb, var(--good) 15%, transparent); border: 1.5px dashed var(--good); }
   .lqv2-key { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 2px solid var(--text-primary); }
+  .lqv2-avg { stroke: var(--camp-2); stroke-width: 2; stroke-dasharray: 6 4; } .lqv2-avgt { fill: var(--camp-2); font-weight: 800; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
+  .lqv2-key.avg { border-top: 2px dashed var(--camp-2); }
   .lqv2-key.tgt { border-top: 2px dashed var(--text-muted); } .lqv2-key.need { border-top: 2px solid var(--camp-2); }
   .lqp { display: grid; gap: 22px; margin-top: 10px; }
   .lqp-team h3 { margin: 0; font-size: 17px; } .lqp-team h3 a { color: var(--text-primary); text-decoration: none; }
@@ -2495,9 +2497,11 @@ function lqV2Html(stats, rows) {
     let cp = "", tp = "", np = "";
     pts.forEach((p, i) => { const x0 = L + slot * i, x1 = x0 + slot; cp += `${i ? "L" : "M"}${x0},${y1(p.cap)} L${x1},${y1(p.cap)} `; tp += `${i ? "L" : "M"}${x0},${y1(p.cap * r.target)} L${x1},${y1(p.cap * r.target)} `; });
     let pen = false; pts.forEach((p, i) => { if (p.need == null) { pen = false; return; } np += `${pen ? "L" : "M"}${cx(i)},${y2(p.need)} `; pen = true; });
-    svg += `<path d="${cp}" class="lqv2-cap"/>` + (SDR ? `<path d="${tp}" class="lqv2-tgt"/><path d="${np}" class="lqv2-need"/>` + pts.map((p, i) => p.need == null ? "" : `<circle cx="${cx(i)}" cy="${y2(p.need)}" r="3.5" class="lqv2-needdot"/>`).join("") : "");
+    // SDRs (Adam, 8 Dec): average new leads a day (days so far) instead of the 90% target line.
+    if (SDR && avgBooked != null) svg += `<line x1="${L}" x2="${W - R}" y1="${y1(avgBooked)}" y2="${y1(avgBooked)}" class="lqv2-avg"/><text x="${L + 6}" y="${y1(avgBooked) - 6}" class="ao-tick lqv2-avgt">Average ${f1(avgBooked)} a day</text>`;
+    svg += `<path d="${cp}" class="lqv2-cap"/>` + (SDR ? `<path d="${np}" class="lqv2-need"/>` + pts.map((p, i) => p.need == null ? "" : `<circle cx="${cx(i)}" cy="${y2(p.need)}" r="3.5" class="lqv2-needdot"/>`).join("") : "");
     const chart = `<svg viewBox="0 0 ${W} ${H}" class="ao-svg" role="img" aria-label="${esc(NAME[team])}: meetings vs capacity and ad spend per working day">${svg}</svg>`;
-    const legend = SDR ? `<div class="gov-legend"><span><span class="gov-dot lq-rep"></span>New leads</span><span><span class="lqv2-key cap"></span>Capacity (SDRs on × ${r.perHead})</span><span><span class="lqv2-key tgt"></span>Target ${Math.round(r.target * 100)}%</span><span><span class="gov-dot lqv2-spent"></span>Ad spend</span><span><span class="lqv2-key need"></span>Spend needed</span></div>`
+    const legend = SDR ? `<div class="gov-legend"><span><span class="gov-dot lq-rep"></span>New leads</span><span><span class="lqv2-key cap"></span>Capacity (SDRs on × ${r.perHead})</span><span><span class="lqv2-key avg"></span>Average new leads a day</span><span><span class="gov-dot lqv2-spent"></span>Ad spend</span><span><span class="lqv2-key need"></span>Spend needed</span></div>`
       : `<div class="gov-legend"><span><span class="gov-dot lq-self"></span>Self-booked</span><span><span class="gov-dot lq-rep"></span>Booked by a rep</span><span><span class="gov-dot lqv2-avail"></span>Available</span><span><span class="lqv2-key cap"></span>Capacity (people on × ${r.perHead})</span></div>`;
     const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
     const avgSelf = past.length ? sum((p) => p.self) / n : null, avgAvail = past.length ? sum((p) => p.cap - p.booked) / n : null, avgCapPast = past.length ? sum((p) => p.cap) / n : avgCap;
