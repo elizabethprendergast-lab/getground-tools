@@ -1107,6 +1107,7 @@ export default {
     if (url.pathname === "/api/pipeline-overview") return pipelineOverview(url, env);
     if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
     if (url.pathname === "/api/calendar-off") return calendarOff(env);
+    if (url.pathname === "/api/days-off") return daysOff(request, env);
     if (url.pathname === "/api/hot-dismiss") return hotDismiss(request, url, env);
     if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
@@ -5839,9 +5840,31 @@ async function calendarIngest(request, env) {
   await env.SPEND_KV.put(CAL_OFF_KEY, JSON.stringify(out));
   return json({ ok: true, people: Object.keys(people).length, offDays: Object.values(people).reduce((n, o) => n + Object.keys(o).length, 0), noAccess: noAccess.length });
 }
+// Days off logged by hand on Liquidity v2 (Adam, 8 Dec) — SPEND_KV "manual-off-v1": { ownerId: { date: 1 | 0.5 } }.
+// Merged over the calendar feed (manual wins), so the page reads one list either way.
+const MANUAL_OFF_KEY = "manual-off-v1";
 async function calendarOff(env) {
   const d = env.SPEND_KV ? await env.SPEND_KV.get(CAL_OFF_KEY, "json") : null;
-  return new Response(JSON.stringify(d ? { connected: true, ...d } : { connected: false, people: {} }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const m = env.SPEND_KV ? (await env.SPEND_KV.get(MANUAL_OFF_KEY, "json")) || {} : {};
+  const people = { ...((d && d.people) || {}) };
+  for (const [id, days] of Object.entries(m)) people[id] = { ...(people[id] || {}), ...days };
+  for (const id of Object.keys(people)) for (const k of Object.keys(people[id])) if (!people[id][k]) delete people[id][k];
+  const out = { connected: !!d || Object.keys(m).length > 0, calendar: !!d, ...(d || {}), people, manual: m };
+  return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+async function daysOff(request, env) {
+  if (!env.SPEND_KV) return json({ error: "SPEND_KV not bound" }, 500);
+  if (request.method === "GET") return json((await env.SPEND_KV.get(MANUAL_OFF_KEY, "json")) || {});
+  if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
+  let b; try { b = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const id = String(b.ownerId || ""), date = String(b.date || ""), v = Number(b.value);
+  if (!/^\d+$/.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || ![0, 0.5, 1].includes(v)) return json({ error: "ownerId, date and value (0, 0.5 or 1) required" }, 400);
+  const m = (await env.SPEND_KV.get(MANUAL_OFF_KEY, "json")) || {};
+  m[id] = m[id] || {};
+  // 0 = working: kept as an explicit 0 so it also overrides a calendar day off.
+  m[id][date] = v;
+  await env.SPEND_KV.put(MANUAL_OFF_KEY, JSON.stringify(m));
+  return json({ ok: true });
 }
 async function googleSpend(url, env) {
   const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "9999-12-31";

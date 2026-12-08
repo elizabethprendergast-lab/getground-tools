@@ -2,3 +2,4 @@
 # local wrangler dev artefacts (never commit secrets)
 .dev.vars
 .wrangler/
+beth-reports/node_modules/
