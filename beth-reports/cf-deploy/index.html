@@ -557,6 +557,8 @@
   .lq-fc { opacity: .45; }
   .rep-dd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
   .rep-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .rep-camp-dd { min-width: 320px; max-width: 100%; font-weight: 500; }
+  .rep-stage-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+  .rep-deal-table td a { color: var(--text-primary); }
   .rep-mtg-list { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
   .rep-mtg-list > summary { cursor: pointer; font-size: 15px; padding: 6px 0; list-style-position: inside; }
   .rep-mtg-list > summary .sub { font-weight: 400; margin-left: 6px; }
@@ -3125,6 +3127,43 @@ function repMtgsRender(rep) {
   if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
   el.innerHTML = repMeetingsHtml(null, rep);
 }
+// ---- Active deals (Adam, 8 Dec): an IC / PC's open deals by name, top of their page. Pipeline dropdown,
+// stage chips (click to filter), collapsible list. /api/rep-deals = deals they own that aren't closed.
+const repDealData = {}; let repDealSel = { pipe: "", stage: "" }, repDealOpen = null;
+function repDealsRender(rep) {
+  const el = document.getElementById("rep-deals");
+  if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
+  const u = `/api/rep-deals?owner=${rep.ownerId}`;
+  if (!(u in repDealData)) { repDealData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { repDealData[u] = d; if (repMtgRep() === rep) repDealsRender(rep); }); }
+  const d = repDealData[u];
+  const head = (sub) => `<section class="card rep-card"><h2>Active deals — ${esc(rep.name)}</h2><p class="sub">${sub}</p>`;
+  if (d === undefined) { el.innerHTML = head("Loading deals…") + `</section>`; return; }
+  if (!d || d.error) { el.innerHTML = head(`<span class="warn-t">Couldn't load deals: ${esc((d && d.error) || "network error")}</span>`) + `</section>`; return; }
+  const money = (n) => n ? "£" + Math.round(n).toLocaleString("en-GB") : "–";
+  const days = (t) => t ? Math.max(0, Math.round((Date.now() - Date.parse(t)) / 864e5)) : null;
+  const pipes = [...new Map(d.rows.map((r) => [r.pipeline, r.pipelineOrder])).entries()].sort((a, b) => a[1] - b[1]).map(([n]) => n);
+  if (repDealSel.pipe && !pipes.includes(repDealSel.pipe)) repDealSel = { pipe: "", stage: "" };
+  const inPipe = d.rows.filter((r) => !repDealSel.pipe || r.pipeline === repDealSel.pipe);
+  const stages = [...new Map(inPipe.map((r) => [repDealSel.pipe ? r.stage : `${r.pipeline} · ${r.stage}`, [r.pipelineOrder, r.stageOrder]])).entries()].sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1]).map(([n]) => n);
+  const stageKey = (r) => repDealSel.pipe ? r.stage : `${r.pipeline} · ${r.stage}`;
+  const shown = inPipe.filter((r) => !repDealSel.stage || stageKey(r) === repDealSel.stage).sort((a, b) => a.pipelineOrder - b.pipelineOrder || a.stageOrder - b.stageOrder || String(b.created).localeCompare(String(a.created)));
+  const total = shown.reduce((n, r) => n + r.amount, 0);
+  const open = repDealOpen == null ? shown.length <= 25 : repDealOpen;
+  el.innerHTML = head(`${d.rows.length} open deal${d.rows.length === 1 ? "" : "s"} ${esc(rep.label)} owns in HubSpot, by pipeline and stage. Pick a pipeline, then a stage, to filter; click a deal to open it.`)
+    + `<div class="rep-dd-row"><label for="rep-deal-pipe">Pipeline</label><select id="rep-deal-pipe" class="lq-in rep-camp-dd"><option value="">All pipelines (${d.rows.length})</option>${pipes.map((p) => `<option value="${esc(p)}"${p === repDealSel.pipe ? " selected" : ""}>${esc(p.trim())} (${d.rows.filter((r) => r.pipeline === p).length})</option>`).join("")}</select></div>
+    <div class="rep-stage-chips">${!repDealSel.pipe ? pipes.map((p) => `<button class="gov-pill" data-deal-pipe="${esc(p)}">${esc(p.trim())} · ${d.rows.filter((r) => r.pipeline === p).length}</button>`).join("")
+      : `<button class="gov-pill${repDealSel.stage ? "" : " on"}" data-deal-stage="">All stages · ${inPipe.length}</button>` + stages.map((st) => `<button class="gov-pill${repDealSel.stage === st ? " on" : ""}" data-deal-stage="${esc(st)}">${esc(st)} · ${inPipe.filter((r) => stageKey(r) === st).length}</button>`).join("")}</div>
+    <details class="rep-mtg-list" id="rep-deal-list"${open ? " open" : ""}><summary><b>Deal details</b> <span class="sub">${shown.length} deal${shown.length === 1 ? "" : "s"}${total ? ` · ${money(total)} total` : ""} · stage order, newest first</span></summary>
+      <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Pipeline</th><th>Stage</th><th class="num">Amount</th><th class="num">Age</th><th>Last activity</th></tr></thead><tbody>
+      ${shown.map((r) => { const a = days(r.created), la = days(r.lastActivity); return `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.pipeline.trim())}</td><td class="nowrap">${esc(r.stage)}</td><td class="num">${money(r.amount)}</td><td class="num">${a == null ? "–" : a + "d"}</td><td class="nowrap ${la != null && la > 14 ? "warn-t" : ""}">${la == null ? "none logged" : la === 0 ? "today" : la + "d ago"}</td></tr>`; }).join("")}
+      </tbody></table></div></details></section>`;
+  const sel = document.getElementById("rep-deal-pipe");
+  if (sel) sel.addEventListener("change", () => { repDealSel = { pipe: sel.value, stage: "" }; repDealsRender(rep); });
+  el.querySelectorAll("[data-deal-pipe]").forEach((b) => b.addEventListener("click", () => { repDealSel = { pipe: b.dataset.dealPipe, stage: "" }; repDealsRender(rep); }));
+  el.querySelectorAll("[data-deal-stage]").forEach((b) => b.addEventListener("click", () => { repDealSel.stage = b.dataset.dealStage; repDealOpen = true; repDealsRender(rep); }));
+  const det = document.getElementById("rep-deal-list");
+  if (det) det.addEventListener("toggle", () => { repDealOpen = det.open; });
+}
 const repMtgData = {}; // url -> payload (undefined = loading)
 let repMtgOpen = false; // meeting list open/closed, kept across redraws
 document.addEventListener("toggle", (e) => { if (e.target.id === "rep-mtg-list") repMtgOpen = e.target.open; }, true);
@@ -3749,7 +3788,7 @@ function repPageHtml(rep) {
     ${rep.group === "IC" || rep.group === "PC" ? `<div class="rep-dd-row"><label for="rep-camp-dd">Call campaign</label><div id="rep-simple" class="rep-dd"><select disabled><option>Loading…</option></select></div></div>` : rep.simple ? `<section class="card rep-card"><h2>Your campaigns</h2><p class="sub">Click a campaign to open those tasks in HubSpot, then click Start tasks.</p><div id="rep-simple"><p class="sub">Loading…</p></div></section>` : `<section class="card rep-card"><div id="rep-plan-head">${repPlanHeadHtml(rep)}</div><div id="rep-plan"><p class="sub">Loading…</p></div></section>`}
     ${rep.group === "IC" || rep.group === "PC" ? "" : `<div class="rep-controls" id="rep-controls" style="margin: 4px 0 16px;">${repControlsHtml()}</div>`}
     <div class="stat-row" id="rep-tiles"${rep.group === "IC" || rep.group === "PC" ? ' style="display:none"' : ""}><div class="stat-tile"><div class="label">Loading…</div><div class="value">–</div></div></div>
-    ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
+    ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-deals"><section class="card rep-card"><h2>Active deals</h2><p class="sub">Loading deals…</p></section></div><div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
       : `<section class="card rep-card"><div class="card-head"><h2>Tasks completed</h2><span id="rep-period-wrap">${periodSegHtml()}</span></div><div id="rep-tasks-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
     <section class="card rep-card"><h2>Meetings booked</h2><p class="sub">Meetings ${esc(rep.label)} booked, split by the contact's call campaign.</p><div id="rep-meet-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
     ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
@@ -3945,7 +3984,7 @@ function prefetchOtherReps(current) {
 }
 async function loadRep(rep) {
   setTimeout(() => prefetchOtherReps(rep), 0);
-  setTimeout(() => repMtgsRender(rep), 0); // IC / PC meetings block (no-op for SDRs)
+  setTimeout(() => { repMtgsRender(rep); repDealsRender(rep); }, 0); // IC / PC meetings + active deals (no-op for SDRs)
   const per = repPeriod(), aKey = repActKey(rep), rd = repRangeDates();
   const qP = repCache.queue[rep.key] ? Promise.resolve(repCache.queue[rep.key]) : fetch(`/api/rep-queue?report=${REPORT_KEY}&owner=${rep.ownerId}`).then((r) => r.json());
   // Tasks and meetings are separate requests (each gets its own Cloudflare subrequest budget).

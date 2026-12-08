@@ -1103,6 +1103,7 @@ export default {
     if (url.pathname === "/api/meetings") return meetingsBooked(url, env);
     if (url.pathname === "/api/consultant-load") return consultantLoad(url, env);
     if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
+    if (url.pathname === "/api/rep-deals") return repDeals(url, env);
     if (url.pathname === "/api/new-leads") return newLeads(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
     if (url.pathname === "/api/chatgpt-ltd") return chatgptLtdReport(url, env, ctx);
@@ -4022,6 +4023,37 @@ async function repMeetings(url, env) {
         campaign: String(c.power_dialler__active_task || "").replace(/\s+/g, " ").trim().replace(/^Call \| /, "") || "No call campaign" });
     }
     return json({ owner, from, to, rows, truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/rep-deals?owner=<owner id> — one IC / PC's open deals (their pipeline), for the top of their Sales
+// Overview page (Adam, 8 Dec): name, pipeline, stage (in pipeline order), amount, created, last activity.
+async function repDeals(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const owner = url.searchParams.get("owner") || "";
+    if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
+    const pl = await hsFetch(`${API}/crm/v3/pipelines/deals`, { headers: H });
+    const pipes = {}, stages = {};
+    for (const p of pl.results || []) { pipes[p.id] = { label: p.label, order: p.displayOrder || 0 };
+      for (const st of p.stages || []) stages[st.id] = { label: st.label, order: st.displayOrder || 0, closed: String((st.metadata || {}).isClosed) === "true" }; }
+    const deals = []; let after, pages = 0;
+    do {
+      const j = await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_is_closed", operator: "EQ", value: "false" }] }],
+        properties: ["dealname", "dealstage", "pipeline", "amount", "createdate", "notes_last_updated", "hs_lastmodifieddate", "closedate"],
+        sorts: [{ propertyName: "createdate", direction: "DESCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+      deals.push(...(j.results || []));
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 10);
+    const rows = deals.map((d) => { const p = d.properties || {}, st = stages[p.dealstage] || {}, pi = pipes[p.pipeline] || {};
+      return { id: d.id, name: p.dealname || "(no name)", pipeline: pi.label || p.pipeline, pipelineOrder: pi.order ?? 99, stage: st.label || p.dealstage, stageOrder: st.order ?? 99,
+        amount: Number(p.amount) || 0, created: p.createdate, lastActivity: p.notes_last_updated || null, closeDate: p.closedate || null }; })
+      .filter((r) => !(stages[deals.find((d) => d.id === r.id).properties.dealstage] || {}).closed);
+    return json({ owner, rows, truncated: !!after });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }
