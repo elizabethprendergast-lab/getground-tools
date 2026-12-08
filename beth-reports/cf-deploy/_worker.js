@@ -4025,6 +4025,7 @@ async function repMeetings(url, env) {
       const self = p.hs_meeting_source === "MEETINGS_PUBLIC";
       rows.push({ id: m.id, contactId: cid || null, name: [c.firstname, c.lastname].filter(Boolean).join(" ") || c.email || "(no contact)", title: p.hs_meeting_title || "",
         startTime: p.hs_meeting_start_time, bookedAt: p.hs_createdate, status, result, tone, selfBooked: self, host: ownerNames[p.hubspot_owner_id] || "",
+        ownerId: p.hubspot_owner_id || "", outcome: oc, // raw HubSpot outcome, for the Meeting outcome review (Adam, 8 Dec)
         bookedBy: self ? "" : users[String(p.hs_created_by_user_id || "")] || "",
         campaign: String(c.power_dialler__active_task || "").replace(/\s+/g, " ").trim().replace(/^Call \| /, "") || "No call campaign" });
     }
