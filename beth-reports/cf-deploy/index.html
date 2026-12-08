@@ -3145,14 +3145,13 @@ function repMeetingsHtml(stats, rep) {
   const top = head + (rows.length ? `<div class="stat-row gov-tiles">${tiles.map(([l, v, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("")}</div>
     ${govChartHtml(rows, order, labels, from || qFrom, to || qTo)}${legend}` : `<div class="empty-state">No meetings in this period.</div>`) + `</section>`;
   if (!rows.length) return top;
-  const byCamp = `<section class="card rep-card"><h2>By campaign</h2><p class="sub">${esc(rangeTxt)}. Positive, negative and no outcome count meetings that happened.</p>${govTableHtml(rows, order, labels, "All " + rep.label)}</section>`;
-  const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows;
+  const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows; // no By campaign card here (Adam, 8 Dec)
   const days = [...new Set(list.map((r) => r.key))];
   const detail = `<section class="card rep-card"><div class="gov-head"><div><h2>Meetings</h2><p class="sub">${gov.day ? `Just ${esc(keyFmt(gov.day, { weekday: "long", day: "numeric", month: "short" }))}` : esc(rangeTxt)} · ${list.length} meeting${list.length === 1 ? "" : "s"}, in time order. Click a name to open them in HubSpot.</p></div>
       ${gov.day ? `<button class="gov-pill" data-gov-day="">Show all days</button>` : ""}</div>
       ${days.length ? days.map((k) => { const dr = list.filter((r) => r.key === k); return `<div class="gov-day"><h3>${esc(keyFmt(k, { weekday: "long", day: "numeric", month: "short" }))}${k === t ? ` <span class="gov-tag">Today</span>` : ""}<span class="ph-note">${dr.length} meeting${dr.length === 1 ? "" : "s"}</span></h3>${govMeetingTable(dr, order, labels, portalId)}</div>`; }).join("") : `<div class="empty-state">No meetings on this day.</div>`}
     </section>`;
-  return top + byCamp + detail;
+  return top + detail;
 }
 // One listener for the overview's controls (the page is re-rendered on each change).
 document.addEventListener("click", (e) => {
