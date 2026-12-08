@@ -557,6 +557,10 @@
   .lq-fc { opacity: .45; }
   .rep-dd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
   .rep-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .rep-camp-dd { min-width: 320px; max-width: 100%; font-weight: 500; }
+  .hot-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+  .hot-badge.h-hot { background: var(--camp-8); color: #fff; } .hot-badge.h-warm { background: var(--camp-4); color: #3a2a00; } .hot-badge.h-look { background: var(--gridline); color: var(--text-secondary); }
+  .hot-snip { margin-top: 4px; font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+  .rep-hot-table td { vertical-align: top; } .rep-hot-table td a { color: var(--text-primary); }
   .rep-funnel-x { display: flex; gap: 6px; margin: 12px 0 4px; overflow-x: auto; padding-bottom: 4px; }
   .rfx-col { flex: 1 1 0; min-width: 92px; max-width: 170px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; border: 0; border-radius: 10px; background: none; font: inherit; color: var(--text-primary); cursor: pointer; }
   .rfx-col:hover { background: var(--gridline); } .rfx-col.on { background: color-mix(in srgb, var(--purple) 12%, transparent); }
@@ -3197,6 +3201,29 @@ function repDealsRender(rep) {
   const det = document.getElementById("rep-deal-list");
   if (det) det.addEventListener("toggle", () => { repDealOpen = det.open; });
 }
+// ---- Hot leads (Adam, 8 Dec): auto-picked contacts this IC / PC should follow up, and why (/api/rep-hot-leads:
+// positive calls / meetings / keen notes in the last 60 days, latest signal not negative, not already in their deals).
+const repHotData = {}; let repHotAll = false;
+function repHotRender(rep) {
+  const el = document.getElementById("rep-hot");
+  if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
+  const u = `/api/rep-hot-leads?owner=${rep.ownerId}${rep.group === "IC" ? "&pipe=plans" : ""}`;
+  if (!(u in repHotData)) { repHotData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { repHotData[u] = d; if (repMtgRep() === rep) repHotRender(rep); }); }
+  const d = repHotData[u];
+  const head = `<section class="card rep-card"><h2>Hot leads — worth a follow-up</h2><p class="sub">People ${esc(rep.label)} has met in the last 60 days (meetings that happened), picked on what's happened since their latest meeting: the meeting outcome (Positive / Follow up / no-show to rebook / nothing logged), then ${esc(rep.label)}'s calls since (Positive / Progress to deal / Thinking about it / Ring back later) and notes that sound keen. Left out: anyone whose latest call or note was negative, anyone already in ${esc(rep.label)}'s ${rep.group === "IC" ? "Plans" : "New Build"} deals, and closed won.</p>`;
+  if (d === undefined) { el.innerHTML = head + `<p class="sub">Reading calls, notes and meetings…</p></section>`; return; }
+  if (!d || d.error) { el.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; return; }
+  if (!d.rows.length) { el.innerHTML = head + `<div class="empty-state">Nobody stands out right now.</div></section>`; return; }
+  const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const shown = repHotAll ? d.rows : d.rows.slice(0, 12);
+  el.innerHTML = head + `<div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-hot-table"><thead><tr><th></th><th>Lead</th><th>Why follow up</th><th>Last signal</th><th>Next step</th></tr></thead><tbody>
+    ${shown.map((r) => `<tr><td><span class="hot-badge h-${r.heat === "Hot" ? "hot" : r.heat === "Warm" ? "warm" : "look"}">${esc(r.heat)}</span></td>
+      <td class="nowrap"><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(r.contactId)}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
+      <td><div>${r.why.map(esc).join(" · ")}</div>${r.snippet ? `<div class="hot-snip">“${esc(r.snippet)}”</div>` : ""}</td>
+      <td class="nowrap">${day(r.lastSignal)}</td><td class="nowrap">${r.nextStep ? day(r.nextStep) : `<span class="warn-t">none</span>`}</td></tr>`).join("")}
+    </tbody></table></div>${d.rows.length > 12 ? `<button class="gov-pill" id="rep-hot-more" style="margin-top:10px">${repHotAll ? "Show top 12" : `Show all ${d.rows.length}`}</button>` : ""}</section>`;
+  const b = document.getElementById("rep-hot-more"); if (b) b.addEventListener("click", () => { repHotAll = !repHotAll; repHotRender(rep); });
+}
 const repMtgData = {}; // url -> payload (undefined = loading)
 let repMtgOpen = false; // meeting list open/closed, kept across redraws
 document.addEventListener("toggle", (e) => { if (e.target.id === "rep-mtg-list") repMtgOpen = e.target.open; }, true);
@@ -3821,7 +3848,7 @@ function repPageHtml(rep) {
     ${rep.group === "IC" || rep.group === "PC" ? `<div class="rep-dd-row"><label for="rep-camp-dd">Call campaign</label><div id="rep-simple" class="rep-dd"><select disabled><option>Loading…</option></select></div></div>` : rep.simple ? `<section class="card rep-card"><h2>Your campaigns</h2><p class="sub">Click a campaign to open those tasks in HubSpot, then click Start tasks.</p><div id="rep-simple"><p class="sub">Loading…</p></div></section>` : `<section class="card rep-card"><div id="rep-plan-head">${repPlanHeadHtml(rep)}</div><div id="rep-plan"><p class="sub">Loading…</p></div></section>`}
     ${rep.group === "IC" || rep.group === "PC" ? "" : `<div class="rep-controls" id="rep-controls" style="margin: 4px 0 16px;">${repControlsHtml()}</div>`}
     <div class="stat-row" id="rep-tiles"${rep.group === "IC" || rep.group === "PC" ? ' style="display:none"' : ""}><div class="stat-tile"><div class="label">Loading…</div><div class="value">–</div></div></div>
-    ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-deals"><section class="card rep-card"><h2>Active deals</h2><p class="sub">Loading deals…</p></section></div><div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
+    ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-deals"><section class="card rep-card"><h2>Active deals</h2><p class="sub">Loading deals…</p></section></div><div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div><div id="rep-hot"><section class="card rep-card"><h2>Hot leads</h2><p class="sub">Finding leads worth a follow-up…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
       : `<section class="card rep-card"><div class="card-head"><h2>Tasks completed</h2><span id="rep-period-wrap">${periodSegHtml()}</span></div><div id="rep-tasks-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
     <section class="card rep-card"><h2>Meetings booked</h2><p class="sub">Meetings ${esc(rep.label)} booked, split by the contact's call campaign.</p><div id="rep-meet-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
     ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
@@ -4017,7 +4044,7 @@ function prefetchOtherReps(current) {
 }
 async function loadRep(rep) {
   setTimeout(() => prefetchOtherReps(rep), 0);
-  setTimeout(() => { repMtgsRender(rep); repDealsRender(rep); }, 0); // IC / PC meetings + active deals (no-op for SDRs)
+  setTimeout(() => { repMtgsRender(rep); repDealsRender(rep); repHotRender(rep); }, 0); // IC / PC meetings + active deals (no-op for SDRs)
   const per = repPeriod(), aKey = repActKey(rep), rd = repRangeDates();
   const qP = repCache.queue[rep.key] ? Promise.resolve(repCache.queue[rep.key]) : fetch(`/api/rep-queue?report=${REPORT_KEY}&owner=${rep.ownerId}`).then((r) => r.json());
   // Tasks and meetings are separate requests (each gets its own Cloudflare subrequest budget).
