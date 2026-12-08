@@ -1088,6 +1088,8 @@ export default {
     // Google Ads script (Adam, 4 Dec): runs hourly inside the Google Ads account and POSTs daily
     // campaign spend here. Own key (GOOGLE_INGEST_KEY), no site password; stored in KV (SPEND_KV).
     if (url.pathname === "/api/google-spend-ingest") return googleSpendIngest(request, env);
+    if (url.pathname === "/api/calendar-ingest") return calendarIngest(request, env);
+    if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (!isAuthed(request, env)) {
       if (url.pathname.startsWith("/api/")) return json({ error: "Authentication required" }, 401);
       return new Response(loginPageHtml(url.pathname + url.search, false), { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -5498,6 +5500,35 @@ async function googleSpendIngest(request, env) {
     rows: kept.concat(fresh).sort((a, b) => a.date.localeCompare(b.date) || b.spend - a.spend) };
   await env.SPEND_KV.put(GOOGLE_SPEND_KEY, JSON.stringify(out));
   return json({ ok: true, received: fresh.length, stored: out.rows.length });
+}
+// Liquidity v2 (Adam, 8 Dec): who's off, from the team's Google Calendars. A Google Apps Script in Adam's
+// account (scripts/liquidity-calendar.js, hourly, read-only calendar access) posts, per HubSpot owner id,
+// the days they're off (1 = all day, 0.5 = half day) — Out-of-office events and all-day "holiday / leave /
+// sick" events only. No event titles, times or emails are sent or stored. Header X-Ingest-Key = CAL_INGEST_KEY.
+const CAL_OFF_KEY = "cal-off-v1";
+async function calendarIngest(request, env) {
+  if (request.method !== "POST") return json({ error: "POST only" }, 405);
+  if (!env.CAL_INGEST_KEY || !(await sameSecret(request.headers.get("x-ingest-key") || "", env.CAL_INGEST_KEY))) return json({ error: "bad key" }, 401);
+  if (!env.SPEND_KV) return json({ error: "SPEND_KV not bound" }, 500);
+  let body; try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+  const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+  const from = String(body.from || ""), to = String(body.to || "");
+  if (!isDay(from) || !isDay(to) || from > to) return json({ error: "from / to (YYYY-MM-DD) required" }, 400);
+  const people = {};
+  for (const [id, days] of Object.entries(body.people || {}).slice(0, 40)) {
+    if (!/^\d+$/.test(id) || typeof days !== "object" || !days) continue;
+    const o = {};
+    for (const [d, v] of Object.entries(days)) { const f = Number(v); if (isDay(d) && d >= from && d <= to && (f === 0.5 || f === 1)) o[d] = f; }
+    people[id] = o;
+  }
+  const noAccess = (Array.isArray(body.noAccess) ? body.noAccess : []).map(String).filter((x) => /^\d+$/.test(x)).slice(0, 40);
+  const out = { updatedAt: new Date().toISOString(), from, to, people, noAccess };
+  await env.SPEND_KV.put(CAL_OFF_KEY, JSON.stringify(out));
+  return json({ ok: true, people: Object.keys(people).length, offDays: Object.values(people).reduce((n, o) => n + Object.keys(o).length, 0), noAccess: noAccess.length });
+}
+async function calendarOff(env) {
+  const d = env.SPEND_KV ? await env.SPEND_KV.get(CAL_OFF_KEY, "json") : null;
+  return new Response(JSON.stringify(d ? { connected: true, ...d } : { connected: false, people: {} }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 async function googleSpend(url, env) {
   const since = url.searchParams.get("since") || "", until = url.searchParams.get("until") || "9999-12-31";

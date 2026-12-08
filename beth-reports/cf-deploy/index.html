@@ -555,6 +555,15 @@
   .mb-tiles { margin-top: 14px; }
   .lq-ok { fill: var(--good); background: var(--good); } .lq-over { fill: var(--camp-8); background: var(--camp-8); } .lq-under { fill: var(--camp-4); background: var(--camp-4); }
   .lq-fc { opacity: .45; }
+  .lqp { display: grid; gap: 22px; margin-top: 10px; }
+  .lqp-team h3 { margin: 0; font-size: 17px; } .lqp-team h3 a { color: var(--text-primary); text-decoration: none; }
+  .lqp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 10px; }
+  .lqp-weeks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+  @media (max-width: 700px) { .lqp-weeks { grid-template-columns: 1fr; } }
+  .lqp-w { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-1); }
+  .lqp-wv { font-size: 24px; font-weight: 800; margin-top: 4px; } .lqp-wv span { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+  .lqp-wv.up, .lqp-up { color: var(--text-primary); } .lqp-wv.down, .lqp-down { color: var(--text-secondary); }
+  .lqp-off { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--gridline); font-size: 12px; font-weight: 600; margin: 1px 2px 1px 0; }
   .lqs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
   @media (max-width: 980px) { .lqs-grid { grid-template-columns: 1fr; } }
   .lqs-card { border: 1px solid var(--border); border-radius: 14px; padding: 18px; background: linear-gradient(180deg, var(--surface-1), var(--page-plane)); display: flex; flex-direction: column; gap: 12px; }
@@ -2259,17 +2268,68 @@ function lqSimpleHtml(rows) {
   return `<div class="lqs-grid">${rows.map(card).join("")}</div>
     <p class="ao-note">"Needed" = what it takes to fill each team to ${lq.target}% of capacity, based on the last ${lq.weeks} weeks' conversion and cost per lead (cost per lead usually rises when spend grows fast, so step up and re-check weekly). SDR covers all leads, IC Platform and PC Property — don't add the SDR spend to IC + PC.</p>`;
 }
+// ---- Plan (Liquidity v2, Adam 8 Dec): next 2 weeks, day by day — who's off (Google Calendar via the hourly
+// Apps Script, /api/calendar-off; people unticked on a team page count as off too), capacity that day, and
+// how much to raise or cut ad spend that day so the people on are filled to the target at CURRENT demand.
+// Spend change = (target meetings that day − meetings a day we get now) ÷ rate × cost per new ad lead.
+let lqCal; // undefined = loading
+function lqCalFetch() {
+  if (lqCal === undefined && !lqCalFetch.busy) { lqCalFetch.busy = true; fetch("/api/calendar-off").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { lqCal = d; if (lqTeam()) render(); }); }
+  return lqCal;
+}
+function lqPlanHtml(rows) {
+  const cal = lqCalFetch();
+  const m0 = (v) => v == null || !isFinite(v) ? "–" : "£" + Math.round(Math.abs(v)).toLocaleString("en-GB");
+  const sgn = (v) => v == null || !isFinite(v) ? "–" : (v >= 0 ? "+" : "−") + m0(v);
+  const f1 = (v) => v == null || !isFinite(v) ? "–" : (Math.round(v * 10) / 10).toLocaleString("en-GB");
+  const NAME = { sdr: "SDRs", ic: "Investment Consultants", pc: "Property Consultants" };
+  const offOf = (p, d, r) => r.offKeys.includes(p.key) ? 1 : cal && cal.people && cal.people[p.ownerId] ? cal.people[p.ownerId][d] || 0 : 0;
+  const calNote = cal === undefined ? `<p class="sub">Loading calendars…</p>`
+    : !cal || cal.error || !cal.connected ? `<p class="sub warn-t">Calendars aren't connected yet, so everyone counts as working (except anyone unticked on a team page). Set up the Google Apps Script to fill this in automatically.</p>`
+    : `<p class="sub">Who's off comes from Google Calendar (Out-of-office and all-day holiday / leave events), updated ${esc(new Date(cal.updatedAt).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }))}.${cal.noAccess && cal.noAccess.length ? ` <span class="warn-t">No access to ${cal.noAccess.length} calendar${cal.noAccess.length === 1 ? "" : "s"} — ${esc(REPS.filter((p) => cal.noAccess.includes(p.ownerId)).map((p) => p.name).join(", "))} count as working.</span>` : ""}</p>`;
+  const block = (r) => {
+    if (r.loading) return `<section class="lqp-team"><h3>${NAME[r.team]}</h3><p class="sub">Loading…</p></section>`;
+    if (!r.perHead) return `<section class="lqp-team"><h3>${NAME[r.team]}</h3><p class="sub">Set how many meetings one SDR can book a day (Simple view) to plan the SDRs.</p></section>`;
+    const days = r.fut.map((d) => {
+      const offs = r.people.map((p) => ({ p, f: offOf(p, d, r) })).filter((x) => x.f);
+      const on = r.people.length - offs.reduce((n, x) => n + x.f, 0), cap = on * r.perHead;
+      const gap = cap * r.target - r.avgDemand; // meetings a day short (+) or over (−) at current demand
+      const spend = r.cpl != null && r.rate ? gap / r.rate * r.cpl : null;
+      const liq = cap ? r.avgDemand / cap : null, st = !cap ? "over" : liq > 1 ? "over" : liq < (lq.low || 80) / 100 ? "under" : "ok";
+      return { d, offs, on, cap, gap, spend, liq, st, booked: r.diary ? r.diary(d) : null };
+    });
+    const wk = (lo, hi) => { const ds = days.filter((x) => x.d >= lo && x.d <= hi); if (!ds.length) return null; return { n: ds.length, on: ds.reduce((n, x) => n + x.on, 0) / ds.length, spend: ds.reduce((n, x) => n + (x.spend || 0), 0) / ds.length, offs: ds.reduce((n, x) => n + x.offs.reduce((a, o) => a + o.f, 0), 0) }; };
+    const t = r.today, mon = keyAdd(t, 7 - keyDow(t)); // next Monday
+    const w1 = wk(keyAdd(t, 1), keyAdd(mon, -1)), w2 = wk(mon, keyAdd(mon, 4)), w3 = wk(keyAdd(mon, 7), keyAdd(mon, 11));
+    const say = (w, lbl) => !w ? "" : `<div class="lqp-w"><div class="lqs-l">${lbl}</div><div class="lqp-wv ${w.spend > 0 ? "up" : "down"}">${sgn(w.spend)}<span> a day</span></div><div class="lqs-s">${f1(w.on)} of ${r.people.length} working on average${w.n < 5 ? ` (${w.n} day${w.n === 1 ? "" : "s"} shown)` : ""}${w.offs ? ` · ${f1(w.offs)} day${w.offs === 1 ? "" : "s"} off` : " · nobody off"}</div></div>`;
+    return `<section class="lqp-team"><div class="lqp-head"><h3><a href="/?section=ads&tab=liquidity&team=${r.team}">${NAME[r.team]}</a></h3>
+        <span class="sub">${r.team === "sdr" ? "Meetings to book" : "Meetings booked"} now: <b>${f1(r.avgDemand)} a day</b> · ${f1(r.avgNew)} new leads a day · ${r.spendDay != null ? m0(r.spendDay) : "–"} a day on ads · ${r.cpl != null ? m0(r.cpl) : "–"} per new lead</span></div>
+      <div class="lqp-weeks">${say(w1, "Rest of this week")}${say(w2, "Next week")}${say(w3, "Week after")}</div>
+      <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table gov-table lqp-table"><thead><tr><th>Day</th><th>Off</th><th class="num">On</th><th class="num">Capacity</th>${r.team === "sdr" ? "" : `<th class="num">Booked so far</th>`}<th class="num">Liquidity at current demand</th><th class="num">Change ad spend</th></tr></thead><tbody>
+      ${days.map((x) => `<tr><td class="nowrap">${esc(keyFmt(x.d, { weekday: "short", day: "numeric", month: "short" }))}</td>
+        <td>${x.offs.length ? x.offs.map((o) => `<span class="lqp-off">${esc(o.p.label)}${o.f < 1 ? " ½" : ""}</span>`).join(" ") : `<span class="muted">—</span>`}</td>
+        <td class="num">${f1(x.on)}</td><td class="num">${f1(x.cap)}</td>${r.team === "sdr" ? "" : `<td class="num">${x.booked ?? "–"}</td>`}
+        <td class="num"><span class="lq-badge ${x.st === "over" ? "lq-over" : x.st === "ok" ? "lq-ok" : "lq-under"}">${x.liq == null ? "Nobody on" : Math.round(x.liq * 100) + "%"}</span></td>
+        <td class="num"><b class="${x.spend > 0 ? "lqp-up" : "lqp-down"}">${sgn(x.spend)}</b></td></tr>`).join("")}
+      </tbody></table></div></section>`;
+  };
+  return `${calNote}<div class="lqp">${rows.filter((r) => r.team !== "sdr" || r.perHead).concat(rows.filter((r) => r.team === "sdr" && !r.perHead)).map(block).join("")}</div>
+    <p class="ao-note">Change ad spend = what to add (+) or take off (−) that day's ad budget so the people on are ${lq.target}% full at the demand we get now: (${lq.target}% of that day's capacity − meetings a day now) ÷ lead → meeting rate × cost per new ad lead. Leads turn into meetings a few days later, so make the change about a week ahead of the days shown. SDR covers all leads — don't add it to IC + PC.</p>`;
+}
 function lqOverviewHtml(stats) {
   const rows = LQ_TEAMS.map(([k]) => liquidityHtml(stats, k, "data"));
+  if (lq.view === "plan") return `<div class="ao-page"><section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity plan — next 2 weeks</h2></div>
+      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"], ["plan", "Plan"]].map(([k, l]) => `<a href="#" class="${lq.view === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
+    ${lqPlanHtml(rows)}</section></div>`;
   if (lq.view !== "detail") return `<div class="ao-page"><section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity — do we have enough demand?</h2></div>
-      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"]].map(([k, l]) => `<a href="#" class="${(lq.view || "simple") === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
+      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"], ["plan", "Plan"]].map(([k, l]) => `<a href="#" class="${(lq.view || "simple") === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
     ${lqSimpleHtml(rows)}</section></div>`;
   const m0 = (v) => v == null || !isFinite(v) ? "–" : "£" + Math.round(v).toLocaleString("en-GB");
   const f1 = (v) => v == null || !isFinite(v) ? "–" : (Math.round(v * 10) / 10).toLocaleString("en-GB");
   const pc = (v) => v == null || !isFinite(v) ? "–" : Math.round(v * 100) + "%";
   const badge = (r) => `<span class="lq-badge ${r.stCls}">${esc(r.stLabel)}</span>`;
   const table = `<section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity overview</h2></div>
-      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"]].map(([k, l]) => `<a href="#" class="${lq.view === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
+      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"], ["plan", "Plan"]].map(([k, l]) => `<a href="#" class="${lq.view === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
     <p class="ao-meta">Demand (new inbound leads × lead → meeting rate) against capacity (people on × meetings a day), per working day, last ${lq.weeks} weeks — and the daily leads and ad spend to fill each team to ${lq.target}%. Click a team for its settings.</p>
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table gov-table"><thead><tr><th>Team</th><th class="num">People on</th><th class="num">Leads / day</th><th class="num">Meetings needed / day</th><th class="num">Capacity / day</th><th class="num">${"In the diary / day"}</th><th class="num">Liquidity</th><th>Status</th><th class="num">Leads / day needed</th><th class="num">Ad spend / day</th><th class="num">Now</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td class="camp"><a href="/?section=ads&tab=liquidity&team=${r.team}">${r.team.toUpperCase()}</a></td><td class="num">${r.on} of ${r.of}</td><td class="num">${f1(r.avgLeads)}</td><td class="num">${f1(r.avgDemand)}</td><td class="num">${r.cap || "–"}</td><td class="num">${f1(r.avgDiary)}</td><td class="num">${pc(r.liq)}</td><td>${badge(r)}</td><td class="num"><b>${f1(r.needLeads)}</b></td><td class="num"><b>${m0(r.needSpend)}</b></td><td class="num">${m0(r.spendDay)}</td></tr>`).join("")}
@@ -2416,7 +2476,7 @@ function liquidityHtml(stats, team = lqTeam(), mode = "full") {
     : `<div class="ao-grid ao-g6">${tile("Meetings booked / day", f1(avgDemand), avgSelf != null ? `${f1(avgSelf)} self-booked · ${f1(avgDemand - avgSelf)} by reps` : "loading…")}${tile("Capacity / day", cap, `${on.length} on × ${perHead}`)}${tile("Liquidity", pc(liq), STATE[st][0], st === "over" ? "bad" : "")}${tile("One more off", pc(liqMinus), on.length > 1 ? `${on.length - 1} on × ${perHead} = ${cap - perHead}` : "nobody left", liqMinus > 1 ? "bad" : "")}${tile("Next 2 weeks", diary ? pc(fut.reduce((n, d) => n + (diary ? diary(d) : 0), 0) / Math.max(1, cap * fut.length)) : "–", diary ? `${fut.reduce((n, d) => n + (diary ? diary(d) : 0), 0)} booked of ${cap * fut.length} slots so far` : "loading…")}${tile("New leads / day", f1(avgLeads), `${team === "ic" ? "Platform" : "Property"}, last ${lq.weeks} weeks`)}</div>
       <p class="ao-note">Demand = meetings booked into the ${team.toUpperCase()}s' calendars (self-booked through a link + booked by a rep), averaged over the last ${lq.weeks} weeks' working days. Over ${cap} a day = too much demand; under ${Math.round(cap * low)} = not enough.</p>`;
   const legend = `<div class="gov-legend">${SDR ? `<span><span class="gov-dot lq-ok"></span>Balanced</span><span><span class="gov-dot lq-over"></span>Too much demand</span><span><span class="gov-dot lq-under"></span>Not enough demand</span>` : ""}${SDR ? `<span><span class="gov-dot lq-diary"></span>Meetings the SDRs booked</span>` : `<span><span class="gov-dot lq-self"></span>Self-booked</span><span><span class="gov-dot lq-rep"></span>Booked by a rep</span>`}<span><span class="lq-key-cap"></span>Capacity (people on)</span><span><span class="lq-key-capall"></span>Full team</span></div>`;
-  if (mode === "data") return { avgSelf, avgNew, loading: loading.length > 0 || (!SDR && avgDemand == null) || (cap && spendDay == null), team, on: on.length, of: people.length, perHead, other, target, adLeads, cpl, avgLeads, avgDemand, cap, avgDiary, liq, st, stLabel: STATE[st][0], stCls: STATE[st][1], needLeads: recoReady ? needLeads : null, needSpend: recoReady ? needSpend : null, spendDay };
+  if (mode === "data") return { rate, orgLeads, people, offKeys: off, diary, fut, today, avgSelf, avgNew, loading: loading.length > 0 || (!SDR && avgDemand == null) || (cap && spendDay == null), team, on: on.length, of: people.length, perHead, other, target, adLeads, cpl, avgLeads, avgDemand, cap, avgDiary, liq, st, stLabel: STATE[st][0], stCls: STATE[st][1], needLeads: recoReady ? needLeads : null, needSpend: recoReady ? needSpend : null, spendDay };
   if (mode === "compact") return `<section class="card" data-lq-team="${team}"><div class="ao-top"><div class="ao-titlebox"><h2><a href="/?section=ads&tab=liquidity&team=${team}">${teamName}</a> <span class="lq-badge ${STATE[st][1]}">${esc(STATE[st][0])}${liq != null ? " · " + pc(liq) : ""}</span></h2></div></div>
     ${ppl}${status}${tiles}${reco}
     <h3 class="ao-h">${SDR ? "Leads vs SDR capacity" : "Meetings booked vs capacity"} — per working day</h3>${legend}${chart}</section>`;
