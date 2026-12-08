@@ -555,6 +555,26 @@
   .mb-tiles { margin-top: 14px; }
   .lq-ok { fill: var(--good); background: var(--good); } .lq-over { fill: var(--camp-8); background: var(--camp-8); } .lq-under { fill: var(--camp-4); background: var(--camp-4); }
   .lq-fc { opacity: .45; }
+  .lqs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+  @media (max-width: 980px) { .lqs-grid { grid-template-columns: 1fr; } }
+  .lqs-card { border: 1px solid var(--border); border-radius: 14px; padding: 18px; background: linear-gradient(180deg, var(--surface-1), var(--page-plane)); display: flex; flex-direction: column; gap: 12px; }
+  .lqs-h { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; font-size: 17px; font-weight: 800; }
+  .lqs-h a { color: var(--text-primary); text-decoration: none; } .lqs-h a:hover { text-decoration: underline; }
+  .lqs-say { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-secondary); } .lqs-say b { color: var(--text-primary); }
+  .lqs-bar { position: relative; display: flex; gap: 2px; height: 22px; border-radius: 6px; background: var(--gridline); overflow: visible; }
+  .lqs-bar i { display: block; height: 100%; } .lqs-bar i:first-child { border-radius: 6px 0 0 6px; }
+  .lqs-other { background: var(--camp-7); } i.lqs-new.lq-ok { background: var(--good); } i.lqs-new.lq-over { background: var(--camp-8); } i.lqs-new.lq-under { background: var(--camp-4); }
+  .lqs-target { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--text-primary); }
+  .lqs-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-secondary); }
+  .lqs-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .lqs-key i.lqs-tk { width: 0; height: 12px; border-left: 2px dashed var(--text-primary); border-radius: 0; }
+  .lqs-cap { margin-left: auto; font-weight: 600; }
+  .lqs-nums { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .lqs-nums > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-1); }
+  .lqs-l { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+  .lqs-v { font-size: 18px; color: var(--text-secondary); margin-top: 4px; } .lqs-v b { color: var(--text-primary); font-size: 22px; } .lqs-arrow { color: var(--text-muted); }
+  .lqs-s { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .lqs-off, .lqs-set { font-size: 13px; color: var(--text-secondary); }
   .lq-badge { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }
   .lq-badge.lq-under { color: #3a2a00; }
   .lq-badge { white-space: nowrap; } [data-lq-team] h2 a { color: inherit; text-decoration: none; } [data-lq-team] h2 a:hover { text-decoration: underline; } .lq-fcbg { fill: var(--gridline); opacity: .35; }
@@ -2205,13 +2225,49 @@ function lqSdrBooked(people, from, to) {
 }
 // Liq Overview (Adam, 8 Dec): SDR, IC and PC on one page — a summary table, then each team's tiles,
 // recommendation and chart (compact). Settings for rate / history are on each team's own sub-tab.
+// Simple view (Adam, 8 Dec: "easier to show someone"): one card per team in plain words — how full the
+// team is (one bar), and the leads + ad spend a day to fill it. The detailed view is one click away.
+function lqSimpleHtml(rows) {
+  const m0 = (v) => v == null || !isFinite(v) ? "–" : "£" + Math.round(v).toLocaleString("en-GB");
+  const n0 = (v) => v == null || !isFinite(v) ? "–" : Math.round(v).toLocaleString("en-GB");
+  const NAME = { sdr: "SDRs", ic: "Investment Consultants", pc: "Property Consultants" };
+  const card = (r) => {
+    const SDR = r.team === "sdr";
+    if (r.loading) return `<div class="lqs-card"><div class="lqs-h"><span>${NAME[r.team]}</span></div><p class="lqs-say">Loading…</p></div>`;
+    if (!r.cap) return `<div class="lqs-card" data-lq-team="${r.team}"><div class="lqs-h"><span>${NAME[r.team]}</span><span class="lq-badge lq-under">Set capacity</span></div>
+      <p class="lqs-say">The SDRs book about <b>${n0(r.avgDiary)} meetings a day</b> from <b>${n0(r.avgLeads)} new leads a day</b>.</p>
+      <label class="lqs-set">How many meetings can one SDR book a day? <input type="number" class="lq-in" style="width:70px" data-lq-sdrcap min="0" placeholder="e.g. 8"></label></div>`;
+    const newM = SDR ? r.avgDemand : Math.max(0, r.avgDemand), other = SDR || (r.other || 0) < 0.5 ? 0 : r.other, used = other + newM;
+    const w = (v) => Math.max(0, Math.min(100, v / r.cap * 100));
+    const pct = Math.round(used / r.cap * 100);
+    const verdict = r.st === "over" ? "has more demand than it can take" : r.st === "ok" ? "is about right" : "has spare capacity";
+    return `<div class="lqs-card" data-lq-team="${r.team}">
+      <div class="lqs-h"><a href="/?section=liquidity&team=${r.team}">${NAME[r.team]}</a><span class="lq-badge ${r.stCls}">${esc(r.stLabel)}</span></div>
+      <p class="lqs-say">${r.on} ${SDR ? "SDRs" : "people"} can ${SDR ? "book" : "take"} <b>${r.cap} meetings a day</b>. The team ${verdict}: about <b>${pct}% full</b>.</p>
+      <div class="lqs-bar" title="${esc(`${n0(other)} a day from other meetings · ${Math.round(newM * 10) / 10} a day from new leads · capacity ${r.cap}`)}">
+        ${other ? `<i class="lqs-other" style="width:${w(other)}%"></i>` : ""}<i class="lqs-new ${r.stCls}" style="width:${w(newM)}%"></i>
+        <span class="lqs-target" style="left:${w(r.cap * r.target)}%"></span></div>
+      <div class="lqs-key">${other ? `<span><i class="lqs-other"></i>Other meetings ${n0(other)}</span>` : ""}<span><i class="lqs-new ${r.stCls}"></i>From new leads ${Math.round(newM * 10) / 10}</span><span><i class="lqs-tk"></i>Target ${Math.round(r.target * 100)}%</span><span class="lqs-cap">Capacity ${r.cap}</span></div>
+      <div class="lqs-nums">
+        <div><div class="lqs-l">New leads a day</div><div class="lqs-v">${n0(r.avgLeads)} <span class="lqs-arrow">→</span> <b>${n0(r.needLeads)}</b></div><div class="lqs-s">now → needed</div></div>
+        <div><div class="lqs-l">Ad spend a day</div><div class="lqs-v">${m0(r.spendDay)} <span class="lqs-arrow">→</span> <b>${m0(r.needSpend)}</b></div><div class="lqs-s">now → needed · ${m0(r.cpl)} per lead</div></div>
+      </div>
+      <label class="lqs-off">Who's on: ${r.on} of ${r.of} · <a href="/?section=liquidity&team=${r.team}">change</a></label></div>`;
+  };
+  return `<div class="lqs-grid">${rows.map(card).join("")}</div>
+    <p class="ao-note">"Needed" = what it takes to fill each team to ${lq.target}% of capacity, based on the last ${lq.weeks} weeks' conversion and cost per lead (cost per lead usually rises when spend grows fast, so step up and re-check weekly). SDR covers all leads, IC Platform and PC Property — don't add the SDR spend to IC + PC.</p>`;
+}
 function lqOverviewHtml(stats) {
   const rows = LQ_TEAMS.map(([k]) => liquidityHtml(stats, k, "data"));
+  if (lq.view !== "detail") return `<div class="ao-page"><section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity — do we have enough demand?</h2></div>
+      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"]].map(([k, l]) => `<a href="#" class="${(lq.view || "simple") === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
+    ${lqSimpleHtml(rows)}</section></div>`;
   const m0 = (v) => v == null || !isFinite(v) ? "–" : "£" + Math.round(v).toLocaleString("en-GB");
   const f1 = (v) => v == null || !isFinite(v) ? "–" : (Math.round(v * 10) / 10).toLocaleString("en-GB");
   const pc = (v) => v == null || !isFinite(v) ? "–" : Math.round(v * 100) + "%";
   const badge = (r) => `<span class="lq-badge ${r.stCls}">${esc(r.stLabel)}</span>`;
-  const table = `<section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity overview</h2></div></div>
+  const table = `<section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Liquidity overview</h2></div>
+      <div class="gov-kind">${[["simple", "Simple"], ["detail", "Detailed"]].map(([k, l]) => `<a href="#" class="${lq.view === k ? "on" : ""}" data-lq-view="${k}">${l}</a>`).join("")}</div></div>
     <p class="ao-meta">Demand (new inbound leads × lead → meeting rate) against capacity (people on × meetings a day), per working day, last ${lq.weeks} weeks — and the daily leads and ad spend to fill each team to ${lq.target}%. Click a team for its settings.</p>
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table gov-table"><thead><tr><th>Team</th><th class="num">People on</th><th class="num">Leads / day</th><th class="num">Meetings needed / day</th><th class="num">Capacity / day</th><th class="num">${"In the diary / day"}</th><th class="num">Liquidity</th><th>Status</th><th class="num">Leads / day needed</th><th class="num">Ad spend / day</th><th class="num">Now</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td class="camp"><a href="/?section=liquidity&team=${r.team}">${r.team.toUpperCase()}</a></td><td class="num">${r.on} of ${r.of}</td><td class="num">${f1(r.avgLeads)}</td><td class="num">${f1(r.avgDemand)}</td><td class="num">${r.cap || "–"}</td><td class="num">${f1(r.avgDiary)}</td><td class="num">${pc(r.liq)}</td><td>${badge(r)}</td><td class="num"><b>${f1(r.needLeads)}</b></td><td class="num"><b>${m0(r.needSpend)}</b></td><td class="num">${m0(r.spendDay)}</td></tr>`).join("")}
@@ -2342,7 +2398,7 @@ function liquidityHtml(stats, team = lqTeam(), mode = "full") {
     : `<div class="ao-grid ao-g6">${tile("Leads / working day", f1(avgLeads), `average, last ${lq.weeks} weeks`)}${tile("Meetings needed / day", f1(avgDemand), `leads × ${lq.rate[team]}%`)}${tile("Capacity / day", cap, `${on.length} on × ${perHead}`)}${tile("Liquidity", pc(liq), STATE[st][0], st === "over" ? "bad" : "")}${tile("One more off", pc(liqMinus), on.length > 1 ? `${on.length - 1} on × ${perHead} = ${cap - perHead}` : "nobody left", liqMinus > 1 ? "bad" : "")}${tile("In the diary / day", f1(avgDiary), avgDiary != null && cap ? `${pc(avgDiary / cap)} of capacity, all meetings` : "loading…")}</div>
       <p class="ao-note">To fill ${cap} slots a day the team needs <b>${rate ? f1(cap / rate) : "–"} leads</b> a working day at ${lq.rate[team]}% (now ${f1(avgLeads)}). Too much demand starts above ${rate ? f1(cap / rate) : "–"} leads a day; not enough below ${rate ? f1(cap * low / rate) : "–"}.</p>`;
   const legend = `<div class="gov-legend"><span><span class="gov-dot lq-ok"></span>Balanced</span><span><span class="gov-dot lq-over"></span>Too much demand</span><span><span class="gov-dot lq-under"></span>Not enough demand</span><span><span class="gov-dot lq-diary"></span>${SDR ? "Meetings the SDRs booked" : "Meetings in the diary"}</span><span><span class="lq-key-cap"></span>Capacity (people on)</span><span><span class="lq-key-capall"></span>Full team</span></div>`;
-  if (mode === "data") return { team, on: on.length, of: people.length, avgLeads, avgDemand, cap, avgDiary, liq, stLabel: STATE[st][0], stCls: STATE[st][1], needLeads: recoReady ? needLeads : null, needSpend: recoReady ? needSpend : null, spendDay };
+  if (mode === "data") return { loading: loading.length > 0 || (!SDR && avgDiary == null) || (cap && spendDay == null), team, on: on.length, of: people.length, perHead, other, target, adLeads, cpl, avgLeads, avgDemand, cap, avgDiary, liq, st, stLabel: STATE[st][0], stCls: STATE[st][1], needLeads: recoReady ? needLeads : null, needSpend: recoReady ? needSpend : null, spendDay };
   if (mode === "compact") return `<section class="card" data-lq-team="${team}"><div class="ao-top"><div class="ao-titlebox"><h2><a href="/?section=liquidity&team=${team}">${teamName}</a> <span class="lq-badge ${STATE[st][1]}">${esc(STATE[st][0])}${liq != null ? " · " + pc(liq) : ""}</span></h2></div></div>
     ${ppl}${status}${tiles}${reco}
     <h3 class="ao-h">${SDR ? "Leads vs SDR capacity" : "Meetings needed vs capacity"} — per working day</h3>${legend}${chart}</section>`;
@@ -2356,6 +2412,8 @@ function liquidityHtml(stats, team = lqTeam(), mode = "full") {
       <div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Form</th><th>Team</th><th class="num">Leads</th></tr></thead><tbody>${sources.slice(0, 25).map((x) => `<tr><td>${esc(x.name)}</td><td>${x.team === "platform" ? "Platform → IC" : "Property → PC"}</td><td class="num">${x.n}</td></tr>`).join("")}</tbody></table></div></section>` : ""}</div>`;
 }
 document.addEventListener("click", (e) => {
+  const v = e.target.closest("[data-lq-view]");
+  if (v && lqTeam()) { e.preventDefault(); lq.view = v.dataset.lqView; lqSave(); render(); return; }
   const b = e.target.closest("[data-lq-reset]");
   if (!b || !lqTeam()) return;
   e.preventDefault(); lq = JSON.parse(JSON.stringify(LQ_DEFAULTS)); lqSave(); render();
