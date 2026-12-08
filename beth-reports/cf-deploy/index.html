@@ -3157,7 +3157,7 @@ function repDealFunnelHtml(d, rows, money) {
   const has = (st) => rows.some((r) => r.stage === st);
   while (order.length && !has(order[0])) order.shift();
   while (order.length && !has(order[order.length - 1])) order.pop();
-  if (!order.length) return `<div class="empty-state" style="padding:16px 0">No open New Build deals.</div>`;
+  if (!order.length) return `<div class="empty-state" style="padding:16px 0">No open deals in this pipeline.</div>`;
   const here = order.map((st) => rows.filter((r) => r.stage === st));
   const reached = order.map((_, i) => here.slice(i).reduce((n, x) => n + x.length, 0));
   const max = Math.max(1, reached[0] || 0);
@@ -3171,10 +3171,10 @@ function repDealFunnelHtml(d, rows, money) {
 function repDealsRender(rep) {
   const el = document.getElementById("rep-deals");
   if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
-  const u = `/api/rep-deals?owner=${rep.ownerId}`;
+  const u = `/api/rep-deals?owner=${rep.ownerId}${rep.group === "IC" ? "&pipe=plans" : ""}`; // IC → Plans, PC → New Build
   if (!(u in repDealData)) { repDealData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { repDealData[u] = d; if (repMtgRep() === rep) repDealsRender(rep); }); }
   const d = repDealData[u];
-  const head = (sub) => `<section class="card rep-card"><h2>Active deals — New Build · ${esc(rep.name)}</h2><p class="sub">${sub}</p>`;
+  const head = (sub) => `<section class="card rep-card"><h2>Active deals — ${rep.group === "IC" ? "Plans" : "New Build"} · ${esc(rep.name)}</h2><p class="sub">${sub}</p>`;
   if (d === undefined) { el.innerHTML = head("Loading deals…") + `</section>`; return; }
   if (!d || d.error) { el.innerHTML = head(`<span class="warn-t">Couldn't load deals: ${esc((d && d.error) || "network error")}</span>`) + `</section>`; return; }
   const money = (n) => n ? "£" + Math.round(n).toLocaleString("en-GB") : "–";
@@ -3187,7 +3187,7 @@ function repDealsRender(rep) {
   const shown = inPipe.filter((r) => !repDealSel.stage || stageKey(r) === repDealSel.stage).sort((a, b) => a.pipelineOrder - b.pipelineOrder || a.stageOrder - b.stageOrder || String(b.created).localeCompare(String(a.created)));
   const total = shown.reduce((n, r) => n + r.amount, 0);
   const open = repDealOpen == null ? shown.length <= 25 : repDealOpen;
-  el.innerHTML = head(`${d.rows.length} open New Build | Direct deal${d.rows.length === 1 ? "" : "s"} ${esc(rep.label)} owns, by stage. Click a stage to filter; click a deal to open it in HubSpot.`)
+  el.innerHTML = head(`${d.rows.length} open ${esc((d.pipeline || "").trim() || "New Build | Direct")} deal${d.rows.length === 1 ? "" : "s"} ${esc(rep.label)} owns, by stage. Click a stage to filter; click a deal to open it in HubSpot.`)
     + repDealFunnelHtml(d, inPipe, money) + `
     <details class="rep-mtg-list" id="rep-deal-list"${open ? " open" : ""}><summary><b>Deal details</b> <span class="sub">${shown.length} deal${shown.length === 1 ? "" : "s"}${total ? ` · ${money(total)} total` : ""} · stage order, newest first</span></summary>
       <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Stage</th><th class="num">Amount</th><th class="num">Age</th><th>Last activity</th></tr></thead><tbody>

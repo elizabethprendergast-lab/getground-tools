@@ -4036,6 +4036,8 @@ async function repDeals(url, env) {
     const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
     const owner = url.searchParams.get("owner") || "";
     if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
+    // pipe=plans → Plans (ICs), otherwise New Build | Direct (PCs) — Adam, 8 Dec.
+    const PIPE = url.searchParams.get("pipe") === "plans" ? PLANS_PIPELINE_ID : NB_DIRECT_ID;
     const pl = await hsFetch(`${API}/crm/v3/pipelines/deals`, { headers: H });
     const pipes = {}, stages = {};
     for (const p of pl.results || []) { pipes[p.id] = { label: p.label, order: p.displayOrder || 0 };
@@ -4045,7 +4047,7 @@ async function repDeals(url, env) {
       const j = await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({
         // New Build | Direct only (Adam, 8 Dec): the deals they own in that pipeline.
         filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_is_closed", operator: "EQ", value: "false" },
-          { propertyName: "pipeline", operator: "EQ", value: NB_DIRECT_ID }] }],
+          { propertyName: "pipeline", operator: "EQ", value: PIPE }] }],
         properties: ["dealname", "dealstage", "pipeline", "amount", "createdate", "notes_last_updated", "hs_lastmodifieddate", "closedate"],
         sorts: [{ propertyName: "createdate", direction: "DESCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
       deals.push(...(j.results || []));
@@ -4056,9 +4058,9 @@ async function repDeals(url, env) {
         amount: Number(p.amount) || 0, created: p.createdate, lastActivity: p.notes_last_updated || null, closeDate: p.closedate || null }; })
       .filter((r) => !(stages[deals.find((d) => d.id === r.id).properties.dealstage] || {}).closed);
     // Every open stage of the pipeline in order (for the funnel, including stages with no deals).
-    const nb = (pl.results || []).find((p) => p.id === NB_DIRECT_ID);
+    const nb = (pl.results || []).find((p) => p.id === PIPE);
     const stageList = nb ? (nb.stages || []).filter((st) => String((st.metadata || {}).isClosed) !== "true").sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)).map((st) => st.label) : [];
-    return json({ owner, rows, stages: stageList, truncated: !!after });
+    return json({ owner, pipeline: nb ? nb.label : "", rows, stages: stageList, truncated: !!after });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }
