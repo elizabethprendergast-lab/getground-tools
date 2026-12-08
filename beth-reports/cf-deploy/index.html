@@ -3752,8 +3752,7 @@ function repPageHtml(rep) {
     ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
       : `<section class="card rep-card"><div class="card-head"><h2>Tasks completed</h2><span id="rep-period-wrap">${periodSegHtml()}</span></div><div id="rep-tasks-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
     <section class="card rep-card"><h2>Meetings booked</h2><p class="sub">Meetings ${esc(rep.label)} booked, split by the contact's call campaign.</p><div id="rep-meet-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
-    ${rep.group === "IC" || rep.group === "PC" ? `<div class="rep-controls" id="rep-controls" style="margin: 8px 0 12px;">${repControlsHtml()}</div>` : ""}
-    <section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
+    ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
     ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Working on now</h2><p class="sub">${esc(rep.label)}'s open tasks right now, by campaign.</p><div id="rep-queue"><p class="sub">Loading…</p></div></section>`}
 `;
 }
