@@ -4028,7 +4028,7 @@ async function repMeetings(url, env) {
   }
 }
 
-// /api/rep-deals?owner=<owner id> — one IC / PC's open deals (their pipeline), for the top of their Sales
+// /api/rep-deals?owner=<owner id> — one IC / PC's open New Build | Direct deals (deal owner = them), for the top of their Sales
 // Overview page (Adam, 8 Dec): name, pipeline, stage (in pipeline order), amount, created, last activity.
 async function repDeals(url, env) {
   try {
@@ -4043,7 +4043,9 @@ async function repDeals(url, env) {
     const deals = []; let after, pages = 0;
     do {
       const j = await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({
-        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_is_closed", operator: "EQ", value: "false" }] }],
+        // New Build | Direct only (Adam, 8 Dec): the deals they own in that pipeline.
+        filterGroups: [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_is_closed", operator: "EQ", value: "false" },
+          { propertyName: "pipeline", operator: "EQ", value: NB_DIRECT_ID }] }],
         properties: ["dealname", "dealstage", "pipeline", "amount", "createdate", "notes_last_updated", "hs_lastmodifieddate", "closedate"],
         sorts: [{ propertyName: "createdate", direction: "DESCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
       deals.push(...(j.results || []));
