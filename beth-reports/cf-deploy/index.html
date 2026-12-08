@@ -1274,11 +1274,16 @@ const FORM_LEADS = {
   "hands-free-property": { forms: ["41f3581b-48b0-488a-b7da-f74d9d308138"], formName: "Hands Free Property [P4]", since: "2026-11-22" },
   // Google Ads (all Property, Adam 4 Dec): "Property Google Ads Lead Capture - 042026". Form-only campaign (see FORM_ONLY).
   "google-property": { forms: ["1723374b-912c-4148-8b06-989141e4ccc1"], formName: "Property Google Ads Lead Capture", since: "2026-10-15" },
+  // Loaded through mqlMerged() (half-month windows), never in one call.
+  "mql": { forms: ["2e9efe1a-5efa-4fde-b783-bb1eae078b7b"], formName: "META_Company_Guide (Meta lead form)", since: "2026-10-01", conv: "META_Company_Guide" },
 };
 // Form-only campaigns (4 Dec): shown in an Acquisition row and its overview without a call-task project.
 // Google property call tasks ("Call | Active Lead | Google property | Deposit: …", ~800 since 13 Oct) aren't
 // loaded: /api/stats already makes ~42 of Cloudflare's ~50 HubSpot calls per load.
-const FORM_ONLY = []; // (Google Property became a full campaign the same day: SEPARATE_STATS)
+// MQL — Company Guide (Adam, 8 Dec): the Meta "Company Guide" lead form, Property, no call-task campaign of its own
+// (its leads are called under Active Lead | Ltd Company Set-up). ~900 leads a month, so its leads are loaded in
+// half-month windows (mqlWindows) and merged — see mqlMerged().
+const FORM_ONLY = [{ key: "mql", label: "MQL — Company Guide", grp: "Property", src: "Meta lead ads, all Property" }]; // (Google Property became a full campaign: SEPARATE_STATS)
 const SEPARATE_STATS = ["google-property"];
 const formTabKey = () => { const k = new URLSearchParams(location.search).get("formtab"); return FORM_ONLY.some((f) => f.key === k) ? k : null; };
 const campHref = (k) => FORM_ONLY.some((f) => f.key === k) ? `/?section=acquisition&formtab=${k}` : `/?campaign=${k}&view=calls&in=acquisition`;
@@ -1762,6 +1767,7 @@ function ensureFormLeads(key) {
     .then((res) => { formLeadsByKey[key] = res; if (repMtgRep()) repMtgsRender(repMtgRep()); else if (currentCampaignKey() === key || currentAcqGroup() || formTabKey() === key || isAdsOv()) render(); });
 }
 function groupMeetingRows(key) {
+  if (key === "mql") { const m = mqlMerged(); return m.loading ? { loading: true } : { rows: formLeadMeetingRows(m.data) }; }
   if (FORM_LEADS[key]) {
     ensureFormLeads(key);
     const d = formLeadsByKey[key];
@@ -1916,13 +1922,27 @@ function mqlWindows(from, to) {
 const leadSourceOf = (k) => LEAD_SOURCES[k] || FORM_LEADS[k];
 const govLeads = {}; // url -> payload (undefined = loading)
 const currentGovKind = () => { const v = new URLSearchParams(location.search).get("show"); return v === "leads" || v === "deals" ? v : "meetings"; };
+// All MQL leads since 1 Oct: one /api/form-leads call per half-month window, merged (earliest fill wins).
+function mqlMerged() {
+  const t = ldnKey(Date.now()), out = new Map(); let loading = false; const errors = [];
+  for (const k of mqlWindows("2026-10-01", t)) { const r = groupLeadRows(k);
+    if (r.loading) { loading = true; continue; } if (r.error) errors.push(r.error);
+    for (const l of r.rows || []) { const p = out.get(l.contactId); if (!p || l.filledAt < p.filledAt) out.set(l.contactId, l); } }
+  if (loading) return { loading: true };
+  const leads = [...out.values()].sort((a, b) => b.filledAt.localeCompare(a.filledAt));
+  const totals = { leads: leads.length, withMeeting: leads.filter((l) => l.meetings.length).length, meetings: leads.reduce((n, l) => n + l.meetings.length, 0),
+    selfBooked: leads.reduce((n, l) => n + l.meetings.filter((m) => m.selfBooked).length, 0), withDeal: leads.filter((l) => l.deals.length).length,
+    deals: leads.reduce((n, l) => n + l.deals.length, 0), won: leads.filter((l) => l.at === "won").length };
+  return { rows: leads, data: { leads, totals, submissions: leads.length, error: errors.length && !leads.length ? errors[0] : undefined } };
+}
 function groupLeadRows(key) {
+  if (key === "mql") { const m = mqlMerged(); return m.loading ? { loading: true } : m.data.error ? { error: m.data.error, rows: [] } : { rows: m.rows }; }
   const cfg = leadSourceOf(key);
   if (!cfg) return { none: true, rows: [] };
   const url = `/api/form-leads?forms=${cfg.forms.join(",")}&since=${cfg.since}${cfg.until ? `&until=${cfg.until}` : ""}${cfg.conv ? `&conv=${cfg.conv}` : ""}${cfg.bounded ? "&bounded=1" : ""}`;
   if (!(url in govLeads)) {
     govLeads[url] = undefined;
-    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (currentAcqGroup() || isAdsOv() || isMbTab() || lqTeam()) render(); });
+    fetch(url).then((r) => r.json()).catch(() => null).then((res) => { govLeads[url] = res; if (repMtgRep()) repMtgsRender(repMtgRep()); else if (currentAcqGroup() || isAdsOv() || isMbTab() || lqTeam() || formTabKey()) render(); });
   }
   const d = govLeads[url];
   if (d === undefined) return { loading: true };
@@ -2271,14 +2291,14 @@ function googleSpendFetch(from, to) {
 // Form-only campaign page (Acquisition → Property → Google Property): the form's leads, meetings and deals.
 function formTabHtml(key) {
   const f = FORM_ONLY.find((x) => x.key === key), cfg = FORM_LEADS[key];
-  ensureFormLeads(key);
-  const d = formLeadsByKey[key];
-  const intro = `<section class="card"><h2>${esc(f.label)}</h2><p class="sub">Leads from the HubSpot form <b>${esc(cfg.formName)}</b> (Google Ads, all Property) since ${esc(fmtDate(cfg.since))}. Their call tasks ("Call | Active Lead | Google property") go to Carlos, Tristan, Eamon and David. Spend is in <a href="/?section=ads">Ads Overview → Property</a> and <a href="/?section=ads&tab=spend">Marketing Spend</a>; meetings and deals are also in the <a href="/?section=acquisition&group=property">Property overview</a>.</p></section>`;
+  let d;
+  if (key === "mql") { const m = mqlMerged(); d = m.loading ? undefined : m.data; } else { ensureFormLeads(key); d = formLeadsByKey[key]; }
+  const intro = `<section class="card"><h2>${esc(f.label)}</h2><p class="sub">Leads from the HubSpot form <b>${esc(cfg.formName)}</b> (${esc(f.src || "Google Ads, all Property")}) since ${esc(fmtDate(cfg.since))}. ${key === "mql" ? `Their calls come through "Call | Active Lead | Ltd Company Set-up" (no call campaign of their own); meetings are mostly with the PCs.` : `Their call tasks ("Call | Active Lead | Google property") go to Carlos, Tristan, Eamon and David.`} Spend is in <a href="/?section=ads">Ads Overview → Property</a> and <a href="/?section=ads&tab=spend">Marketing Spend</a>; meetings and deals are also in the <a href="/?section=acquisition&group=property">Property overview</a>.</p></section>`;
   const body = d === undefined ? `<section class="card"><p class="sub">Loading form leads…</p></section>` : !d || d.error ? `<section class="card"><p class="sub warn-t">Couldn't load the form leads: ${esc((d && d.error) || "network error")}</p></section>` : formLeadsCardHtml(cfg, d, "25516403");
   return intro + body;
 }
 // Meta campaigns with a lead form but no call-task campaign on the dashboard, counted here only.
-const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [["mql", "MQL — Company Guide"]] };
+const AO_EXTRA = { platform: [["meta-vsl-test", "VSL test (Meta)"]], property: [] }; // MQL is now an Acquisition → Property campaign (FORM_ONLY)
 // ---- Liquidity tab (Adam, 8 Dec) ---------------------------------------------------------------------
 // Demand vs supply per working day. Demand = ad leads that day (weekend leads land on Monday) × the team's
 // lead → meeting rate (IC 15%, PC 8%). Supply = people on × meetings each can take (8). IC take Platform
