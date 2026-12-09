@@ -3114,16 +3114,38 @@ async function repActivity(url, env) {
     if (/\bRe-?engage(ment)?\b/i.test(n)) return "Reengage";
     if (/\bActive\b/i.test(n) || /Landlord savings/i.test(n) || /Accounting Call Back/i.test(n) || /^Call \| Black Friday\b/i.test(n)) return "Active";
     return "Other"; };
+  // Campaign per done task (Beth, 9 Dec: "it just says Reengage, not what campaign"): the report project's
+  // label, else the task subject without "#N |" / "Call |".
+  const campReport = REPORTS["mrr-nov-sprint"];
+  const campLabel = Object.fromEntries((campReport.projects || []).map((p) => [p.key, p.label]));
+  const campOf = (props) => { const k = classifyProject(campReport, props); if (k !== "other" && campLabel[k]) return campLabel[k];
+    const n = String(props.hs_task_subject || "").replace(/^\s*#\s*\d+\s*\|\s*/, "").replace(/^\s*Call\s*\|\s*/i, "").replace(/\s+/g, " ").trim();
+    return n.slice(0, 60) || "No subject"; };
   if (part !== "meetings" && part !== "calls") {
-  if (period === "day") {
+  // Every view now pages the done tasks (≤ 40 pages = 8,000 tasks) so each bucket gets a campaign split;
+  // if a long week/month range has more than that, fall back to the old family counts (no campaign split).
+  let paged = null;
+  if (period !== "day") {
+    paged = await runTaskSearch(API, H, [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
+      { propertyName: "hs_task_completion_date", operator: "BETWEEN", value: rFrom.toISOString(), highValue: new Date(rEnd.getTime() - 1).toISOString() }] }], 40);
+    if (paged.truncated) paged = null;
+  }
+  if (paged) {
+    buckets.forEach((b) => { b.byCamp = {}; });
+    for (const t of paged.results) {
+      const ts = Date.parse(t.properties.hs_task_completion_date || ""); const b = buckets.find((x) => ts >= x.start.getTime() && ts < x.end.getTime());
+      if (b) { b.tasksDone++; b.byType[famOf(t.properties.hs_task_subject)]++; const c = campOf(t.properties); b.byCamp[c] = (b.byCamp[c] || 0) + 1; }
+    }
+  } else if (period === "day") {
     // 30 count queries + meetings came to ~47 subrequests (cap 50), so fetch the month's completed
     // call tasks in pages of 200 instead (~15-20 requests at Billy's volume) and bucket them here.
     const r = await runTaskSearch(API, H, [{ filters: [{ propertyName: "hubspot_owner_id", operator: "EQ", value: owner }, { propertyName: "hs_task_status", operator: "EQ", value: "COMPLETED" },
       { propertyName: "hs_task_completion_date", operator: "BETWEEN", value: rFrom.toISOString(), highValue: new Date(rEnd.getTime() - 1).toISOString() }] }], 30);
     for (const t of r.results) {
       const ts = Date.parse(t.properties.hs_task_completion_date || ""); const b = buckets.find((x) => ts >= x.start.getTime() && ts < x.end.getTime());
-      if (b) { b.tasksDone++; b.byType[famOf(t.properties.hs_task_subject)]++; }
+      if (b) { b.tasksDone++; b.byType[famOf(t.properties.hs_task_subject)]++; const c = campOf(t.properties); (b.byCamp ||= {})[c] = (b.byCamp[c] || 0) + 1; }
     }
+    buckets.forEach((b) => { b.byCamp ||= {}; });
   } else {
     // Search API allows ~4-5 req/s: count in small sequential batches (hsFetch retries any 429).
     const jobs = buckets.flatMap((b) => ["total", "active", "reengage"].map((f) => [b, f]));
@@ -3203,7 +3225,7 @@ async function repActivity(url, env) {
   }
   return json({
     owner, user, period, generatedAt: new Date().toISOString(),
-    part, from: rFrom.toISOString(), to: rEnd.toISOString(), buckets: buckets.map((b) => ({ start: b.label, from: b.start.toISOString(), end: b.end.toISOString(), tasksDone: b.tasksDone, byType: b.byType, meetings: b.meetings })),
+    part, from: rFrom.toISOString(), to: rEnd.toISOString(), buckets: buckets.map((b) => ({ start: b.label, from: b.start.toISOString(), end: b.end.toISOString(), tasksDone: b.tasksDone, byType: b.byType, ...(b.byCamp ? { byCamp: b.byCamp } : {}), meetings: b.meetings })),
     meetingCampaigns: Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })),
     meetingsTotal: meetings.length,
   });

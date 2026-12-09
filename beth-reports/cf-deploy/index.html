@@ -4403,16 +4403,29 @@ function wireBarTips(el, buckets, period, stacks, colorOf, unit) {
 }
 function renderRepActivity(rep, data) {
   const per = data.period;
-  const TYPES = ["Active", "Reengage", "Other"], typeColor = (t) => t === "Active" ? "var(--rc-1)" : t === "Reengage" ? "var(--rc-2)" : "var(--rc-other)";
-  const tb = data.buckets.map((b) => ({ start: b.start, total: b.tasksDone, parts: b.byType || {} }));
+  // By campaign (Beth, 9 Dec) when the worker sends byCamp: top 5 campaigns (5 chart colours) + "Other campaigns";
+  // else (very long week/month ranges) the old Active / Reengage / Other split.
+  const byCamp = data.buckets.length && data.buckets.every((b) => b.byCamp);
+  let TYPES, typeColor, tb;
+  if (byCamp) {
+    const tot = {}; data.buckets.forEach((b) => Object.entries(b.byCamp).forEach(([k, v]) => { tot[k] = (tot[k] || 0) + v; }));
+    const ranked = Object.keys(tot).sort((a, b) => tot[b] - tot[a]), OTHER = "Other campaigns";
+    const top = ranked.length > 5 ? ranked.slice(0, 5) : ranked;
+    TYPES = ranked.length > 5 ? [...top, OTHER] : top;
+    typeColor = (t) => t === OTHER ? "var(--rc-other)" : `var(--rc-${top.indexOf(t) + 1})`;
+    tb = data.buckets.map((b) => { const parts = {}; Object.entries(b.byCamp).forEach(([k, v]) => { const kk = top.includes(k) ? k : OTHER; parts[kk] = (parts[kk] || 0) + v; }); return { start: b.start, total: b.tasksDone, parts }; });
+  } else {
+    TYPES = ["Active", "Reengage", "Other"]; typeColor = (t) => t === "Active" ? "var(--rc-1)" : t === "Reengage" ? "var(--rc-2)" : "var(--rc-other)";
+    tb = data.buckets.map((b) => ({ start: b.start, total: b.tasksDone, parts: b.byType || {} }));
+  }
   const tEl = document.getElementById("rep-tasks-chart");
   if (!tEl) return;
   const totalDone = tb.reduce((n, b) => n + b.total, 0), active = tb.filter((b) => b.total).length;
   const typeTot = (t) => tb.reduce((n, b) => n + (b.parts[t] || 0), 0);
   tEl.innerHTML = `<p class="sub">${fmtN(totalDone)} done · ${esc(repRangeLabel())} · avg ${fmtN(Math.round(totalDone / Math.max(1, active)))} per active ${per}</p>`
-    + `<div class="rep-legend">${TYPES.map((t) => `<span><span class="sw" style="background:${typeColor(t)}"></span>${t === "Active" ? "Active (Active Lead, Black Friday, Landlord savings calc, Accounting VSL)" : t} (${fmtN(typeTot(t))})</span>`).join("")}</div>`
+    + `<div class="rep-legend">${TYPES.map((t) => `<span><span class="sw" style="background:${typeColor(t)}"></span>${esc(!byCamp && t === "Active" ? "Active (Active Lead, Black Friday, Landlord savings calc, Accounting VSL)" : t)} (${fmtN(typeTot(t))})</span>`).join("")}</div>`
     + barChartSvg(tb, per, TYPES, typeColor)
-    + `<details class="tbl"><summary>Show table</summary><table class="rep-table"><tr><th>${per[0].toUpperCase() + per.slice(1)}</th>${TYPES.map((t) => `<th class="n">${t}</th>`).join("")}<th class="n">Total</th></tr>${tb.map((b) => `<tr><td>${esc(bucketLabel(b.start, per, false))}</td>${TYPES.map((t) => `<td class="n">${fmtN(b.parts[t] || 0)}</td>`).join("")}<td class="n">${fmtN(b.total)}</td></tr>`).join("")}</table></details>`;
+    + `<details class="tbl"><summary>Show table</summary><table class="rep-table"><tr><th>${per[0].toUpperCase() + per.slice(1)}</th>${TYPES.map((t) => `<th class="n">${esc(t)}</th>`).join("")}<th class="n">Total</th></tr>${tb.map((b) => `<tr><td>${esc(bucketLabel(b.start, per, false))}</td>${TYPES.map((t) => `<td class="n">${fmtN(b.parts[t] || 0)}</td>`).join("")}<td class="n">${fmtN(b.total)}</td></tr>`).join("")}</table></details>`;
   wireBarTips(tEl, tb, per, TYPES, typeColor, "done");
   const top = data.meetingCampaigns.slice(0, 5).map((c) => c.name), other = "Other campaigns";
   const stacks = data.meetingCampaigns.length > 5 ? [...top, other] : top;
