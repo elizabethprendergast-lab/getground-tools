@@ -797,6 +797,19 @@
   .gov-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); white-space: nowrap; }
   @media (max-width: 600px) { .acq-row { grid-template-columns: 1fr; gap: 6px; } }
   /* Sales overview rep switcher (27 Nov; rows SDR / IC / PC since 3 Dec) */
+  .so-nav { grid-column: 1 / -1; background: var(--surface-1); border: 1px solid var(--border); border-top: 3px solid var(--sec); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .so-tabs { display: flex; gap: 2px; padding: 3px; background: var(--gridline); border-radius: 10px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
+  .so-tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+  .so-tab:hover { color: var(--text-primary); } .so-tab.on { background: var(--surface-1); color: var(--sec-ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .so-tab .n { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); }
+  .so-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 2px; } .so-items[hidden] { display: none; }
+  .so-cap { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin-right: 4px; }
+  .so-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 3px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); text-decoration: none; font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
+  .so-chip.so-view { padding: 5px 12px; }
+  .so-chip:hover { border-color: var(--sec); color: var(--text-primary); }
+  .so-chip.on { border-color: var(--sec); background: var(--sec-soft); color: var(--sec-ink); }
+  .so-chip .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--sec-soft); color: var(--sec-ink); }
+  .so-chip.on .av { background: var(--sec); color: #fff; }
   .rep-switch { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .acq-row .rep-switch { grid-column: auto; }
   .rep-chip { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px 5px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); text-decoration: none; font-size: 14px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
@@ -3409,10 +3422,11 @@ function groupOverviewHtml(stats, grp) {
 // with every IC as owner. Campaign = audience list, else latest call campaign before the deal, else Other / inbound.
 const isPipelineView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "reps" && !q.get("rep"); };
 // IC pipeline overview (the landing) and PC pipeline overview (?pipe=pc, Adam 8 Dec): same page, New Build | Direct + PCs.
-const pipeTeam = () => new URLSearchParams(location.search).get("pipe") === "pc" ? "pc" : "ic";
+const pipeTeam = () => { const v = new URLSearchParams(location.search).get("pipe"); return v === "pc" || v === "mc" ? v : "ic"; };
 // Built on first use: REPS is declared further down the script.
 const pipeRepObjs = {}; const pipeRep = () => { const t = pipeTeam(); return pipeRepObjs[t] || (pipeRepObjs[t] = t === "pc"
   ? { key: "__pipeline_pc", name: "all Property Consultants", label: "the PCs", group: "PC", ownerId: REPS.filter((r) => r.group === "PC").map((r) => r.ownerId).join(",") }
+  : t === "mc" ? { key: "__pipeline_mc", name: "all Mortgage Consultants", label: "the MCs", group: "MC", ownerId: REPS.filter((r) => r.group === "MC").map((r) => r.ownerId).join(",") }
   : { key: "__pipeline", name: "all Investment Consultants", label: "the ICs", group: "IC", ownerId: REPS.filter((r) => r.group === "IC").map((r) => r.ownerId).join(",") }); };
 const pipeDataByTeam = {}; let pipeSelTeam = "ic";
 let pipeData, pipeSel = { camp: "", type: "", owner: "", age: "90", stage: "" }, pipeListOpen = null;
@@ -3443,13 +3457,13 @@ function orRange() {
 }
 function outcomeReviewRender() {
   const main = document.getElementById("main"); if (!main) return;
-  const people = REPS.filter((r) => r.group === "IC" || r.group === "PC");
+  const people = REPS.filter((r) => isConsult(r.group)); // ICs, PCs and MCs
   const [from, to] = orRange();
   const u = `/api/rep-meetings?owner=${people.map((p) => p.ownerId).join(",")}&from=${from}&to=${to}`;
   if (!(u in orData)) { orData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { orData[u] = d; if (isOutcomeView()) outcomeReviewRender(); }); }
   const d = orData[u];
   const pills = `<div class="gov-pills">${OR_PRESETS.map(([k, l]) => `<button class="gov-pill${orSel.preset === k ? " on" : ""}" data-or-preset="${k}">${l}</button>`).join("")}</div>`;
-  const head = `<section class="card rep-card"><h2>Meeting outcome review — ICs &amp; PCs</h2>
+  const head = `<section class="card rep-card"><h2>Meeting outcome review — ICs, PCs &amp; MCs</h2>
     <p class="sub">${esc(keyFmt(from, { weekday: "short", day: "numeric", month: "short" }))} – ${esc(keyFmt(to, { weekday: "short", day: "numeric", month: "short" }))} · meetings that have happened and still need an outcome in HubSpot (Positive, Follow up, Not a fit…). "Scheduled", "Completed" or blank counts as not logged; no-shows and cancelled are left out.</p>${pills}`;
   if (d === undefined) { main.innerHTML = head + `<div class="empty-state">Loading meetings…</div></section>`; wireOr(main); return; }
   if (!d || d.error) { main.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; wireOr(main); return; }
@@ -3462,7 +3476,7 @@ function outcomeReviewRender() {
   const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
   const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
   const allDone = stats.filter((x) => x.n && !x.todo);
-  const tiles = `<div class="ao-grid ao-g4" style="margin-top:12px">${tile("Meetings happened", N, "ICs + PCs")}${tile("Outcome logged", N - T, pct(N - T, N) + " of meetings")}${tile("Need updating", T, pct(T, N) + " still blank / Scheduled / Completed", T ? "bad" : "")}${tile("All logged", allDone.length ? allDone.map((x) => esc(x.p.label)).join(", ") : "–", allDone.length ? "nothing left to update :)" : "nobody yet")}</div>`;
+  const tiles = `<div class="ao-grid ao-g4" style="margin-top:12px">${tile("Meetings happened", N, "ICs + PCs + MCs")}${tile("Outcome logged", N - T, pct(N - T, N) + " of meetings")}${tile("Need updating", T, pct(T, N) + " still blank / Scheduled / Completed", T ? "bad" : "")}${tile("All logged", allDone.length ? allDone.map((x) => esc(x.p.label)).join(", ") : "–", allDone.length ? "nothing left to update :)" : "nobody yet")}</div>`;
   const maxN = Math.max(1, ...stats.map((x) => x.n));
   const table = `<div class="mtg-table-wrap" style="overflow-x:auto;margin-top:14px"><table class="mtg-table or-table"><thead><tr><th>Person</th><th>Team</th><th class="num">Happened</th><th class="num">Logged</th><th class="num">Need updating</th><th>Logged so far</th></tr></thead><tbody>
     ${stats.map((x) => `<tr class="or-row${orSel.person === x.p.ownerId ? " on" : ""}" data-or-person="${orSel.person === x.p.ownerId ? "" : x.p.ownerId}" title="Click to list ${esc(x.p.label)}'s meetings">
@@ -3556,15 +3570,15 @@ function plansMonthRender() {
 function pipeDealsRender() {
   const el = document.getElementById("pipe-deals");
   if (!el) return;
-  const team = pipeTeam(), PC = team === "pc";
+  const team = pipeTeam(), PC = team !== "ic"; // PC = not Plans (no Core / Complete); MC uses the same layout
   if (pipeSelTeam !== team) { pipeSelTeam = team; pipeSel = { camp: "", type: "", owner: "", age: "90", stage: "" }; pipeListOpen = null; }
   if (!(team in pipeDataByTeam)) {
     pipeDataByTeam[team] = null;
-    fetch(`/api/pipeline-overview?days=14${PC ? "&team=pc" : ""}`).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((x) => { pipeDataByTeam[team] = x; if (isPipelineView() && pipeTeam() === team) pipeDealsRender(); });
+    fetch(`/api/pipeline-overview?days=14${team === "ic" ? "" : "&team=" + team}`).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((x) => { pipeDataByTeam[team] = x; if (isPipelineView() && pipeTeam() === team) pipeDealsRender(); });
   }
   const d = pipeData = pipeDataByTeam[team];
-  const PNAME = PC ? "New Build | Direct" : "Plans";
-  const head = (sub) => `<section class="card rep-card"><h2>${PC ? "PC pipeline overview — New Build · all PCs" : "IC pipeline overview — Plans · all ICs"}</h2><p class="sub">${sub}</p>`;
+  const PNAME = team === "mc" ? "Mortgages" : PC ? "New Build | Direct" : "Plans";
+  const head = (sub) => `<section class="card rep-card"><h2>${team === "mc" ? "MC pipeline overview — Mortgages · Luke & Deepinder" : PC ? "PC pipeline overview — New Build · all PCs" : "IC pipeline overview — Plans · all ICs"}</h2><p class="sub">${sub}</p>`;
   if (!d) { el.innerHTML = head("Loading deals…") + `</section>`; return; }
   if (d.error) { el.innerHTML = head(`<span class="warn-t">Couldn't load deals: ${esc(d.error)}</span>`) + `</section>`; return; }
   const money = (n) => n ? "£" + Math.round(n).toLocaleString("en-GB") : "–";
@@ -3613,10 +3627,11 @@ function pipeDealsRender() {
 // ---- IC / PC meetings on their Sales Overview page (Adam, 8 Dec): the Acquisition overview's meetings
 // (tiles, chart, By campaign, day-by-day list) filtered to meetings this person is "With", across the
 // Platform and Property campaigns. Same date filters (gov state) as the Acquisition overview.
-const repMtgRep = () => { if (isPipelineView()) return pipeRep(); const r = REPS.find((x) => x.key === currentRepKey()); return r && (r.group === "IC" || r.group === "PC") ? r : null; };
+function isConsult(g) { return g === "IC" || g === "PC" || g === "MC"; } // consultants: deals funnel, meetings, hot leads (MC added 9 Dec)
+const repMtgRep = () => { if (isPipelineView()) return pipeRep(); const r = REPS.find((x) => x.key === currentRepKey()); return r && isConsult(r.group) ? r : null; };
 function repMtgsRender(rep) {
   const el = document.getElementById("rep-mtgs");
-  if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
+  if (!el || !(isConsult(rep.group))) return;
   el.innerHTML = repMeetingsHtml(null, rep);
 }
 // ---- Active deals (Adam, 8 Dec): an IC / PC's open deals by name, top of their page. Pipeline dropdown,
@@ -3644,11 +3659,11 @@ function repDealFunnelHtml(d, rows, money) {
 }
 function repDealsRender(rep) {
   const el = document.getElementById("rep-deals");
-  if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
-  const u = `/api/rep-deals?owner=${rep.ownerId}${rep.group === "IC" ? "&pipe=plans" : ""}`; // IC → Plans, PC → New Build
+  if (!el || !(isConsult(rep.group))) return;
+  const u = `/api/rep-deals?owner=${rep.ownerId}${rep.group === "IC" ? "&pipe=plans" : rep.group === "MC" ? "&pipe=mortgage" : ""}`; // IC → Plans, PC → New Build
   if (!(u in repDealData)) { repDealData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { repDealData[u] = d; if (repMtgRep() === rep) repDealsRender(rep); }); }
   const d = repDealData[u];
-  const head = (sub) => `<section class="card rep-card"><h2>Active deals — ${rep.group === "IC" ? "Plans" : "New Build"} · ${esc(rep.name)}</h2><p class="sub">${sub}</p>`;
+  const head = (sub) => `<section class="card rep-card"><h2>Active deals — ${rep.group === "IC" ? "Plans" : rep.group === "MC" ? "Mortgages" : "New Build"} · ${esc(rep.name)}</h2><p class="sub">${sub}</p>`;
   if (d === undefined) { el.innerHTML = head("Loading deals…") + `</section>`; return; }
   if (!d || d.error) { el.innerHTML = head(`<span class="warn-t">Couldn't load deals: ${esc((d && d.error) || "network error")}</span>`) + `</section>`; return; }
   const money = (n) => n ? "£" + Math.round(n).toLocaleString("en-GB") : "–";
@@ -3676,11 +3691,11 @@ function repDealsRender(rep) {
 const repHotData = {}; let repHotAll = false;
 function repHotRender(rep) {
   const el = document.getElementById("rep-hot");
-  if (!el || !(rep.group === "IC" || rep.group === "PC")) return;
-  const u = `/api/rep-hot-leads?owner=${rep.ownerId}${rep.group === "IC" ? "&pipe=plans" : ""}`;
+  if (!el || !(isConsult(rep.group))) return;
+  const u = `/api/rep-hot-leads?owner=${rep.ownerId}${rep.group === "IC" ? "&pipe=plans" : rep.group === "MC" ? "&pipe=mortgage" : ""}`;
   if (!(u in repHotData)) { repHotData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { repHotData[u] = d; if (repMtgRep() === rep) repHotRender(rep); }); }
   const d = repHotData[u];
-  const head = `<section class="card rep-card"><h2>Hot leads — worth a follow-up</h2><p class="sub">People ${esc(rep.label)} has met in the last 60 days (meetings that happened), picked on what's happened since their latest meeting: the meeting outcome (Positive / Follow up / no-show to rebook / nothing logged), then ${esc(rep.label)}'s calls since (Positive / Progress to deal / Thinking about it / Ring back later) and notes that sound keen. Left out: anyone whose latest call or note was negative, anyone already in ${esc(rep.label)}'s ${rep.group === "IC" ? "Plans" : "New Build"} deals, and closed won.</p>`;
+  const head = `<section class="card rep-card"><h2>Hot leads — worth a follow-up</h2><p class="sub">People ${esc(rep.label)} has met in the last 60 days (meetings that happened), picked on what's happened since their latest meeting: the meeting outcome (Positive / Follow up / no-show to rebook / nothing logged), then ${esc(rep.label)}'s calls since (Positive / Progress to deal / Thinking about it / Ring back later) and notes that sound keen. Left out: anyone whose latest call or note was negative, anyone already in ${esc(rep.label)}'s ${rep.group === "IC" ? "Plans" : rep.group === "MC" ? "Mortgages" : "New Build"} deals, and closed won.</p>`;
   if (d === undefined) { el.innerHTML = head + `<p class="sub">Reading calls, notes and meetings…</p></section>`; return; }
   if (!d || d.error) { el.innerHTML = head + `<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; return; }
   const hid = d.hidden || [];
@@ -4225,7 +4240,7 @@ function currentSection(stats) {
 // owner, user id = the HubSpot user who books meetings — the same number for most people).
 // Sales overview rows (Adam, 3 Dec): SDRs on top (with today's plan), then IC and PC rows (simple pages).
 // IDs from HubSpot owners: userId is the owner's HubSpot user id (differs from ownerId for some).
-const REP_GROUPS = ["SDR", "IC", "PC"]; // IC = Investment Consultants, PC = Property Consultants (Adam, 3 Dec)
+const REP_GROUPS = ["SDR", "IC", "PC", "MC"]; // IC = Investment Consultants, PC = Property Consultants (Adam, 3 Dec), MC = Mortgage Consultants (Adam, 9 Dec)
 const REPS = [
   { key: "billy", label: "Billy", name: "Billy Hunt", ownerId: "35666443", userId: "35666443", group: "SDR" },
   { key: "carlos", label: "Carlos", name: "Carlos Lam", ownerId: "30035011", userId: "30035011", group: "SDR" },
@@ -4237,6 +4252,9 @@ const REPS = [
   { key: "chey", label: "Chey", name: "Chey Pienaar", ownerId: "1297173186", userId: "60296428", group: "IC", simple: true },
   { key: "asya", label: "Asya", name: "Asya Wu", ownerId: "76256251", userId: "76256251", group: "IC", simple: true },
   { key: "yoana", label: "Yoana", name: "Yoana Chung", ownerId: "29178925", userId: "29178925", group: "IC", simple: true },
+  // MC = Mortgage Consultants (Adam, 9 Dec): Mortgages pipeline, no ads running for them yet.
+  { key: "luke", label: "Luke", name: "Luke Worrell", ownerId: "1620806855", userId: "62456750", group: "MC", simple: true },
+  { key: "deepinder", label: "Deepinder", name: "Deepinder Bhangoo", ownerId: "29593969", userId: "29593969", group: "MC", simple: true },
 ];
 REPS.forEach((r) => REPS_LINKS.push({ href: `/?rep=${r.key}`, label: r.label }));
 const repCache = { queue: {}, activity: {} };
@@ -4334,14 +4352,14 @@ function renderRepPlanHistory(rep, p) {
 function repPageHtml(rep) {
   const per = repPeriod();
   return `<div class="rep-head"><div><h1>${esc(rep.name)}</h1><div class="sub">Live from HubSpot · call tasks done, meetings booked and what's in the queue now</div></div></div>
-    ${rep.group === "IC" || rep.group === "PC" ? `<div class="rep-dd-row"><label for="rep-camp-dd">Call campaign</label><div id="rep-simple" class="rep-dd"><select disabled><option>Loading…</option></select></div></div>` : rep.simple ? `<section class="card rep-card"><h2>Your campaigns</h2><p class="sub">Click a campaign to open those tasks in HubSpot, then click Start tasks.</p><div id="rep-simple"><p class="sub">Loading…</p></div></section>` : `<section class="card rep-card"><div id="rep-plan-head">${repPlanHeadHtml(rep)}</div><div id="rep-plan"><p class="sub">Loading…</p></div></section>`}
-    ${rep.group === "IC" || rep.group === "PC" ? "" : `<div class="rep-controls" id="rep-controls" style="margin: 4px 0 16px;">${repControlsHtml()}</div>`}
-    <div class="stat-row" id="rep-tiles"${rep.group === "IC" || rep.group === "PC" ? ' style="display:none"' : ""}><div class="stat-tile"><div class="label">Loading…</div><div class="value">–</div></div></div>
-    ${rep.group === "IC" || rep.group === "PC" ? `<div id="rep-deals"><section class="card rep-card"><h2>Active deals</h2><p class="sub">Loading deals…</p></section></div><div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div><div id="rep-hot"><section class="card rep-card"><h2>Hot leads</h2><p class="sub">Finding leads worth a follow-up…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
+    ${isConsult(rep.group) ? `<div class="rep-dd-row"><label for="rep-camp-dd">Call campaign</label><div id="rep-simple" class="rep-dd"><select disabled><option>Loading…</option></select></div></div>` : rep.simple ? `<section class="card rep-card"><h2>Your campaigns</h2><p class="sub">Click a campaign to open those tasks in HubSpot, then click Start tasks.</p><div id="rep-simple"><p class="sub">Loading…</p></div></section>` : `<section class="card rep-card"><div id="rep-plan-head">${repPlanHeadHtml(rep)}</div><div id="rep-plan"><p class="sub">Loading…</p></div></section>`}
+    ${isConsult(rep.group) ? "" : `<div class="rep-controls" id="rep-controls" style="margin: 4px 0 16px;">${repControlsHtml()}</div>`}
+    <div class="stat-row" id="rep-tiles"${isConsult(rep.group) ? ' style="display:none"' : ""}><div class="stat-tile"><div class="label">Loading…</div><div class="value">–</div></div></div>
+    ${isConsult(rep.group) ? `<div id="rep-deals"><section class="card rep-card"><h2>Active deals</h2><p class="sub">Loading deals…</p></section></div><div id="rep-mtgs"><section class="card rep-card"><h2>Meetings</h2><p class="sub">Loading meetings…</p></section></div><div id="rep-hot"><section class="card rep-card"><h2>Hot leads</h2><p class="sub">Finding leads worth a follow-up…</p></section></div>` // IC / PC (Adam, 8 Dec): meetings first; no Tasks completed / Meetings booked cards
       : `<section class="card rep-card"><div class="card-head"><h2>Tasks completed</h2><span id="rep-period-wrap">${periodSegHtml()}</span></div><div id="rep-tasks-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>
     <section class="card rep-card"><h2>Meetings booked</h2><p class="sub">Meetings ${esc(rep.label)} booked, split by the contact's call campaign.</p><div id="rep-meet-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
-    ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
-    ${rep.group === "IC" || rep.group === "PC" ? "" : `<section class="card rep-card"><h2>Working on now</h2><p class="sub">${esc(rep.label)}'s open tasks right now, by campaign.</p><div id="rep-queue"><p class="sub">Loading…</p></div></section>`}
+    ${isConsult(rep.group) ? "" : `<section class="card rep-card"><h2>Call outcomes</h2><p class="sub">Outbound calls ${esc(rep.label)} logged, by outcome.</p><div id="rep-calls-chart" class="rep-chart"><p class="sub">Loading…</p></div></section>`}
+    ${isConsult(rep.group) ? "" : `<section class="card rep-card"><h2>Working on now</h2><p class="sub">${esc(rep.label)}'s open tasks right now, by campaign.</p><div id="rep-queue"><p class="sub">Loading…</p></div></section>`}
 `;
 }
 function barChartSvg(buckets, period, stacks, colorOf) {
@@ -4452,7 +4470,7 @@ function renderRepSimple(rep, q) {
   const rank = (c) => { const i = (rep.order || []).findIndex((o) => c.name.toLowerCase().includes(o.toLowerCase())); return i < 0 ? 99 : i; };
   const camps = q.campaigns.filter((c) => c.open > 0 && /^Call\b/i.test(c.name)).sort((a, b) => rank(a) - rank(b) || b.open - a.open);
   // IC / PC (Adam, 8 Dec): one dropdown instead of the buttons; picking one opens those tasks in HubSpot.
-  if (rep.group === "IC" || rep.group === "PC") {
+  if (isConsult(rep.group)) {
     el.innerHTML = camps.length ? `<select id="rep-camp-dd" class="lq-in rep-camp-dd"><option value="">Pick a campaign (${camps.length} with open tasks)…</option>${camps.map((c) => `<option value="${esc(hv(c.name) || "")}">${fmtN(c.open)} open · ${esc(nice(c.name))}</option>`).join("")}</select><span class="sub">opens the tasks in HubSpot</span>`
       : `<span class="sub">No open call tasks right now.</span>`;
     const dd = document.getElementById("rep-camp-dd");
@@ -4604,11 +4622,20 @@ function renderNav(stats, activeKey) {
     const t = adsTab();
     sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Ads</span><div class="sub-items">${ADS_TABS.map(([k, l]) => `<a href="${adsHref(k)}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
   } else if (sec === "reps") {
-    // Sales overview (Adam, 3 Dec): rep buttons with initials, in three rows — SDR, IC, PC.
-    const cur = currentRepKey();
-    const chip = (r) => `<a href="/?rep=${r.key}" class="rep-chip${r.key === cur ? " on" : ""}"><span class="av">${esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span><span class="nm">${esc(r.name || r.label)}</span></a>`;
-    const pv = `<div class="acq-row"><span class="acq-lbl">All</span><div class="rep-switch"><a href="/?section=reps" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "ic" ? " on" : ""}"><span class="av">∑</span><span class="nm">IC pipeline overview</span></a><a href="/?section=reps&pipe=pc" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "pc" ? " on" : ""}"><span class="av">∑</span><span class="nm">PC pipeline overview</span></a><a href="/?section=reps&view=outcomes" class="rep-chip${isOutcomeView() ? " on" : ""}"><span class="av">✓</span><span class="nm">Meeting outcome review</span></a></div></div>`;
-    sub = `<div class="acq-rows">${pv}${REP_GROUPS.map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g)}</span><div class="rep-switch">${REPS.filter((r) => r.group === g).map(chip).join("")}</div></div>`).join("")}</div>`;
+    // Sales overview nav, compact (Adam, 9 Dec): one row of group tabs (Overviews · SDR · IC · PC · MC) and one row
+    // with just that group's buttons. Opens on the group you're viewing; switching tabs is instant (no reload).
+    const cur = currentRepKey(), curRep = REPS.find((r) => r.key === cur);
+    const active = curRep ? curRep.group : "ALL";
+    const ini = (r) => esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase());
+    const chip = (r) => `<a href="/?rep=${r.key}" class="so-chip${r.key === cur ? " on" : ""}" title="${esc(r.name || r.label)}"><span class="av">${ini(r)}</span>${esc(r.label)}</a>`;
+    const views = [["/?section=reps", "IC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "ic"], ["/?section=reps&pipe=pc", "PC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "pc"],
+      ["/?section=reps&pipe=mc", "MC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "mc"], ["/?section=reps&view=outcomes", "Meeting outcome review", isOutcomeView()]];
+    const GN = { ALL: "Overviews", SDR: "SDR", IC: "IC", PC: "PC", MC: "MC" }, GT = { ALL: "Team-wide pages", SDR: "SDRs", IC: "Investment Consultants", PC: "Property Consultants", MC: "Mortgage Consultants" };
+    const groups = ["ALL", ...REP_GROUPS];
+    const panel = (g) => g === "ALL" ? views.map(([h, l, on]) => `<a href="${h}" class="so-chip so-view${on ? " on" : ""}">${l}</a>`).join("") : REPS.filter((r) => r.group === g).map(chip).join("");
+    sub = `<div class="so-nav">
+      <div class="so-tabs" role="tablist">${groups.map((g) => `<button class="so-tab${g === active ? " on" : ""}" role="tab" data-so-group="${g}" title="${GT[g]}">${GN[g]}${g === "ALL" ? "" : `<span class="n">${REPS.filter((r) => r.group === g).length}</span>`}</button>`).join("")}</div>
+      ${groups.map((g) => `<div class="so-items" data-so-panel="${g}"${g === active ? "" : " hidden"}><span class="so-cap">${GT[g]}</span>${panel(g)}</div>`).join("")}</div>`;
   } else if (sec) {
     const groups = groupsFor(liveIn(sec), sec);
     sub = groups.map((g) => `<div class="sub-group"><span class="grp">${esc(g.title)}</span><div class="sub-items">`
@@ -4626,6 +4653,9 @@ function renderNav(stats, activeKey) {
     + (sub || closedMenu ? `<div class="subnav">${sub}${closedMenu ? `<div class="sub-group sub-closed"><div class="sub-items">${closedMenu}</div></div>` : ""}</div>` : "");
 }
 
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-so-group]"); if (!t) return; e.preventDefault();
+  const nav = t.closest(".so-nav"); nav.querySelectorAll(".so-tab").forEach((b) => b.classList.toggle("on", b === t));
+  nav.querySelectorAll("[data-so-panel]").forEach((p) => { p.hidden = p.dataset.soPanel !== t.dataset.soGroup; }); });
 // The Closed dropdown is a <details>, which doesn't close itself on an outside click.
 document.addEventListener("click", (e) => {
   const d = document.querySelector("#campaign-nav details.nav-closed[open]");

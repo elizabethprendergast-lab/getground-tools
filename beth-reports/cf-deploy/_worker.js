@@ -4045,7 +4045,7 @@ async function repDeals(url, env) {
     const owner = url.searchParams.get("owner") || "";
     if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
     // pipe=plans → Plans (ICs), otherwise New Build | Direct (PCs) — Adam, 8 Dec.
-    const PIPE = url.searchParams.get("pipe") === "plans" ? PLANS_PIPELINE_ID : NB_DIRECT_ID;
+    const PIPE = repPipe(url.searchParams.get("pipe")); // plans (IC) · mortgage (MC) · else New Build | Direct (PC)
     const pl = await hsFetch(`${API}/crm/v3/pipelines/deals`, { headers: H });
     const pipes = {}, stages = {};
     for (const p of pl.results || []) { pipes[p.id] = { label: p.label, order: p.displayOrder || 0 };
@@ -4084,11 +4084,16 @@ async function repDeals(url, env) {
 const PIPELINE_COHORTS = { "rra-cantonese-webinar": ["24980", "24979"] };
 const PIPELINE_IC_HOSTS = ["78571230", "1297173186", "76256251", "29178925"]; // Ryan, Chey, Asya, Yoana (REPS group IC)
 const PIPELINE_PC_HOSTS = ["454086197", "1183611640", "32079545"]; // Tristan, Eamon, David (REPS group PC)
+// MC = Mortgage Consultants (Adam, 9 Dec): Luke Worrell, Deepinder Bhangoo — Mortgages pipeline.
+const MORTGAGE_PIPELINE_ID = "73875678";
+const PIPELINE_MC_HOSTS = ["1620806855", "29593969"];
+const repPipe = (v) => v === "plans" ? PLANS_PIPELINE_ID : v === "mortgage" ? MORTGAGE_PIPELINE_ID : NB_DIRECT_ID;
 // ?team=pc (Adam, 8 Dec): the same overview for the PCs — open New Build | Direct deals and upcoming PC meetings.
 async function pipelineOverview(url, env) {
   const days = Math.min(60, Math.max(1, Number(url.searchParams.get("days")) || 14));
-  const PC = url.searchParams.get("team") === "pc", PIPE = PC ? NB_DIRECT_ID : PLANS_PIPELINE_ID, HOSTS = PC ? PIPELINE_PC_HOSTS : PIPELINE_IC_HOSTS;
-  const cacheKey = new Request(`https://cache.local/pipeline-overview/v2/${PC ? "pc/" : ""}${days}`);
+  const TEAM = ["pc", "mc"].includes(url.searchParams.get("team")) ? url.searchParams.get("team") : "ic", PC = TEAM !== "ic"; // PC = "not Plans" (no Core / Complete)
+  const PIPE = TEAM === "pc" ? NB_DIRECT_ID : TEAM === "mc" ? MORTGAGE_PIPELINE_ID : PLANS_PIPELINE_ID, HOSTS = TEAM === "pc" ? PIPELINE_PC_HOSTS : TEAM === "mc" ? PIPELINE_MC_HOSTS : PIPELINE_IC_HOSTS;
+  const cacheKey = new Request(`https://cache.local/pipeline-overview/v2/${TEAM === "ic" ? "" : TEAM + "/"}${days}`);
   if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
   try {
     const API = "https://api.hubapi.com";
@@ -4132,7 +4137,7 @@ async function pipelineOverview(url, env) {
       for (const t of ts) { const k = classifyProject(report, t); if (k !== "other") return k; }
       return "other";
     };
-    const typeOf = (p) => { if (PC) return "New Build"; const t = String(p.plans___product_type || ""); if (/complete/i.test(t)) return "Complete"; if (/core/i.test(t)) return "Core";
+    const typeOf = (p) => { if (PC) return TEAM === "mc" ? "Mortgage" : "New Build"; const t = String(p.plans___product_type || ""); if (/complete/i.test(t)) return "Complete"; if (/core/i.test(t)) return "Core";
       const n = String(p.dealname || ""); return /complete/i.test(n) ? "Complete" : /\bcore\b/i.test(n) ? "Core" : "Type not set"; };
     const owners = {};
     try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
@@ -4150,7 +4155,7 @@ async function pipelineOverview(url, env) {
     const used = new Set([...deals, ...mtgs].map((r) => r.campaign));
     const campaigns = Object.fromEntries([...used].map((k) => [k, k === "other" ? "Other / inbound" : projLabel[k] || k]));
     const stageList = Object.values(stages).filter((st) => !st.closed).sort((a, b) => a.order - b.order).map((st) => st.label).filter((l) => !/closed/i.test(l));
-    const body = JSON.stringify({ generatedAt: new Date().toISOString(), team: PC ? "pc" : "ic", days, deals, meetings: mtgs, campaigns, stages: stageList, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
+    const body = JSON.stringify({ generatedAt: new Date().toISOString(), team: TEAM, days, deals, meetings: mtgs, campaigns, stages: stageList, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
     try { await caches.default.put(cacheKey, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch (_) {}
     return new Response(body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
@@ -4230,7 +4235,7 @@ async function repHotLeads(url, env) {
     const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
     const owner = url.searchParams.get("owner") || "";
     if (!/^\d+$/.test(owner)) return json({ error: "owner required" }, 400);
-    const PIPE = url.searchParams.get("pipe") === "plans" ? PLANS_PIPELINE_ID : NB_DIRECT_ID;
+    const PIPE = repPipe(url.searchParams.get("pipe")); // plans (IC) · mortgage (MC) · else New Build | Direct (PC)
     const days = Math.min(120, Math.max(7, Number(url.searchParams.get("days")) || 60));
     const since = Date.now() - days * 864e5, now = Date.now();
     const search = async (type, filters, properties, max = 4) => { const out = []; let after, n = 0;
