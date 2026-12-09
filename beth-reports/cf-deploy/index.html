@@ -3504,8 +3504,10 @@ function pipelineRender() {
   if (isOutcomeView()) { outcomeReviewRender(); return; }
   const main = document.getElementById("main");
   if (!main) return;
-  if (!document.getElementById("pipe-deals")) main.innerHTML = `<div id="plans-month"></div><div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
-  plansMonthRender();
+  // Plans & MRR only on the IC pipeline overview (Adam, 9 Dec) — it's a Plans (Platform) measure, not for PC / MC.
+  const ic = pipeTeam() === "ic";
+  if (!document.getElementById("pipe-deals") || !!document.getElementById("plans-month") !== ic) main.innerHTML = `${ic ? `<div id="plans-month"></div>` : ""}<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
+  if (ic) plansMonthRender();
   pipeDealsRender();
   repMtgsRender(pipeRep());
 }
