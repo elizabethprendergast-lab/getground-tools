@@ -797,6 +797,19 @@
   .gov-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); white-space: nowrap; }
   @media (max-width: 600px) { .acq-row { grid-template-columns: 1fr; gap: 6px; } }
   /* Sales overview rep switcher (27 Nov; rows SDR / IC / PC since 3 Dec) */
+  .so-nav { grid-column: 1 / -1; background: var(--surface-1); border: 1px solid var(--border); border-top: 3px solid var(--sec); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .so-tabs { display: flex; gap: 2px; padding: 3px; background: var(--gridline); border-radius: 10px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
+  .so-tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+  .so-tab:hover { color: var(--text-primary); } .so-tab.on { background: var(--surface-1); color: var(--sec-ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .so-tab .n { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--sec-soft); color: var(--sec-ink); }
+  .so-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 2px; } .so-items[hidden] { display: none; }
+  .so-cap { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin-right: 4px; }
+  .so-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 3px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); text-decoration: none; font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
+  .so-chip.so-view { padding: 5px 12px; }
+  .so-chip:hover { border-color: var(--sec); color: var(--text-primary); }
+  .so-chip.on { border-color: var(--sec); background: var(--sec-soft); color: var(--sec-ink); }
+  .so-chip .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--sec-soft); color: var(--sec-ink); }
+  .so-chip.on .av { background: var(--sec); color: #fff; }
   .rep-switch { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .acq-row .rep-switch { grid-column: auto; }
   .rep-chip { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px 5px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); text-decoration: none; font-size: 14px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
@@ -4609,11 +4622,20 @@ function renderNav(stats, activeKey) {
     const t = adsTab();
     sub = `<div class="acq-rows"><div class="acq-row"><span class="acq-lbl">Ads</span><div class="sub-items">${ADS_TABS.map(([k, l]) => `<a href="${adsHref(k)}" class="${t === k ? "on" : ""}">${l}</a>`).join("")}</div></div></div>`;
   } else if (sec === "reps") {
-    // Sales overview (Adam, 3 Dec): rep buttons with initials, in three rows — SDR, IC, PC.
-    const cur = currentRepKey();
-    const chip = (r) => `<a href="/?rep=${r.key}" class="rep-chip${r.key === cur ? " on" : ""}"><span class="av">${esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span><span class="nm">${esc(r.name || r.label)}</span></a>`;
-    const pv = `<div class="acq-row"><span class="acq-lbl">All</span><div class="rep-switch"><a href="/?section=reps" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "ic" ? " on" : ""}"><span class="av">∑</span><span class="nm">IC pipeline overview</span></a><a href="/?section=reps&pipe=pc" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "pc" ? " on" : ""}"><span class="av">∑</span><span class="nm">PC pipeline overview</span></a><a href="/?section=reps&pipe=mc" class="rep-chip${isPipelineView() && !isOutcomeView() && pipeTeam() === "mc" ? " on" : ""}"><span class="av">∑</span><span class="nm">MC pipeline overview</span></a><a href="/?section=reps&view=outcomes" class="rep-chip${isOutcomeView() ? " on" : ""}"><span class="av">✓</span><span class="nm">Meeting outcome review</span></a></div></div>`;
-    sub = `<div class="acq-rows">${pv}${REP_GROUPS.map((g) => `<div class="acq-row"><span class="acq-lbl">${esc(g)}</span><div class="rep-switch">${REPS.filter((r) => r.group === g).map(chip).join("")}</div></div>`).join("")}</div>`;
+    // Sales overview nav, compact (Adam, 9 Dec): one row of group tabs (Overviews · SDR · IC · PC · MC) and one row
+    // with just that group's buttons. Opens on the group you're viewing; switching tabs is instant (no reload).
+    const cur = currentRepKey(), curRep = REPS.find((r) => r.key === cur);
+    const active = curRep ? curRep.group : "ALL";
+    const ini = (r) => esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase());
+    const chip = (r) => `<a href="/?rep=${r.key}" class="so-chip${r.key === cur ? " on" : ""}" title="${esc(r.name || r.label)}"><span class="av">${ini(r)}</span>${esc(r.label)}</a>`;
+    const views = [["/?section=reps", "IC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "ic"], ["/?section=reps&pipe=pc", "PC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "pc"],
+      ["/?section=reps&pipe=mc", "MC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "mc"], ["/?section=reps&view=outcomes", "Meeting outcome review", isOutcomeView()]];
+    const GN = { ALL: "Overviews", SDR: "SDR", IC: "IC", PC: "PC", MC: "MC" }, GT = { ALL: "Team-wide pages", SDR: "SDRs", IC: "Investment Consultants", PC: "Property Consultants", MC: "Mortgage Consultants" };
+    const groups = ["ALL", ...REP_GROUPS];
+    const panel = (g) => g === "ALL" ? views.map(([h, l, on]) => `<a href="${h}" class="so-chip so-view${on ? " on" : ""}">${l}</a>`).join("") : REPS.filter((r) => r.group === g).map(chip).join("");
+    sub = `<div class="so-nav">
+      <div class="so-tabs" role="tablist">${groups.map((g) => `<button class="so-tab${g === active ? " on" : ""}" role="tab" data-so-group="${g}" title="${GT[g]}">${GN[g]}${g === "ALL" ? "" : `<span class="n">${REPS.filter((r) => r.group === g).length}</span>`}</button>`).join("")}</div>
+      ${groups.map((g) => `<div class="so-items" data-so-panel="${g}"${g === active ? "" : " hidden"}><span class="so-cap">${GT[g]}</span>${panel(g)}</div>`).join("")}</div>`;
   } else if (sec) {
     const groups = groupsFor(liveIn(sec), sec);
     sub = groups.map((g) => `<div class="sub-group"><span class="grp">${esc(g.title)}</span><div class="sub-items">`
@@ -4631,6 +4653,9 @@ function renderNav(stats, activeKey) {
     + (sub || closedMenu ? `<div class="subnav">${sub}${closedMenu ? `<div class="sub-group sub-closed"><div class="sub-items">${closedMenu}</div></div>` : ""}</div>` : "");
 }
 
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-so-group]"); if (!t) return; e.preventDefault();
+  const nav = t.closest(".so-nav"); nav.querySelectorAll(".so-tab").forEach((b) => b.classList.toggle("on", b === t));
+  nav.querySelectorAll("[data-so-panel]").forEach((p) => { p.hidden = p.dataset.soPanel !== t.dataset.soGroup; }); });
 // The Closed dropdown is a <details>, which doesn't close itself on an outside click.
 document.addEventListener("click", (e) => {
   const d = document.querySelector("#campaign-nav details.nav-closed[open]");
