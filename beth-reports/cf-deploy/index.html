@@ -3508,33 +3508,42 @@ function plansMonthRender() {
   const money = (n) => "£" + Math.round(n).toLocaleString("en-GB");
   const sum = (arr) => arr.reduce((n, r) => n + r.mrr, 0);
   const by = (arr, f) => arr.filter(f);
-  const core = by(rows, (r) => r.type === "Core"), comp = by(rows, (r) => r.type === "Complete"), ups = by(rows, (r) => r.upsell);
-  // Pace: this month so far vs the month before up to the same day of the month.
+  // New plans and upsells shown apart (Beth, 9 Dec): "New" lines up with Joe's Stripe new-subscription count;
+  // upsells (deal name says Upsell — existing customers adding properties / moving to Complete) sit in their own row.
+  const isNew = (r) => !r.upsell;
+  const nw = by(rows, isNew), ups = by(rows, (r) => r.upsell);
   const today = ukDay(now), isCur = plansSel === 0;
   const prevTo = isCur ? by(inM(months[1]), (r) => ukDay(r.closed) <= today) : null;
   const prevAll = plansSel < 2 ? inM(months[plansSel + 1]) : null;
+  const prevMon = mLabel(months[Math.min(2, plansSel + 1)]).split(" ")[0];
   const cmp = (a, b, f) => { const diff = a - b; return `${diff >= 0 ? "▲" : "▼"} ${f(Math.abs(diff))} vs ${f(b)}`; };
   const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
-  const pace = isCur && prevTo ? `${cmp(rows.length, prevTo.length, String)} by ${today} ${mLabel(months[1]).split(" ")[0]}` : prevAll ? `${prevAll.length} in ${mLabel(months[plansSel + 1]).split(" ")[0]}` : "";
-  const mrrPace = isCur && prevTo ? `${cmp(sum(rows), sum(prevTo), money)} by ${today} ${mLabel(months[1]).split(" ")[0]}` : prevAll ? `${money(sum(prevAll))} in ${mLabel(months[plansSel + 1]).split(" ")[0]}` : "";
-  const tiles = `<div class="ao-grid ao-g5">${tile("Plans won", rows.length, pace)}${tile("New MRR", money(sum(rows)), mrrPace)}${tile("Core", core.length, `${money(sum(core))} MRR`)}${tile("Complete", comp.length, `${money(sum(comp))} MRR`)}${tile("Upsells", ups.length, `${rows.length - ups.length} new · ${money(sum(ups))} MRR`)}</div>`;
+  const row = (f, label) => { const x = by(rows, f), c = by(x, (r) => r.type === "Core"), k = by(x, (r) => r.type === "Complete");
+    const paceN = isCur && prevTo ? `${cmp(x.length, prevTo.filter(f).length, String)} by ${today} ${prevMon}` : prevAll ? `${prevAll.filter(f).length} in ${prevMon}` : "";
+    const paceM = isCur && prevTo ? `${cmp(sum(x), sum(prevTo.filter(f)), money)} by ${today} ${prevMon}` : prevAll ? `${money(sum(prevAll.filter(f)))} in ${prevMon}` : "";
+    return `<div class="ao-grid ao-g4">${tile(label, x.length, paceN)}${tile(label === "New plans" ? "New MRR" : "Upsell MRR", money(sum(x)), paceM)}${tile("Core", c.length, `${money(sum(c))} MRR`)}${tile("Complete", k.length, `${money(sum(k))} MRR`)}</div>`; };
+  const tiles = `<h3 class="ao-h">New plans</h3>${row(isNew, "New plans")}<h3 class="ao-h">Upsells — existing customers</h3>${row((r) => r.upsell, "Upsells")}`;
   const pills = `<div class="gov-controls"><div class="gov-views">${months.map((m, i) => `<button class="gov-pill${plansSel === i ? " on" : ""}" data-plans-m="${i}">${i === 0 ? "This month" : i === 1 ? "Last month" : esc(mLabel(m).split(" ")[0])}</button>`).join("")}</div></div>`;
   const reps = new Map(); rows.forEach((r) => { const x = reps.get(r.owner) || []; x.push(r); reps.set(r.owner, x); });
   const repRows = [...reps.entries()].sort((a, b) => b[1].length - a[1].length || sum(b[1]) - sum(a[1]));
   const z = (n) => n || '<span class="muted">–</span>';
-  const repTable = `<div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>Rep</th><th class="num">Core</th><th class="num">Complete</th><th class="num">Upsells</th><th class="num">Plans</th><th class="num">MRR</th></tr></thead><tbody>
-    ${repRows.map(([o, x]) => `<tr><td>${esc(o)}</td><td class="num">${z(by(x, (r) => r.type === "Core").length)}</td><td class="num">${z(by(x, (r) => r.type === "Complete").length)}</td><td class="num">${z(by(x, (r) => r.upsell).length)}</td><td class="num"><b>${x.length}</b></td><td class="num">${money(sum(x))}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No plans closed yet.</td></tr>`}
+  const zm = (n) => n ? money(n) : '<span class="muted">–</span>';
+  const cols = (x) => { const n = by(x, isNew), u = by(x, (r) => r.upsell);
+    return `<td class="num">${z(by(n, (r) => r.type === "Core").length)}</td><td class="num">${z(by(n, (r) => r.type === "Complete").length)}</td><td class="num"><b>${z(n.length)}</b></td><td class="num">${zm(sum(n))}</td><td class="num">${z(u.length)}</td><td class="num">${zm(sum(u))}</td>`; };
+  const thead = (first) => `<thead><tr><th>${first}</th><th class="num">New Core</th><th class="num">New Complete</th><th class="num">New plans</th><th class="num">New MRR</th><th class="num">Upsells</th><th class="num">Upsell MRR</th></tr></thead>`;
+  const repTable = `<div class="mtg-table-wrap"><table class="mtg-table pipe-table">${thead("Rep")}<tbody>
+    ${repRows.map(([o, x]) => `<tr><td>${esc(o)}</td>${cols(x)}</tr>`).join("") || `<tr><td colspan="7" class="muted">No plans closed yet.</td></tr>`}
     </tbody></table></div>`;
-  const trend = `<div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>Month</th><th class="num">Core</th><th class="num">Complete</th><th class="num">Upsells</th><th class="num">Plans</th><th class="num">MRR</th></tr></thead><tbody>
-    ${months.map((m) => { const x = inM(m); return `<tr><td>${esc(mLabel(m))}${m === months[0] ? ' <span class="muted">(so far)</span>' : ""}</td><td class="num">${by(x, (r) => r.type === "Core").length}</td><td class="num">${by(x, (r) => r.type === "Complete").length}</td><td class="num">${by(x, (r) => r.upsell).length}</td><td class="num"><b>${x.length}</b></td><td class="num">${money(sum(x))}</td></tr>`; }).join("")}
+  const trend = `<div class="mtg-table-wrap"><table class="mtg-table pipe-table">${thead("Month")}<tbody>
+    ${months.map((m) => `<tr><td>${esc(mLabel(m))}${m === months[0] ? ' <span class="muted">(so far)</span>' : ""}</td>${cols(inM(m))}</tr>`).join("")}
     </tbody></table></div>`;
   const list = `<details class="rep-mtg-list" id="plans-deal-list"${plansListOpen ? " open" : ""}><summary><b>Deals</b> <span class="sub">${rows.length} closed won in ${esc(mLabel(sel))} · newest first</span></summary>
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Type</th><th>New / upsell</th><th>Rep</th><th>Closed</th><th class="num">MRR</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.type === "Type not set" ? "Not set" : r.type)}</td><td class="nowrap">${r.upsell ? "Upsell" : "New"}</td><td class="nowrap">${esc(r.owner)}</td><td class="nowrap">${esc(new Date(r.closed).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</td><td class="num">${money(r.mrr)}</td></tr>`).join("")}
     </tbody></table></div></details>`;
-  el.innerHTML = head(`${esc(mLabel(sel))}${isCur ? " so far" : ""}: ${rows.length} Plans deal${rows.length === 1 ? "" : "s"} moved to closed won, ${money(sum(rows))} new MRR.`)
+  el.innerHTML = head(`${esc(mLabel(sel))}${isCur ? " so far" : ""}: ${nw.length} new plan${nw.length === 1 ? "" : "s"} (${money(sum(nw))} MRR) and ${ups.length} upsell${ups.length === 1 ? "" : "s"} to existing customers (${money(sum(ups))} MRR).`)
     + pills + tiles + `<h3 class="ao-h">By rep</h3>` + repTable + `<h3 class="ao-h">Last 3 months</h3>` + trend + list
-    + `<p class="ao-note">From HubSpot: Plans pipeline deals moved to closed won, by close date (UK). MRR = the deal's monthly amount, else its annual amount ÷ 12. Upsell = the deal name says Upsell. Stripe-only sign-ups with no deal aren't counted. Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
+    + `<p class="ao-note">From HubSpot: Plans pipeline deals moved to closed won, by close date (UK). MRR = the deal's monthly amount, else its annual amount ÷ 12. New plans should match Stripe's new subscriptions; upsells (deal name says Upsell) are existing customers adding properties or moving to Complete, which Stripe counts as a change, not a new subscription. Stripe-only sign-ups with no deal (e.g. trial conversions) aren't counted. Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
   el.querySelectorAll("[data-plans-m]").forEach((b) => b.addEventListener("click", () => { plansSel = Number(b.dataset.plansM); plansMonthRender(); }));
   const det = document.getElementById("plans-deal-list"); if (det) det.addEventListener("toggle", () => { plansListOpen = det.open; });
 }
