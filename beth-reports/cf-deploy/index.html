@@ -3478,9 +3478,65 @@ function pipelineRender() {
   if (isOutcomeView()) { outcomeReviewRender(); return; }
   const main = document.getElementById("main");
   if (!main) return;
-  if (!document.getElementById("pipe-deals")) main.innerHTML = `<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
+  if (!document.getElementById("pipe-deals")) main.innerHTML = `<div id="plans-month"></div><div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
+  plansMonthRender();
   pipeDealsRender();
   repMtgsRender(pipeRep());
+}
+// ---- Plans & MRR (Beth, 9 Dec — Joe asked in #kpi-platformrr "how are plans and MRR looking this month"):
+// Plans deals moved to closed won, by UK month of close date. Tiles + pace vs last month to the same day,
+// by rep, last 3 months, deal list. /api/plans-month (cached 10 min).
+let plansData, plansSel = 0, plansListOpen = false;
+const ukMonth = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso)).slice(0, 7);
+const ukDay = (iso) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso)).slice(8, 10));
+function plansMonthRender() {
+  const el = document.getElementById("plans-month");
+  if (!el) return;
+  if (plansData === undefined) {
+    plansData = null;
+    fetch("/api/plans-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { plansData = d; if (isPipelineView()) plansMonthRender(); });
+  }
+  const d = plansData;
+  const head = (sub) => `<section class="card rep-card"><h2>Plans &amp; MRR — closed won</h2><p class="sub">${sub}</p>`;
+  if (!d) { el.innerHTML = head("Loading plans…") + `</section>`; return; }
+  if (d.error) { el.innerHTML = head(`<span class="warn-t">Couldn't load plans: ${esc(d.error)}</span>`) + `</section>`; return; }
+  const now = new Date().toISOString();
+  const months = [0, 1, 2].map((i) => { const t = new Date(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() - i); return ukMonth(t.toISOString()); });
+  const mLabel = (m) => new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const inM = (m) => d.deals.filter((r) => ukMonth(r.closed) === m);
+  const sel = months[plansSel], rows = inM(sel).sort((a, b) => String(b.closed).localeCompare(String(a.closed)));
+  const money = (n) => "£" + Math.round(n).toLocaleString("en-GB");
+  const sum = (arr) => arr.reduce((n, r) => n + r.mrr, 0);
+  const by = (arr, f) => arr.filter(f);
+  const core = by(rows, (r) => r.type === "Core"), comp = by(rows, (r) => r.type === "Complete"), ups = by(rows, (r) => r.upsell);
+  // Pace: this month so far vs the month before up to the same day of the month.
+  const today = ukDay(now), isCur = plansSel === 0;
+  const prevTo = isCur ? by(inM(months[1]), (r) => ukDay(r.closed) <= today) : null;
+  const prevAll = plansSel < 2 ? inM(months[plansSel + 1]) : null;
+  const cmp = (a, b, f) => { const diff = a - b; return `${diff >= 0 ? "▲" : "▼"} ${f(Math.abs(diff))} vs ${f(b)}`; };
+  const tile = (l, v, sub, cls = "") => `<div class="ao-tile"><div class="ao-l">${l}</div><div class="ao-v ${cls}">${v}</div><div class="ao-s">${sub || "&nbsp;"}</div></div>`;
+  const pace = isCur && prevTo ? `${cmp(rows.length, prevTo.length, String)} by ${today} ${mLabel(months[1]).split(" ")[0]}` : prevAll ? `${prevAll.length} in ${mLabel(months[plansSel + 1]).split(" ")[0]}` : "";
+  const mrrPace = isCur && prevTo ? `${cmp(sum(rows), sum(prevTo), money)} by ${today} ${mLabel(months[1]).split(" ")[0]}` : prevAll ? `${money(sum(prevAll))} in ${mLabel(months[plansSel + 1]).split(" ")[0]}` : "";
+  const tiles = `<div class="ao-grid ao-g5">${tile("Plans won", rows.length, pace)}${tile("New MRR", money(sum(rows)), mrrPace)}${tile("Core", core.length, `${money(sum(core))} MRR`)}${tile("Complete", comp.length, `${money(sum(comp))} MRR`)}${tile("Upsells", ups.length, `${rows.length - ups.length} new · ${money(sum(ups))} MRR`)}</div>`;
+  const pills = `<div class="gov-controls"><div class="gov-views">${months.map((m, i) => `<button class="gov-pill${plansSel === i ? " on" : ""}" data-plans-m="${i}">${i === 0 ? "This month" : i === 1 ? "Last month" : esc(mLabel(m).split(" ")[0])}</button>`).join("")}</div></div>`;
+  const reps = new Map(); rows.forEach((r) => { const x = reps.get(r.owner) || []; x.push(r); reps.set(r.owner, x); });
+  const repRows = [...reps.entries()].sort((a, b) => b[1].length - a[1].length || sum(b[1]) - sum(a[1]));
+  const z = (n) => n || '<span class="muted">–</span>';
+  const repTable = `<div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>Rep</th><th class="num">Core</th><th class="num">Complete</th><th class="num">Upsells</th><th class="num">Plans</th><th class="num">MRR</th></tr></thead><tbody>
+    ${repRows.map(([o, x]) => `<tr><td>${esc(o)}</td><td class="num">${z(by(x, (r) => r.type === "Core").length)}</td><td class="num">${z(by(x, (r) => r.type === "Complete").length)}</td><td class="num">${z(by(x, (r) => r.upsell).length)}</td><td class="num"><b>${x.length}</b></td><td class="num">${money(sum(x))}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No plans closed yet.</td></tr>`}
+    </tbody></table></div>`;
+  const trend = `<div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>Month</th><th class="num">Core</th><th class="num">Complete</th><th class="num">Upsells</th><th class="num">Plans</th><th class="num">MRR</th></tr></thead><tbody>
+    ${months.map((m) => { const x = inM(m); return `<tr><td>${esc(mLabel(m))}${m === months[0] ? ' <span class="muted">(so far)</span>' : ""}</td><td class="num">${by(x, (r) => r.type === "Core").length}</td><td class="num">${by(x, (r) => r.type === "Complete").length}</td><td class="num">${by(x, (r) => r.upsell).length}</td><td class="num"><b>${x.length}</b></td><td class="num">${money(sum(x))}</td></tr>`; }).join("")}
+    </tbody></table></div>`;
+  const list = `<details class="rep-mtg-list" id="plans-deal-list"${plansListOpen ? " open" : ""}><summary><b>Deals</b> <span class="sub">${rows.length} closed won in ${esc(mLabel(sel))} · newest first</span></summary>
+    <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Type</th><th>New / upsell</th><th>Rep</th><th>Closed</th><th class="num">MRR</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${esc(r.type === "Type not set" ? "Not set" : r.type)}</td><td class="nowrap">${r.upsell ? "Upsell" : "New"}</td><td class="nowrap">${esc(r.owner)}</td><td class="nowrap">${esc(new Date(r.closed).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</td><td class="num">${money(r.mrr)}</td></tr>`).join("")}
+    </tbody></table></div></details>`;
+  el.innerHTML = head(`${esc(mLabel(sel))}${isCur ? " so far" : ""}: ${rows.length} Plans deal${rows.length === 1 ? "" : "s"} moved to closed won, ${money(sum(rows))} new MRR.`)
+    + pills + tiles + `<h3 class="ao-h">By rep</h3>` + repTable + `<h3 class="ao-h">Last 3 months</h3>` + trend + list
+    + `<p class="ao-note">From HubSpot: Plans pipeline deals moved to closed won, by close date (UK). MRR = the deal's monthly amount, else its annual amount ÷ 12. Upsell = the deal name says Upsell. Stripe-only sign-ups with no deal aren't counted. Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
+  el.querySelectorAll("[data-plans-m]").forEach((b) => b.addEventListener("click", () => { plansSel = Number(b.dataset.plansM); plansMonthRender(); }));
+  const det = document.getElementById("plans-deal-list"); if (det) det.addEventListener("toggle", () => { plansListOpen = det.open; });
 }
 function pipeDealsRender() {
   const el = document.getElementById("pipe-deals");

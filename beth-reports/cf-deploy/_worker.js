@@ -1105,6 +1105,7 @@ export default {
     if (url.pathname === "/api/rep-meetings") return repMeetings(url, env);
     if (url.pathname === "/api/rep-deals") return repDeals(url, env);
     if (url.pathname === "/api/pipeline-overview") return pipelineOverview(url, env);
+    if (url.pathname === "/api/plans-month") return plansMonth(url, env);
     if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
     if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (url.pathname === "/api/days-off") return daysOff(request, env);
@@ -4150,6 +4151,38 @@ async function pipelineOverview(url, env) {
     const campaigns = Object.fromEntries([...used].map((k) => [k, k === "other" ? "Other / inbound" : projLabel[k] || k]));
     const stageList = Object.values(stages).filter((st) => !st.closed).sort((a, b) => a.order - b.order).map((st) => st.label).filter((l) => !/closed/i.test(l));
     const body = JSON.stringify({ generatedAt: new Date().toISOString(), team: PC ? "pc" : "ic", days, deals, meetings: mtgs, campaigns, stages: stageList, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
+    try { await caches.default.put(cacheKey, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch (_) {}
+    return new Response(body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/plans-month — Sales Overview → "Plans & MRR" card (Beth, 9 Dec, after Joe asked "how are plans and MRR
+// looking this month" in #kpi-platformrr): every Plans deal moved to closed won since the start of the month two
+// months back. MRR = plans___monthly_amount, else amount / 12 (deal amount is annual: Core £480, Complete £1,980).
+// Upsell = the deal name says "Upsell" (existing customer). The page buckets by UK month. ~3-5 HubSpot calls; cached 10 min.
+async function plansMonth(url, env) {
+  const cacheKey = new Request("https://cache.local/plans-month/v1");
+  if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const n = new Date(), since = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 2, 1) - 864e5).toISOString();
+    const rows = []; let after, pages = 0;
+    do { const j = await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters: [
+        { propertyName: "pipeline", operator: "EQ", value: PLANS_PIPELINE_ID }, { propertyName: "dealstage", operator: "EQ", value: PLANS_CLOSED_WON_STAGE_ID },
+        { propertyName: "closedate", operator: "GTE", value: since }] }],
+        properties: ["dealname", "amount", "plans___monthly_amount", "plans___product_type", "closedate", "hubspot_owner_id"], sorts: [{ propertyName: "closedate", direction: "DESCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+      rows.push(...(j.results || [])); after = j.paging && j.paging.next && j.paging.next.after; } while (after && ++pages < 8);
+    const owners = {};
+    try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" ") || o.email; } catch (_) {}
+    const typeOf = (p) => { const t = String(p.plans___product_type || ""); if (/complete/i.test(t)) return "Complete"; if (/core/i.test(t)) return "Core";
+      const nm = String(p.dealname || ""); return /complete/i.test(nm) ? "Complete" : /\bcore\b/i.test(nm) ? "Core" : "Type not set"; };
+    const deals = rows.map((d) => { const p = d.properties || {}, amt = Number(p.amount) || 0, mo = Number(p.plans___monthly_amount) || 0;
+      return { id: d.id, name: p.dealname || "(no name)", type: typeOf(p), upsell: /upsell|upgrade/i.test(p.dealname || ""), mrr: mo || amt / 12, amount: amt,
+        closed: p.closedate, ownerId: p.hubspot_owner_id || "", owner: owners[p.hubspot_owner_id] || "Unassigned" }; });
+    const body = JSON.stringify({ generatedAt: new Date().toISOString(), since, deals, truncated: !!after });
     try { await caches.default.put(cacheKey, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch (_) {}
     return new Response(body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
