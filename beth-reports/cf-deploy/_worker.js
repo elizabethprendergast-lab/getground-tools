@@ -1106,6 +1106,7 @@ export default {
     if (url.pathname === "/api/rep-deals") return repDeals(url, env);
     if (url.pathname === "/api/pipeline-overview") return pipelineOverview(url, env);
     if (url.pathname === "/api/plans-month") return plansMonth(url, env);
+    if (url.pathname === "/api/keys-month") return keysMonth(url, env);
     if (url.pathname === "/api/rep-hot-leads") return repHotLeads(url, env);
     if (url.pathname === "/api/calendar-off") return calendarOff(env);
     if (url.pathname === "/api/days-off") return daysOff(request, env);
@@ -4180,6 +4181,50 @@ async function pipelineOverview(url, env) {
     const body = JSON.stringify({ generatedAt: new Date().toISOString(), team: TEAM, days, deals, meetings: mtgs, campaigns, stages: stageList, truncated: D.truncated || M.truncated, hsCalls: HS_CALLS });
     try { await caches.default.put(cacheKey, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } })); } catch (_) {}
     return new Response(body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/keys-month — Sales Overview → "Keys" card (Beth, 11 Dec): progress to the monthly keys target.
+// Keys = every row of the LRG Lettings Referral Tracker sheet (Harry: the sheet is the single source of truth;
+// HubSpot L&M "Managed (Won)" deals do NOT count). The sheet isn't reachable from here, so its rows are copied
+// into keys/tracker.json (contact IDs, postcode area, type, stage — no names or addresses: public repo) and
+// refreshed by hand. Names come from HubSpot. Also lists Complete plans closed won this month whose contact
+// isn't on the tracker yet (e.g. an upgrade waiting on the onboarding form) and flags any already managed.
+async function keysMonth(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const t = await (await env.ASSETS.fetch(new Request(`${url.origin}/keys/tracker.json`))).json();
+    const n = new Date(), since = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1) - 3600e3).toISOString();
+    const won = (await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters: [
+      { propertyName: "pipeline", operator: "EQ", value: PLANS_PIPELINE_ID }, { propertyName: "dealstage", operator: "EQ", value: PLANS_CLOSED_WON_STAGE_ID },
+      { propertyName: "closedate", operator: "GTE", value: since }] }], properties: ["dealname", "plans___product_type", "closedate", "hubspot_owner_id"], limit: 200 }) })).results || [];
+    const complete = won.filter((d) => /complete/i.test(`${d.properties.plans___product_type || ""} ${d.properties.dealname || ""}`));
+    const onTracker = new Set(t.rows.map((r) => String(r.contactId)));
+    const dc = complete.length ? (await hsFetch(`${API}/crm/v4/associations/deals/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ inputs: complete.map((d) => ({ id: d.id })) }) })).results || [] : [];
+    const dealContact = {}; for (const r of dc) dealContact[r.from.id] = (r.to || []).map((x) => String(x.toObjectId));
+    const candidates = complete.map((d) => ({ dealId: d.id, closed: d.properties.closedate, ownerId: d.properties.hubspot_owner_id || "", contactIds: dealContact[d.id] || [] }))
+      .filter((c) => !c.contactIds.some((id) => onTracker.has(id)));
+    // Already managed? (L&M deal at Managed (Won) / Billed & Paid — those don't count as new keys.)
+    const candIds = [...new Set(candidates.flatMap((c) => c.contactIds))];
+    const managed = new Set();
+    if (candIds.length) {
+      const cd = (await hsFetch(`${API}/crm/v4/associations/contacts/deals/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ inputs: candIds.map((id) => ({ id })) }) })).results || [];
+      const dealIds = [...new Set(cd.flatMap((r) => (r.to || []).map((x) => String(x.toObjectId))))];
+      const ds = dealIds.length ? (await hsFetch(`${API}/crm/v3/objects/deals/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ properties: ["pipeline", "dealstage"], inputs: dealIds.slice(0, 100).map((id) => ({ id })) }) })).results || [] : [];
+      const mDeals = new Set(ds.filter((d) => d.properties.pipeline === "412732646" && ["852712910", "958692561"].includes(d.properties.dealstage)).map((d) => d.id));
+      for (const r of cd) if ((r.to || []).some((x) => mDeals.has(String(x.toObjectId)))) managed.add(String(r.from.id));
+    }
+    const ids = [...new Set([...onTracker, ...candIds])], names = {};
+    if (ids.length) for (const c of (await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ properties: ["firstname", "lastname"], inputs: ids.slice(0, 100).map((id) => ({ id })) }) })).results || [])
+      names[c.id] = [c.properties.firstname, c.properties.lastname].filter(Boolean).join(" ") || "(no name)";
+    const owners = {}; try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" "); } catch (_) {}
+    return json({ generatedAt: new Date().toISOString(), trackerUpdatedAt: t.updatedAt, targets: t.targets, stages: t.stages,
+      rows: t.rows.map((r) => ({ ...r, name: names[r.contactId] || "" })),
+      notOnTracker: candidates.map((c) => ({ dealId: c.dealId, closed: c.closed, owner: owners[c.ownerId] || "Unassigned", contactId: c.contactIds[0] || "",
+        name: c.contactIds.map((id) => names[id]).filter(Boolean).join(", ") || "(no contact)", managed: c.contactIds.some((id) => managed.has(id)) })) });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }

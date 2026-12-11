@@ -1,0 +1,118 @@
+{
+ "updatedAt": "2026-12-11T17:45:00Z",
+ "targets": {
+  "2026-12": 20,
+  "2027-01": 50
+ },
+ "stages": [
+  "Form completed",
+  "Terms signed",
+  "Passed to LRG",
+  "First contact made",
+  "Fully onboarded",
+  "Passed to branch",
+  "Listed / previous agent handover",
+  "Tenanted / management live"
+ ],
+ "rows": [
+  {
+   "contactId": "938557561068",
+   "area": "NN1",
+   "type": "Self Managed",
+   "stageNo": 1,
+   "formDate": "2026-12-02",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "938557561068",
+   "area": "NN2",
+   "type": "Self Managed",
+   "stageNo": 1,
+   "formDate": "2026-12-02",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "938557561068",
+   "area": "L22",
+   "type": "Management Takeover",
+   "stageNo": 1,
+   "formDate": "2026-12-02",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "938557561068",
+   "area": "L8",
+   "type": "Management Takeover",
+   "stageNo": 1,
+   "formDate": "2026-12-02",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "942038490318",
+   "area": "B12",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-12-01",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "5184701",
+   "area": "M5",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-12-03",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "884885872833",
+   "area": "E14",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-09-18",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "1523001",
+   "area": "B5",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-12-05",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "794717557963",
+   "area": "E18",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-12-08",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "716658656458",
+   "area": "GL52",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-12-08",
+   "status": "In progress",
+   "actionWith": "GG"
+  },
+  {
+   "contactId": "240473092285",
+   "area": "PL4",
+   "type": "New Let",
+   "stageNo": 1,
+   "formDate": "2026-12-08",
+   "status": "In progress",
+   "actionWith": "GG"
+  }
+ ]
+}
