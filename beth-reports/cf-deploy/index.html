@@ -3527,7 +3527,7 @@ function pipelineRender() {
 // ---- Plans & MRR (Beth, 9 Dec — Joe asked in #kpi-platformrr "how are plans and MRR looking this month"):
 // Plans deals moved to closed won, by UK month of close date. Tiles + pace vs last month to the same day,
 // by rep, last 3 months, deal list. /api/plans-month (cached 10 min).
-let plansData, plansSel = 0, plansListOpen = false;
+let plansData, plansSel = 0, plansListOpen = false, plansRepOpen = false;
 const ukMonth = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso)).slice(0, 7);
 const ukDay = (iso) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso)).slice(8, 10));
 function plansMonthRender() {
@@ -3567,9 +3567,9 @@ function plansMonthRender() {
   const pills = `<div class="gov-views">${months.map((m, i) => `<button class="gov-pill${plansSel === i ? " on" : ""}" data-plans-m="${i}">${i === 0 ? "This month" : esc(mLabel(m).split(" ")[0])}</button>`).join("")}</div>`;
   const z = (n) => n || '<span class="muted">–</span>';
   const reps = new Map(); rows.forEach((r) => { const x = reps.get(r.owner) || []; x.push(r); reps.set(r.owner, x); });
-  const repTable = `<table class="mtg-table pm-table"><thead><tr><th>Rep</th><th class="num">New plans</th><th class="num">Upsells</th><th class="num">MRR added</th></tr></thead><tbody>
+  const repTable = `<details class="rep-mtg-list" id="plans-rep-list"${plansRepOpen ? " open" : ""}><summary><b>By rep</b> <span class="sub">${reps.size}</span></summary><table class="mtg-table pm-table"><thead><tr><th>Rep</th><th class="num">New plans</th><th class="num">Upsells</th><th class="num">MRR added</th></tr></thead><tbody>
     ${[...reps.entries()].sort((a, b) => sum(b[1]) - sum(a[1])).map(([o, x]) => `<tr><td>${esc(o)}</td><td class="num">${z(x.filter(isNew).length)}</td><td class="num">${z(x.filter(isUp).length)}</td><td class="num">${money(sum(x))}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nothing closed yet.</td></tr>`}
-    </tbody></table>`;
+    </tbody></table></details>`;
   const trend = `<details class="rep-mtg-list"><summary><b>Last 3 months</b></summary><table class="mtg-table pm-table"><thead><tr><th>Month</th><th class="num">New plans</th><th class="num">Upsells</th><th class="num">MRR added</th></tr></thead><tbody>
     ${months.map((m) => { const x = inM(m); return `<tr><td>${esc(mLabel(m))}${m === months[0] ? ' <span class="muted">so far</span>' : ""}</td><td class="num">${x.filter(isNew).length}</td><td class="num">${x.filter(isUp).length}</td><td class="num">${money(sum(x))}</td></tr>`; }).join("")}
     </tbody></table></details>`;
@@ -3581,6 +3581,7 @@ function plansMonthRender() {
     + `<p class="ao-note">HubSpot Plans deals moved to closed won. New plans = new Stripe subscriptions; upsells = existing customers (deal name says Upsell). Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
   el.querySelectorAll("[data-plans-m]").forEach((b) => b.addEventListener("click", () => { plansSel = Number(b.dataset.plansM); plansMonthRender(); }));
   const det = document.getElementById("plans-deal-list"); if (det) det.addEventListener("toggle", () => { plansListOpen = det.open; });
+  const rd = document.getElementById("plans-rep-list"); if (rd) rd.addEventListener("toggle", () => { plansRepOpen = rd.open; });
   keysMonthRender();
 }
 // ---- Keys (Beth, 11 Dec): progress to the monthly keys target. Keys = every row on the LRG Lettings Referral
