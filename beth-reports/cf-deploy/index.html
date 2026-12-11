@@ -3577,7 +3577,7 @@ function plansMonthRender() {
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Type</th><th>Rep</th><th>Closed</th><th class="num">MRR</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${r.upsell ? "Upsell" : "New"} · ${esc(r.type === "Type not set" ? "not set" : r.type)}</td><td class="nowrap">${esc(r.owner)}</td><td class="nowrap">${esc(new Date(r.closed).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</td><td class="num">${money(r.mrr)}</td></tr>`).join("")}
     </tbody></table></div></details>`;
-  el.innerHTML = head(pills) + strip + repTable + trend + list + `<div id="keys-month"></div>`
+  el.innerHTML = head(pills) + strip + repTable + list + `<div id="keys-month"></div>`
     + `<p class="ao-note">HubSpot Plans deals moved to closed won. New plans = new Stripe subscriptions; upsells = existing customers (deal name says Upsell). Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
   el.querySelectorAll("[data-plans-m]").forEach((b) => b.addEventListener("click", () => { plansSel = Number(b.dataset.plansM); plansMonthRender(); }));
   const det = document.getElementById("plans-deal-list"); if (det) det.addEventListener("toggle", () => { plansListOpen = det.open; });
