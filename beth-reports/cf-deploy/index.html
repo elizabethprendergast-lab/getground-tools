@@ -3530,6 +3530,18 @@ function pipelineRender() {
 let plansData, plansSel = 0, plansListOpen = false, plansRepOpen = false;
 const ukMonth = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso)).slice(0, 7);
 const ukDay = (iso) => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso)).slice(8, 10));
+// Monthly MRR targets from Joe's daily Count "KPI Platform MRR · Progress vs Target" post in #kpi-platformrr
+// (straight line from £324,203 net MRR on 30 Nov to the £340,000 January goal: £332,101 by 31 Dec). Joe's
+// target is NET MRR (includes churn); this card's MRR added is gross from closed-won deals, so it's an
+// upper bound. Update here if Joe changes the goal.
+const MRR_TARGETS = { "2026-12": 332101 - 324203, "2027-01": 340000 - 332101 };
+const MRR_COUNT_REPORT = "https://eu.count.co/report/eq33Hxr8nYF?frame=RTNjvp5FPSA";
+function mrrTargetHtml(month, added, money) {
+  const t = MRR_TARGETS[month]; if (!t) return "";
+  const pct = Math.min(100, added / t * 100);
+  return `<br>Target ${money(t)} · ${Math.round(added / t * 100)}%<div class="km-bar"><span style="width:${pct}%"></span></div>`
+    + `<div class="pm-p" style="margin-top:6px">Target is net MRR incl. churn: <a href="${MRR_COUNT_REPORT}" target="_blank" rel="noopener">Joe's Count report</a></div>`;
+}
 function plansMonthRender() {
   const el = document.getElementById("plans-month");
   if (!el) return;
@@ -3563,7 +3575,7 @@ function plansMonthRender() {
   const strip = `<div class="pm-strip">
     ${stat("New plans", nw.length, split(nw), prevCmp && prevCmp.filter(isNew).length, nw.length, String)}
     ${stat("Upsells", up.length, split(up), prevCmp && prevCmp.filter(isUp).length, up.length, String)}
-    ${stat("MRR added", money(sum(rows)), `${money(sum(nw))} new · ${money(sum(up))} upsell`, prevCmp && sum(prevCmp), sum(rows), money)}</div>`;
+    ${stat("MRR added", money(sum(rows)), `${money(sum(nw))} new · ${money(sum(up))} upsell${mrrTargetHtml(sel, sum(rows), money)}`, prevCmp && sum(prevCmp), sum(rows), money)}</div>`;
   const pills = `<div class="gov-views">${months.map((m, i) => `<button class="gov-pill${plansSel === i ? " on" : ""}" data-plans-m="${i}">${i === 0 ? "This month" : esc(mLabel(m).split(" ")[0])}</button>`).join("")}</div>`;
   const z = (n) => n || '<span class="muted">–</span>';
   const reps = new Map(); rows.forEach((r) => { const x = reps.get(r.owner) || []; x.push(r); reps.set(r.owner, x); });
