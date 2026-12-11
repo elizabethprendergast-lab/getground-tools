@@ -4200,12 +4200,12 @@ async function keysMonth(url, env) {
     const n = new Date(), since = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1) - 3600e3).toISOString();
     const won = (await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters: [
       { propertyName: "pipeline", operator: "EQ", value: PLANS_PIPELINE_ID }, { propertyName: "dealstage", operator: "EQ", value: PLANS_CLOSED_WON_STAGE_ID },
-      { propertyName: "closedate", operator: "GTE", value: since }] }], properties: ["dealname", "plans___product_type", "closedate", "hubspot_owner_id"], limit: 200 }) })).results || [];
+      { propertyName: "closedate", operator: "GTE", value: since }] }], properties: ["dealname", "plans___product_type", "closedate", "hubspot_owner_id", "plans___number_of_properties"], limit: 200 }) })).results || [];
     const complete = won.filter((d) => /complete/i.test(`${d.properties.plans___product_type || ""} ${d.properties.dealname || ""}`));
     const onTracker = new Set(t.rows.map((r) => String(r.contactId)));
     const dc = complete.length ? (await hsFetch(`${API}/crm/v4/associations/deals/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ inputs: complete.map((d) => ({ id: d.id })) }) })).results || [] : [];
     const dealContact = {}; for (const r of dc) dealContact[r.from.id] = (r.to || []).map((x) => String(x.toObjectId));
-    const candidates = complete.map((d) => ({ dealId: d.id, closed: d.properties.closedate, ownerId: d.properties.hubspot_owner_id || "", contactIds: dealContact[d.id] || [] }))
+    const candidates = complete.map((d) => ({ dealId: d.id, closed: d.properties.closedate, props: Number(d.properties.plans___number_of_properties) > 0 ? Number(d.properties.plans___number_of_properties) : null, ownerId: d.properties.hubspot_owner_id || "", contactIds: dealContact[d.id] || [] }))
       .filter((c) => !c.contactIds.some((id) => onTracker.has(id)));
     // Already managed? (L&M deal at Managed (Won) / Billed & Paid — those don't count as new keys.)
     const candIds = [...new Set(candidates.flatMap((c) => c.contactIds))];
@@ -4223,7 +4223,7 @@ async function keysMonth(url, env) {
     const owners = {}; try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" "); } catch (_) {}
     return json({ generatedAt: new Date().toISOString(), trackerUpdatedAt: t.updatedAt, targets: t.targets, stages: t.stages,
       rows: t.rows.map((r) => ({ ...r, name: names[r.contactId] || "" })),
-      notOnTracker: candidates.map((c) => ({ dealId: c.dealId, closed: c.closed, owner: owners[c.ownerId] || "Unassigned", contactId: c.contactIds[0] || "",
+      notOnTracker: candidates.map((c) => ({ dealId: c.dealId, closed: c.closed, props: c.props, owner: owners[c.ownerId] || "Unassigned", contactId: c.contactIds[0] || "",
         name: c.contactIds.map((id) => names[id]).filter(Boolean).join(", ") || "(no contact)", managed: c.contactIds.some((id) => managed.has(id)) })) });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
