@@ -4218,11 +4218,12 @@ async function keysMonth(url, env) {
       for (const r of cd) if ((r.to || []).some((x) => mDeals.has(String(x.toObjectId)))) managed.add(String(r.from.id));
     }
     const ids = [...new Set([...onTracker, ...candIds])], names = {};
-    if (ids.length) for (const c of (await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ properties: ["firstname", "lastname"], inputs: ids.slice(0, 100).map((id) => ({ id })) }) })).results || [])
-      names[c.id] = [c.properties.firstname, c.properties.lastname].filter(Boolean).join(" ") || "(no name)";
+    const cOwner = {};
+    if (ids.length) for (const c of (await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ properties: ["firstname", "lastname", "hubspot_owner_id"], inputs: ids.slice(0, 100).map((id) => ({ id })) }) })).results || []) {
+      names[c.id] = [c.properties.firstname, c.properties.lastname].filter(Boolean).join(" ") || "(no name)"; cOwner[c.id] = c.properties.hubspot_owner_id || ""; }
     const owners = {}; try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" "); } catch (_) {}
     return json({ generatedAt: new Date().toISOString(), trackerUpdatedAt: t.updatedAt, targets: t.targets, stages: t.stages,
-      rows: t.rows.map((r) => ({ ...r, name: names[r.contactId] || "" })),
+      rows: t.rows.map((r) => ({ ...r, name: names[r.contactId] || "", owner: owners[cOwner[r.contactId]] || "Unassigned" })),
       notOnTracker: candidates.map((c) => ({ dealId: c.dealId, closed: c.closed, props: c.props, owner: owners[c.ownerId] || "Unassigned", contactId: c.contactIds[0] || "",
         name: c.contactIds.map((id) => names[id]).filter(Boolean).join(", ") || "(no contact)", managed: c.contactIds.some((id) => managed.has(id)) })) });
   } catch (e) {
