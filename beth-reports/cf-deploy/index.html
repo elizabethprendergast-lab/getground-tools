@@ -3612,7 +3612,7 @@ function keysMonthRender() {
     ${stat(`Keys`, `${have}${pendProps ? `<span style="color:#B7791F;font-size:.7em"> + ${pendProps}</span>` : ""}<span class="muted" style="font-size:.6em"> / ${target || "–"}</span>`,
       `<span class="km-key"></span>${have} properties on the tracker (${landlords} landlords)${pendProps ? `<br><span class="km-key pend"></span>${pendProps} more from ${pend.length} Complete plans won, form not in yet${pendUnset ? ` (${pendUnset} with no property count on the deal, counted as 1)` : ""}` : ""}`,
       `<div class="km-bar"><span style="width:${pct}%"></span><span class="pend" style="width:${pctP}%"></span></div>`)}
-    ${stat("Still needed", need, `${daysLeft} days left${need && daysLeft ? ` · about ${Math.ceil(need / Math.max(1, Math.ceil(daysLeft / 7)))} a week` : ""}${pendProps ? `<br>${needAll} if the ${pendProps} pending all land` : ""}`)}
+    ${stat("Still needed", need, "&nbsp;")}
     ${stat("With LRG", lrg, `${live} tenanted or live · ${have - lrg} still with us`)}</div>`;
   const stages = `<div class="km-stages">${d.stages.map((l, i) => { const c = d.rows.filter((r) => r.stageNo === i + 1).length;
     return `<div class="km-stage${c ? "" : " zero"}"><div class="n">${c}</div><div class="l">${i + 1}. ${esc(l)}</div></div>`; }).join("")}</div>`;
