@@ -505,7 +505,13 @@
   .ao-h0 { margin-top: 0; }
   .ao-grid { display: grid; gap: 10px; }
   .km-bar { height: 10px; border-radius: 6px; background: var(--surface-2, #eef1f4); overflow: hidden; margin-top: 8px; }
+  .km-bar { display: flex; }
   .km-bar > span { display: block; height: 100%; background: var(--sec, #18B8BC); }
+  .km-bar > span.pend { background: #F5A524; }
+  .km-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--sec, #18B8BC); margin-right: 4px; vertical-align: 0; }
+  .km-key.pend { background: #F5A524; }
+  .km-block { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 18px; }
+  .km-h { margin: 0 0 12px; font-size: 17px; }
   .km-stages { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-bottom: 16px; }
   .km-stage { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
   .km-stage .n { font-size: 20px; font-weight: 600; } .km-stage .l { font-size: 12px; color: var(--muted, #667085); line-height: 1.3; }
@@ -3492,7 +3498,7 @@ function outcomeReviewRender() {
   const list = happened.filter(todo).filter((m) => !orSel.person || m.ownerId === orSel.person).sort((a, b) => (a.host || "").localeCompare(b.host || "") || String(a.startTime).localeCompare(String(b.startTime)));
   const byHost = [...new Set(list.map((m) => m.host))];
   const ocLabel = (o) => !o ? "blank" : o.charAt(0) + o.slice(1).toLowerCase().replace(/_/g, " ");
-  const detail = `<details class="rep-mtg-list" id="or-list"${orSel.person || list.length <= 30 ? " open" : ""}><summary><b>Meetings to update</b> <span class="sub">${list.length}${orSel.person ? ` for ${esc(people.find((p) => p.ownerId === orSel.person).name)} · <a href="#" data-or-person="">show everyone</a>` : ", by person"} · click a name to open them in HubSpot</span></summary>
+  const detail = `<details class="rep-mtg-list" id="or-list"${orSel.person ? " open" : ""}><summary><b>Meetings to update</b> <span class="sub">${list.length}${orSel.person ? ` for ${esc(people.find((p) => p.ownerId === orSel.person).name)} · <a href="#" data-or-person="">show everyone</a>` : ", by person"} · click a name to open them in HubSpot</span></summary>
     ${byHost.map((h) => { const ms = list.filter((m) => m.host === h); return `<div class="gov-day"><h3>${esc(h || "Unknown")}<span class="ph-note">${ms.length} to update</span></h3>
       <div class="mtg-table-wrap"><table class="mtg-table gov-list"><thead><tr><th>When</th><th>Contact</th><th>Campaign</th><th>Booked by</th><th>Outcome now</th><th></th></tr></thead><tbody>
       ${ms.map((m) => `<tr><td class="nowrap">${esc(keyFmt(ldnKey(m.startTime), { weekday: "short", day: "numeric", month: "short" }))} ${esc(new Date(m.startTime).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }))}</td>
@@ -3513,8 +3519,8 @@ function pipelineRender() {
   if (!main) return;
   // Plans & MRR only on the IC pipeline overview (Adam, 9 Dec) — it's a Plans (Platform) measure, not for PC / MC.
   const ic = pipeTeam() === "ic";
-  if (!document.getElementById("pipe-deals") || !!document.getElementById("plans-month") !== ic) main.innerHTML = `${ic ? `<div id="plans-month"></div><div id="keys-month"></div>` : ""}<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
-  if (ic) { plansMonthRender(); keysMonthRender(); }
+  if (!document.getElementById("pipe-deals") || !!document.getElementById("plans-month") !== ic) main.innerHTML = `${ic ? `<div id="plans-month"></div>` : ""}<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
+  if (ic) plansMonthRender();
   pipeDealsRender();
   repMtgsRender(pipeRep());
 }
@@ -3532,7 +3538,7 @@ function plansMonthRender() {
     fetch("/api/plans-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { plansData = d; if (isPipelineView()) plansMonthRender(); });
   }
   const d = plansData;
-  const head = (right = "") => `<section class="card rep-card"><div class="pm-head"><h2>Plans &amp; MRR</h2>${right}</div>`;
+  const head = (right = "") => `<section class="card rep-card"><div class="pm-head"><h2>Plans, MRR &amp; keys</h2>${right}</div>`;
   if (!d) { el.innerHTML = head() + `<p class="sub">Loading plans…</p></section>`; return; }
   if (d.error) { el.innerHTML = head() + `<p class="sub"><span class="warn-t">Couldn't load plans: ${esc(d.error)}</span></p></section>`; return; }
   // Compact strip (Beth, 9 Dec): New plans · Upsells · MRR added, each with a grey "last month" figure; one rep
@@ -3571,15 +3577,16 @@ function plansMonthRender() {
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Deal</th><th>Type</th><th>Rep</th><th>Closed</th><th class="num">MRR</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td class="nowrap">${r.upsell ? "Upsell" : "New"} · ${esc(r.type === "Type not set" ? "not set" : r.type)}</td><td class="nowrap">${esc(r.owner)}</td><td class="nowrap">${esc(new Date(r.closed).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</td><td class="num">${money(r.mrr)}</td></tr>`).join("")}
     </tbody></table></div></details>`;
-  el.innerHTML = head(pills) + strip + repTable + trend + list
+  el.innerHTML = head(pills) + strip + repTable + trend + list + `<div id="keys-month"></div>`
     + `<p class="ao-note">HubSpot Plans deals moved to closed won. New plans = new Stripe subscriptions; upsells = existing customers (deal name says Upsell). Updated ${esc(new Date(d.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}.</p></section>`;
   el.querySelectorAll("[data-plans-m]").forEach((b) => b.addEventListener("click", () => { plansSel = Number(b.dataset.plansM); plansMonthRender(); }));
   const det = document.getElementById("plans-deal-list"); if (det) det.addEventListener("toggle", () => { plansListOpen = det.open; });
+  keysMonthRender();
 }
 // ---- Keys (Beth, 11 Dec): progress to the monthly keys target. Keys = every row on the LRG Lettings Referral
 // Tracker (single source of truth, per Harry), copied into keys/tracker.json by hand; plus Complete plans won this
 // month that aren't on the tracker yet. /api/keys-month.
-let keysData;
+let keysData; const keysOpen = {};
 function keysMonthRender() {
   const el = document.getElementById("keys-month");
   if (!el) return;
@@ -3587,18 +3594,25 @@ function keysMonthRender() {
     keysData = null;
     fetch("/api/keys-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { keysData = d; if (isPipelineView()) keysMonthRender(); });
   }
-  const d = keysData, head = `<section class="card rep-card"><div class="pm-head"><h2>Keys handed to LRG</h2></div>`;
-  if (!d) { el.innerHTML = head + `<p class="sub">Loading keys…</p></section>`; return; }
-  if (d.error) { el.innerHTML = head + `<p class="sub"><span class="warn-t">Couldn't load keys: ${esc(d.error)}</span></p></section>`; return; }
+  const d = keysData, head = `<div class="km-block"><h3 class="km-h">Keys handed to LRG</h3>`;
+  if (!d) { el.innerHTML = head + `<p class="sub">Loading keys…</p></div>`; return; }
+  if (d.error) { el.innerHTML = head + `<p class="sub"><span class="warn-t">Couldn't load keys: ${esc(d.error)}</span></p></div>`; return; }
   const now = new Date(), m = ukMonth(now.toISOString()), target = (d.targets || {})[m] || 0, have = d.rows.length;
   const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)), daysLeft = Math.max(0, end.getUTCDate() - ukDay(now.toISOString()));
-  const need = Math.max(0, target - have), pct = target ? Math.min(100, Math.round(have / target * 100)) : 0;
+  // Pending = Complete won this month, not on the tracker yet, not already managed: counted in properties
+  // (deal's number of properties; 1 if not set) and shown in amber on the bar (Beth, 11 Dec).
+  const pend = (d.notOnTracker || []).filter((x) => !x.managed), pendProps = pend.reduce((n, x) => n + (x.props || 1), 0), pendUnset = pend.filter((x) => !x.props).length;
+  const need = Math.max(0, target - have), needAll = Math.max(0, target - have - pendProps);
+  const pct = target ? Math.min(100, have / target * 100) : 0, pctP = target ? Math.min(100 - pct, pendProps / target * 100) : 0;
+  const landlords = new Set(d.rows.map((r) => r.contactId)).size;
   const lrg = d.rows.filter((r) => r.stageNo >= 3).length, live = d.rows.filter((r) => r.stageNo >= 8).length;
   const nm = new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long" });
   const stat = (l, v, det, extra = "") => `<div class="pm-stat"><div class="pm-l">${l}</div><div class="pm-v">${v}</div><div class="pm-d">${det}</div>${extra}</div>`;
   const strip = `<div class="pm-strip">
-    ${stat(`On the tracker`, `${have}<span class="muted" style="font-size:.6em"> / ${target || "–"}</span>`, `${nm} target`, `<div class="km-bar"><span style="width:${pct}%"></span></div>`)}
-    ${stat("Still needed", need, `${daysLeft} days left${need && daysLeft ? ` · about ${Math.ceil(need / Math.max(1, Math.ceil(daysLeft / 7)))} a week` : ""}`)}
+    ${stat(`Keys`, `${have}${pendProps ? `<span style="color:#B7791F;font-size:.7em"> + ${pendProps}</span>` : ""}<span class="muted" style="font-size:.6em"> / ${target || "–"}</span>`,
+      `<span class="km-key"></span>${have} properties on the tracker (${landlords} landlords)${pendProps ? `<br><span class="km-key pend"></span>${pendProps} more from ${pend.length} Complete plans won, form not in yet${pendUnset ? ` (${pendUnset} with no property count on the deal, counted as 1)` : ""}` : ""}`,
+      `<div class="km-bar"><span style="width:${pct}%"></span><span class="pend" style="width:${pctP}%"></span></div>`)}
+    ${stat("Still needed", need, `${daysLeft} days left${need && daysLeft ? ` · about ${Math.ceil(need / Math.max(1, Math.ceil(daysLeft / 7)))} a week` : ""}${pendProps ? `<br>${needAll} if the ${pendProps} pending all land` : ""}`)}
     ${stat("With LRG", lrg, `${live} tenanted or live · ${have - lrg} still with us`)}</div>`;
   const stages = `<div class="km-stages">${d.stages.map((l, i) => { const c = d.rows.filter((r) => r.stageNo === i + 1).length;
     return `<div class="km-stage${c ? "" : " zero"}"><div class="n">${c}</div><div class="l">${i + 1}. ${esc(l)}</div></div>`; }).join("")}</div>`;
@@ -3606,19 +3620,20 @@ function keysMonthRender() {
   const days = (x) => x ? Math.floor((Date.now() - Date.parse(x + "T00:00:00Z")) / 864e5) : "";
   const link = (id, name) => id ? `<a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-1/${esc(id)}" target="_blank" rel="noopener">${esc(name || "(no name)")}</a>` : esc(name);
   const rows = [...d.rows].sort((a, b) => b.stageNo - a.stageNo || String(b.formDate).localeCompare(String(a.formDate)));
-  const list = `<details class="rep-mtg-list" open><summary><b>On the tracker</b> <span class="sub">${have}</span></summary>
+  const list = `<details class="rep-mtg-list" id="keys-list"${keysOpen.list ? " open" : ""}><summary><b>On the tracker</b> <span class="sub">${have} properties · ${landlords} landlords</span></summary>
     <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Landlord</th><th>Area</th><th>Type</th><th>Stage</th><th>Form in</th><th class="num">Days</th><th>With</th></tr></thead><tbody>
     ${rows.map((r) => `<tr><td>${link(r.contactId, r.name)}</td><td class="nowrap">${esc(r.area)}</td><td class="nowrap">${esc(r.type)}</td><td class="nowrap">${r.stageNo}. ${esc(d.stages[r.stageNo - 1] || "")}</td><td class="nowrap">${fmt(r.formDate)}</td><td class="num">${days(r.reachedOn || r.formDate)}</td><td>${esc(r.actionWith || "")}</td></tr>`).join("")}
     </tbody></table></div></details>`;
   const nt = d.notOnTracker || [], add = nt.filter((x) => !x.managed), mg = nt.filter((x) => x.managed);
-  const next = `<details class="rep-mtg-list"${add.length ? " open" : ""}><summary><b>Complete won this month, not on the tracker yet</b> <span class="sub">${add.length}</span></summary>
+  const next = `<details class="rep-mtg-list" id="keys-next"${keysOpen.next ? " open" : ""}><summary><span class="km-key pend"></span><b>Complete won this month, not on the tracker yet</b> <span class="sub">${pendProps} properties · ${add.length} customers</span></summary>
     ${add.length ? `<p class="sub">Each of these should become a key once their onboarding form is in. If one's missing from the tracker, ask Harry to add it.</p>` : ""}
-    <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Customer</th><th>Rep</th><th>Won</th><th>Deal</th></tr></thead><tbody>
-    ${add.map((x) => `<tr><td>${link(x.contactId, x.name)}</td><td class="nowrap">${esc(x.owner)}</td><td class="nowrap">${fmt(x.closed)}</td><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(x.dealId)}" target="_blank" rel="noopener">Open deal</a></td></tr>`).join("") || `<tr><td colspan="4" class="muted">None. Every Complete plan won this month is on the tracker.</td></tr>`}
+    <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Customer</th><th class="num">Properties</th><th>Rep</th><th>Won</th><th>Deal</th></tr></thead><tbody>
+    ${add.map((x) => `<tr><td>${link(x.contactId, x.name)}</td><td class="num">${x.props || `1 <span class="muted" title="Number of properties isn\u2019t set on the deal">?</span>`}</td><td class="nowrap">${esc(x.owner)}</td><td class="nowrap">${fmt(x.closed)}</td><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(x.dealId)}" target="_blank" rel="noopener">Open deal</a></td></tr>`).join("") || `<tr><td colspan="5" class="muted">None. Every Complete plan won this month is on the tracker.</td></tr>`}
     </tbody></table></div>
     ${mg.length ? `<p class="ao-note">Not counted, already managed before this month: ${mg.map((x) => link(x.contactId, x.name)).join(", ")}.</p>` : ""}</details>`;
   el.innerHTML = head + strip + stages + list + next
-    + `<p class="ao-note">Keys = every row on the <a href="https://docs.google.com/spreadsheets/d/1nSz599zTH7Arhl-A-wcxMyz78DxphrgY60ZiGbrlsxk" target="_blank" rel="noopener">LRG referral tracker</a> (HubSpot L&amp;M "Managed (Won)" deals don't count). Tracker copied ${esc(new Date(d.trackerUpdatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}; Complete deals live from HubSpot.</p></section>`;
+    + `<p class="ao-note">Keys = every row on the <a href="https://docs.google.com/spreadsheets/d/1nSz599zTH7Arhl-A-wcxMyz78DxphrgY60ZiGbrlsxk" target="_blank" rel="noopener">LRG referral tracker</a> (HubSpot L&amp;M "Managed (Won)" deals don't count). Tracker copied ${esc(new Date(d.trackerUpdatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}; Complete deals live from HubSpot.</p></div>`;
+  ["keys-list", "keys-next"].forEach((id) => { const x = document.getElementById(id); if (x) x.addEventListener("toggle", () => { keysOpen[id === "keys-list" ? "list" : "next"] = x.open; }); });
 }
 function pipeDealsRender() {
   const el = document.getElementById("pipe-deals");
@@ -3654,7 +3669,7 @@ function pipeDealsRender() {
   repDealSel = { pipe: "", stage: pipeSel.stage };
   const byCamp = new Map(); base.forEach((r) => { const x = byCamp.get(r.camp) || []; x.push(r); byCamp.set(r.camp, x); });
   const campRows = [...byCamp.entries()].sort((a, b) => (a[0] === "other") - (b[0] === "other") || b[1].length - a[1].length);
-  const campTable = pipeSel.camp ? "" : `<details class="rep-mtg-list" id="pipe-camp-list" open><summary><b>By campaign</b> <span class="sub">${campRows.length} campaign${campRows.length === 1 ? "" : "s"} · click one to filter</span></summary>
+  const campTable = pipeSel.camp ? "" : `<details class="rep-mtg-list" id="pipe-camp-list"><summary><b>By campaign</b> <span class="sub">${campRows.length} campaign${campRows.length === 1 ? "" : "s"} · click one to filter</span></summary>
       <div class="mtg-table-wrap"><table class="mtg-table pipe-table"><thead><tr><th>Campaign</th>${PC ? "" : `<th class="num">Complete</th><th class="num">Core</th><th class="num">Not set</th>`}<th class="num">Deals</th><th class="num">Value</th></tr></thead><tbody>
       ${campRows.map(([k, x]) => `<tr class="pipe-row" data-pipe-camp="${esc(k)}"><td>${esc(pipeCampLabel(k, d))}</td>${PC ? "" : PIPE_TYPES.map((t) => `<td class="num">${cnt(x, t) || '<span class="muted">–</span>'}</td>`).join("")}<td class="num"><b>${x.length}</b></td><td class="num">${money(x.reduce((n, r) => n + r.amount, 0))}</td></tr>`).join("")}
       </tbody></table></div></details>`;
@@ -3728,7 +3743,7 @@ function repDealsRender(rep) {
   const stageKey = (r) => repDealSel.pipe ? r.stage : `${r.pipeline} · ${r.stage}`;
   const shown = inPipe.filter((r) => !repDealSel.stage || stageKey(r) === repDealSel.stage).sort((a, b) => a.pipelineOrder - b.pipelineOrder || a.stageOrder - b.stageOrder || String(b.created).localeCompare(String(a.created)));
   const total = shown.reduce((n, r) => n + r.amount, 0);
-  const open = repDealOpen == null ? shown.length <= 25 : repDealOpen;
+  const open = !!repDealOpen; // closed on load; stays as the user left it (Beth, 11 Dec)
   el.innerHTML = head(`${d.rows.length} open ${esc((d.pipeline || "").trim() || "New Build | Direct")} deal${d.rows.length === 1 ? "" : "s"} ${esc(rep.label)} owns, by stage. Click a stage to filter; click a deal to open it in HubSpot.`)
     + repDealFunnelHtml(d, inPipe, money) + `
     <details class="rep-mtg-list" id="rep-deal-list"${open ? " open" : ""}><summary><b>Deal details</b> <span class="sub">${shown.length} deal${shown.length === 1 ? "" : "s"}${total ? ` · ${money(total)} total` : ""} · stage order, newest first</span></summary>
