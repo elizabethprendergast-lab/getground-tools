@@ -528,6 +528,18 @@
   .pm-d { font-size: 13px; color: var(--text-secondary); }
   .pm-p { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
   .pm-p.up::before { content: "▲ "; color: #1a8a5a; } .pm-p.down::before { content: "▼ "; color: #c0392b; }
+  .mrt-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mrt-svg { width: 100%; height: 300px; display: block; margin-top: 6px; }
+  .mrt-grid { stroke: var(--gridline); stroke-width: 1; }
+  .mrt-ax { font-size: 11px; fill: var(--text-muted); }
+  .mrt-line { fill: none; stroke-width: 2.25; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .mrt-actual { stroke: var(--teal); stroke-width: 2.75; }
+  .mrt-target { stroke: var(--text-muted); stroke-dasharray: 6 5; }
+  .mrt-pace { stroke: #F5A524; stroke-dasharray: 3 4; }
+  .mrt-today { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+  .mrt-dot { fill: var(--teal); stroke: var(--surface-1); stroke-width: 2; }
+  .mrt-dash { background: repeating-linear-gradient(90deg, var(--text-muted) 0 5px, transparent 5px 9px) !important; }
+  @media (max-width: 720px) { .mrt-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mrt-strip .pm-stat:nth-child(3) { border-left: 0; } .mrt-strip .pm-stat:nth-child(n+3) { border-top: 1px solid var(--border); } .mrt-svg { height: 220px; } }
   .pm-table { width: 100%; margin-bottom: 8px; }
   @media (max-width: 640px) { .pm-strip { grid-template-columns: 1fr; } .pm-stat + .pm-stat { border-left: 0; border-top: 1px solid var(--border); } }
   .ao-g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -3132,7 +3144,7 @@ document.addEventListener("click", (e) => { if (!isAdsOv() || !ao.ddOpen || e.ta
 // One floating tooltip for every [data-tip] on the Ads Overview (follows the mouse).
 document.addEventListener("mousemove", (e) => {
   let tip = document.getElementById("ao-tip");
-  const t = (isAdsOv() || isSpendTab() || isMbTab() || lqTeam()) && e.target.closest && e.target.closest("[data-tip]");
+  const t = (isAdsOv() || isSpendTab() || isMbTab() || lqTeam() || isRevenueView()) && e.target.closest && e.target.closest("[data-tip]");
   if (!t) { if (tip) tip.style.display = "none"; document.querySelectorAll(".ao-hit.on").forEach((r) => r.classList.remove("on")); return; }
   if (!tip) { tip = document.createElement("div"); tip.id = "ao-tip"; document.body.appendChild(tip); }
   tip.innerHTML = esc(t.getAttribute("data-tip")).split("\n").map((l, i) => i ? `<div>${l}</div>` : `<b>${l}</b>`).join("");
@@ -3517,10 +3529,50 @@ function wireOr(main) {
   main.querySelectorAll("[data-or-preset]").forEach((b) => b.addEventListener("click", () => { orSel.preset = b.dataset.orPreset; outcomeReviewRender(); }));
   main.querySelectorAll("[data-or-person]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); orSel.person = b.dataset.orPerson; outcomeReviewRender(); }));
 }
+// Snapshot of Count "Progress vs Target" (eu.count.co/report/eq33Hxr8nYF, frame RTNjvp5FPSA) — Count blocks iframes and its
+// MRR comes from files uploaded to Count, so this is copied in by hand (ask Claude to refresh it). Daily from `start`.
+const MRR_TRACK = {"asOf":"2026-12-12","start":"2026-08-31","actual":[309009,309583,309417,309161,309518,309344,309587,310229,310729,310693,311377,311593,312733,312842,312410,312754,312986,313365,313663,313744,313487,313955,314074,313965,314364,314556,314652,314708,314976,315174,315145,315262,315376,315601,315697,315824,315884,316586,316908,317031,317075,317107,317148,317176,317395,317341,317517,317666,317912,317981,318679,318544,318614,319051,319163,319168,319516,319856,320342,320528,320702,320798,320813,320429,320273,320326,320601,321083,321179,321545,321476,321441,321376,321436,321799,321787,321651,322185,322622,322622,322678,322777,323113,323140,322444,322468,322540,322523,323090,323186,323246,324123,324325,324295,324271,324211,324451,324355,324555,324802,324810,324898,325048,325294,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],"target":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,324123,324379,324635,324891,325147,325403,325659,325915,326171,326427,326684,326940,327196,327452,327708,327964,328220,328476,328732,328988,329244,329500,329757,330013,330269,330525,330781,331037,331293,331549,331805,332061,332317,332573,332830,333086,333342,333598,333854,334110,334366,334622,334878,335134,335390,335647,335903,336159,336415,336671,336927,337183,337439,337695,337951,338207,338463,338720,338976,339232,339488,339744,340000],"pace":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,325294,325413,325533,325653,325772,325892,326011,326131,326250,326370,326490,326609,326729,326650,326770,326889,327009,327129,327240,327360,327479,327599,327718,327838,327958,328077,328197,328316,328436,328555,328675,328795,328914,329034,329153,329273,329392,329512,329632,329751,329871,329990,330110,330229,330349,330469,330588,330708,330827,330947,331066]};
+// Revenue (Adam, 12 Dec): Count's "Progress vs Target" chart at the top — daily MRR vs the straight-line path to the
+// January goal, plus the 7-day pace projection. Data is the MRR_TRACK snapshot above.
+function mrrTrackHtml() {
+  const T = MRR_TRACK, n = T.actual.length, day = (i) => { const d = new Date(T.start + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); return d; };
+  const iso = (i) => day(i).toISOString().slice(0, 10), fmtD = (i) => day(i).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const m = (v) => "£" + Math.round(v).toLocaleString("en-GB");
+  const last = T.actual.reduce((k, v, i) => (v != null ? i : k), 0), now = T.actual[last];
+  const goal = T.target[n - 1], tStart = T.target.findIndex((v) => v != null);
+  const left = goal - now, daysLeft = n - 1 - last, perWk = daysLeft > 0 ? left / (daysLeft / 7) : 0;
+  const gotSince = now - T.actual[tStart], neededSince = T.target[last] - T.target[tStart];
+  const pace = neededSince > 0 ? Math.round((gotSince / neededSince) * 100) : null;
+  const all = [].concat(T.actual, T.target, T.pace).filter((v) => v != null);
+  const lo = Math.floor(Math.min(...all) / 5000) * 5000, hi = Math.ceil(Math.max(...all) / 5000) * 5000;
+  const W = 1000, H = 300, L = 58, R = 12, Tp = 12, B = 26, x = (i) => L + (i / (n - 1)) * (W - L - R), y = (v) => Tp + (1 - (v - lo) / (hi - lo)) * (H - Tp - B);
+  const path = (arr) => { let d = "", pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); return d; };
+  let grid = "";
+  for (let v = lo; v <= hi; v += 5000) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="mrt-grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="mrt-ax">£${v / 1000}k</text>`;
+  for (let i = 0; i < n; i++) if (day(i).getUTCDate() === 1) grid += `<line x1="${x(i)}" x2="${x(i)}" y1="${Tp}" y2="${H - B}" class="mrt-grid"/><text x="${x(i) + 4}" y="${H - 8}" class="mrt-ax">${day(i).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</text>`;
+  const step = (W - L - R) / (n - 1);
+  const hits = T.actual.map((a, i) => { const t = T.target[i], p = T.pace[i];
+    const tip = [fmtD(i) + " " + day(i).getUTCFullYear(), a != null ? `Actual MRR: ${m(a)}` : "", t != null ? `Target path: ${m(t)}` : "", p != null && a == null ? `7-day pace: ${m(p)}` : "", a != null && t != null ? `${a >= t ? "Ahead" : "Behind"} by ${m(Math.abs(a - t))}` : ""].filter(Boolean).join("\n");
+    return `<rect class="ao-hit" x="${(x(i) - step / 2).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${H - Tp - B}" data-tip="${esc(tip)}"/>`; }).join("");
+  const stat = (l, v, d) => `<div class="pm-stat"><div class="pm-l">${l}</div><div class="pm-v">${v}</div><div class="pm-d">${d}</div></div>`;
+  return `<section class="card rep-card"><div class="pm-head"><h2>Progress vs target</h2><a class="sub" href="https://eu.count.co/report/eq33Hxr8nYF?frame=RTNjvp5FPSA" target="_blank" rel="noopener">Open in Count ↗</a></div>
+    <div class="pm-strip mrt-strip">
+      ${stat("Net MRR", m(now), `as of ${fmtD(last)} · includes churn`)}
+      ${stat("Remaining to target", m(left), `January goal ${m(goal)}`)}
+      ${stat("Needed / week", m(perWk), `${(daysLeft / 7).toFixed(1)} weeks left to ${fmtD(n - 1)}`)}
+      ${stat("% of target pace", pace == null ? "–" : pace + "%", `${m(gotSince)} added since ${fmtD(tStart)} vs ${m(neededSince)} on the path`)}</div>
+    <div class="rep-legend"><span><span class="sw" style="background:var(--teal)"></span>Actual MRR</span><span><span class="sw mrt-dash"></span>Target path to ${m(goal)}</span><span><span class="sw" style="background:#F5A524"></span>7-day pace projection</span></div>
+    <svg class="ao-svg mrt-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily MRR against the target path">
+      ${grid}
+      <line x1="${x(last)}" x2="${x(last)}" y1="${Tp}" y2="${H - B}" class="mrt-today"/>
+      <path d="${path(T.target)}" class="mrt-line mrt-target"/><path d="${path(T.pace)}" class="mrt-line mrt-pace"/><path d="${path(T.actual)}" class="mrt-line mrt-actual"/>
+      <circle cx="${x(last)}" cy="${y(now)}" r="4.5" class="mrt-dot"/>${hits}</svg>
+    <p class="ao-note">Snapshot of the Count report taken ${fmtD(T.asOf ? Math.round((new Date(T.asOf + "T12:00:00Z") - day(0)) / 864e5) : last)} (Count can't be embedded and its MRR comes from files uploaded to Count, not HubSpot) — ask Claude to refresh it. Count's own definitions may differ slightly for "% of target pace".</p></section>`;
+}
 function revenueRender() {
   const main = document.getElementById("main");
   if (!main) return;
-  if (!document.getElementById("plans-month")) main.innerHTML = `<div id="plans-month"></div>`;
+  if (!document.getElementById("plans-month")) main.innerHTML = `${mrrTrackHtml()}<div id="plans-month"></div>`;
   plansMonthRender();
 }
 function pipelineRender() {
