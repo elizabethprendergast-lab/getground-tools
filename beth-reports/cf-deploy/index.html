@@ -432,12 +432,12 @@
   details.closed-list summary { color: var(--text-secondary); }
 
   /* Section identity (18 Nov): Campaigns = teal overview, Call tasks = purple task detail. */
-  body[data-sec="campaigns"], body[data-sec="creatives"], body[data-sec="ads"], body[data-sec="spend"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
+  body[data-sec="campaigns"], body[data-sec="revenue"], body[data-sec="creatives"], body[data-sec="ads"], body[data-sec="spend"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   body[data-sec="calls"], body[data-sec="reps"] { --sec: var(--purple); --sec-ink: var(--purple); --sec-soft: var(--purple-soft); }
   body[data-sec="home"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   .tabs a.on { color: var(--sec-ink); border-bottom-color: var(--sec); }
   body[data-sec="calls"] header, body[data-sec="reps"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--purple) 5%, var(--surface-1))); }
-  body[data-sec="campaigns"] header, body[data-sec="creatives"] header, body[data-sec="ads"] header, body[data-sec="spend"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
+  body[data-sec="campaigns"] header, body[data-sec="revenue"] header, body[data-sec="creatives"] header, body[data-sec="ads"] header, body[data-sec="spend"] header { background: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--teal) 5%, var(--surface-1))); }
   /* Sub-nav groups as separate boxes. */
   .subnav { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px 0 14px; }
   .sub-group { display: flex; flex-direction: column; gap: 8px; align-items: stretch; background: var(--surface-1); border: 1px solid var(--border); border-top: 3px solid var(--sec); border-radius: 12px; padding: 10px 12px 12px; }
@@ -1752,6 +1752,7 @@ function landingHtml(stats) {
     if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "liquidity") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=liquidity"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${LQ_TEAMS.map(([k, l]) => `<a class="home-row" href="/?section=ads&tab=liquidity&team=${k}"><span class="nm">${l}: demand vs capacity</span><span class="left">open →</span></a>`).join("")}</section>`;
     if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=meetings"><span class="nm">Meetings booked: by day, Platform / Property, rep / self-booked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=liquidity"><span class="nm">Liquidity: SDR leads vs capacity, IC / PC meetings booked vs available, by day</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "revenue") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=revenue"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=revenue"><span class="nm">Plans, MRR &amp; keys: this month vs last, by rep</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
     if (sec.key === "campaigns") {
@@ -1769,6 +1770,7 @@ function landingHtml(stats) {
     if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
     if (sec.key === "liquidity") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=liquidity"><div class="k">${sec.label}</div><div class="v">IC · PC</div><div class="s">demand vs capacity</div></a>`;
     if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
+    if (sec.key === "revenue") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=revenue"><div class="k">${sec.label}</div><div class="v">MRR</div><div class="s">plans, MRR &amp; keys</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
     if (sec.key === "campaigns") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=campaigns"><div class="k">${sec.label}</div><div class="v">${initiativesList(stats).length}</div><div class="s">live campaigns</div></a>`;
@@ -3455,6 +3457,7 @@ function pipeCampLabel(k, d) {
 // by person, so you can see who needs to update HubSpot. "Logged" = a result outcome (Positive, Follow up, Not a fit,
 // GG product too generic, Negative, Existing client/support); Scheduled / Completed / Rescheduled / blank = needs
 // updating; no-shows and cancelled are left out. Data: /api/rep-meetings with every IC + PC as owner.
+const isRevenueView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "revenue" && !q.get("campaign") && !q.get("rep"); };
 const isOutcomeView = () => new URLSearchParams(location.search).get("view") === "outcomes";
 const OUTCOME_RESULTS = new Set(["POSITIVE", "FOLLOW UP", "NOT A FIT", "GG PRODUCT TOO GENERIC", "NEGATIVE", "EXISTING CLIENT/SUPPORT"]);
 const OR_PRESETS = [["thisweek", "This week"], ["lastweek", "Last week"], ["thismonth", "This month"], ["lastmonth", "Last month"], ["30d", "Last 30 days"]];
@@ -3514,14 +3517,18 @@ function wireOr(main) {
   main.querySelectorAll("[data-or-preset]").forEach((b) => b.addEventListener("click", () => { orSel.preset = b.dataset.orPreset; outcomeReviewRender(); }));
   main.querySelectorAll("[data-or-person]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); orSel.person = b.dataset.orPerson; outcomeReviewRender(); }));
 }
+function revenueRender() {
+  const main = document.getElementById("main");
+  if (!main) return;
+  if (!document.getElementById("plans-month")) main.innerHTML = `<div id="plans-month"></div>`;
+  plansMonthRender();
+}
 function pipelineRender() {
   if (isOutcomeView()) { outcomeReviewRender(); return; }
   const main = document.getElementById("main");
   if (!main) return;
-  // Plans & MRR only on the IC pipeline overview (Adam, 9 Dec) — it's a Plans (Platform) measure, not for PC / MC.
-  const ic = pipeTeam() === "ic";
-  if (!document.getElementById("pipe-deals") || !!document.getElementById("plans-month") !== ic) main.innerHTML = `${ic ? `<div id="plans-month"></div>` : ""}<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
-  if (ic) plansMonthRender();
+  // Plans, MRR & keys moved to the Revenue tab (Adam, 12 Dec).
+  if (!document.getElementById("pipe-deals")) main.innerHTML = `<div id="pipe-deals"></div><div id="rep-mtgs"></div>`;
   pipeDealsRender();
   repMtgsRender(pipeRep());
 }
@@ -3548,7 +3555,7 @@ function plansMonthRender() {
   if (!el) return;
   if (plansData === undefined) {
     plansData = null;
-    fetch("/api/plans-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { plansData = d; if (isPipelineView()) plansMonthRender(); });
+    fetch("/api/plans-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { plansData = d; if (isRevenueView()) plansMonthRender(); });
   }
   const d = plansData;
   const head = (right = "") => `<section class="card rep-card"><div class="pm-head"><h2>Plans, MRR &amp; keys</h2>${right}</div>`;
@@ -3612,7 +3619,7 @@ function keysMonthRender() {
   if (!el) return;
   if (keysData === undefined) {
     keysData = null;
-    fetch("/api/keys-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { keysData = d; if (isPipelineView()) plansMonthRender(); });
+    fetch("/api/keys-month").then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { keysData = d; if (isRevenueView()) plansMonthRender(); });
   }
   const d = keysData, head = `<div class="km-block"><h3 class="km-h">Keys handed to LRG</h3>`;
   if (!d) { el.innerHTML = head + `<p class="sub">Loading keys…</p></div>`; return; }
@@ -4198,6 +4205,8 @@ function referralPageHtml() {
 // pages, grouped by initiative; Call tasks = calling queues only. SECTION_OF overrides the split.
 const SECTIONS = [
   { key: "campaigns", label: "Campaigns", desc: "Email campaigns, their call follow-up and web pages — sends, outcomes, meetings, deals and visitors." },
+  // Revenue (Adam, 12 Dec): Plans, MRR & keys moved out of the IC pipeline overview into its own tab, after Campaigns.
+  { key: "revenue", label: "Revenue", desc: "Plans closed won, MRR added and keys — this month vs last, by rep." },
   // Order (Adam, 27 Nov): Acquisition before Reengage, then the SDR overview tab (the rep pages).
   // One Acquisition tab, its campaigns in two rows: Platform (Plans) on top, Property below (Adam, 27 Nov).
   { key: "acquisition", label: "Acquisition", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the two Lettings Saving pages (S5, S6), the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
@@ -4233,7 +4242,7 @@ const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   // complete-post-purchase archived 8 Dec (status "archived" in tools/tools.json); re-add here to bring it back.
 ];
-const SECTION_COLOR = { liquidity: "var(--purple)", ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", reports: "var(--teal-ink)" };
+const SECTION_COLOR = { liquidity: "var(--purple)", ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", revenue: "var(--teal)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
@@ -4706,7 +4715,7 @@ function renderNav(stats, activeKey) {
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
   const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "creatives" || x.key === "ads" || x.key === "spend" || x.key === "liquidity" ? null : liveIn(x.key).length;
+    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "revenue" || x.key === "creatives" || x.key === "ads" || x.key === "spend" || x.key === "liquidity" ? null : liveIn(x.key).length;
     return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
   })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
   let sub = "";
@@ -5172,6 +5181,7 @@ function render() {
   main.classList.toggle("calls-view", new URLSearchParams(location.search).get("view") === "calls");
 
   if (isPipelineView()) { delete main.dataset.rep; pipelineRender(); return; }
+  if (isRevenueView()) { delete main.dataset.rep; revenueRender(); return; }
   const repSel = REPS.find((r) => r.key === currentRepKey());
   if (repSel) {
     // Redraw the shell whenever the rep changes (it used to keep the previous rep's page until data came back).
@@ -5298,6 +5308,15 @@ async function load({ force = false } = {}) {
   // Rep tabs (e.g. Billy) don't need the main /api/stats load at all: paint the page straight
   // away and fetch only that rep's endpoints. Counts on the other tabs come from this tab's last
   // saved load if there is one, otherwise they're left off until you visit those tabs.
+  if (isRevenueView()) {
+    if (force) { plansData = undefined; keysData = undefined; }
+    let st = cache.stats;
+    if (!st) { try { const saved = JSON.parse(sessionStorage.getItem(lastLoadKey()) || "null"); if (saved && saved.stats) { cache = saved; st = saved.stats; } } catch (_) {} }
+    renderNav(st ? withMergedProjects(sliceStats(st)) : { projects: [], noStats: true }, null);
+    delete document.getElementById("main").dataset.rep;
+    revenueRender();
+    return;
+  }
   if (isPipelineView()) {
     if (force) pipeData = undefined;
     let st = cache.stats;
@@ -5369,7 +5388,7 @@ document.addEventListener("click", (e) => {
 });
 // The Billy tab can be opened without the main stats load; leaving it for a tab that needs them
 // triggers that load instead of rendering an empty page.
-const navRender = () => (isPipelineView() ? load() : cache.stats || REPS.some((r) => r.key === currentRepKey()) ? (REPS.some((r) => r.key === currentRepKey()) ? load() : render()) : load());
+const navRender = () => (isPipelineView() || isRevenueView() ? load() : cache.stats || REPS.some((r) => r.key === currentRepKey()) ? (REPS.some((r) => r.key === currentRepKey()) ? load() : render()) : load());
 window.addEventListener("popstate", navRender);
 // Restored from the back/forward cache mid-load: finish loading rather than sit on "Loading…".
 window.addEventListener("pageshow", (e) => { if (e.persisted && !cache.stats) load(); });
