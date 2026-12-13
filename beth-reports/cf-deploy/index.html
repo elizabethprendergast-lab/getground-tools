@@ -2459,14 +2459,18 @@ function efficiencyHtml(stats) {
   const bkOf = (d) => ef.view === "days" ? d : keySat(d) < r0 ? r0 : keySat(d);
   const bks = [], bi = {};
   days.forEach((d, i) => { const k = bkOf(d); if (!(k in bi)) { bi[k] = bks.length; bks.push({ k, i0: i, i1: i, s: 0, l: 0, m: 0, d: 0 }); } const b = bks[bi[k]]; b.i1 = i; b.s += dS[i]; b.l += dL[i]; b.m += dM[i]; b.d += dD[i]; });
-  for (const b of bks) { b.cpl = b.l ? b.s / b.l : null; b.cpm = b.m ? b.s / b.m : null; b.cpd = b.d ? b.s / b.d : null; b.mid = (b.i0 + b.i1 + 1) / 2;
+  const sum = (a, i, j) => { let n = 0; for (let x = Math.max(0, i); x <= Math.min(a.length - 1, j); x++) n += a[x]; return n; };
+  // Day by day: costs are a 7-day rolling figure (last 7 days' spend ÷ last 7 days' leads / meetings / deals) —
+  // single days with 0–2 meetings made the lines jump about and break (Adam, 13 Dec).
+  const roll = ef.view === "days";
+  for (const b of bks) { if (roll) { const w0 = Math.max(0, b.i0 - 6), s7 = sum(dS, w0, b.i0), l7 = sum(dL, w0, b.i0), m7 = sum(dM, w0, b.i0), d7 = sum(dD, w0, b.i0); b.cpl = l7 ? s7 / l7 : null; b.cpm = m7 ? s7 / m7 : null; b.cpd = d7 ? s7 / d7 : null; b.w = [s7, l7, m7, d7]; }
+    else { b.cpl = b.l ? b.s / b.l : null; b.cpm = b.m ? b.s / b.m : null; b.cpd = b.d ? b.s / b.d : null; } b.mid = (b.i0 + b.i1 + 1) / 2;
     b.label = ef.view === "days" ? keyFmt(b.k, { weekday: "short", day: "numeric", month: "short" }) : `${keyFmt(days[b.i0], { day: "numeric", month: "short" })} – ${keyFmt(days[b.i1], { day: "numeric", month: "short" })}${b.i1 - b.i0 < 6 ? ` (${b.i1 - b.i0 + 1} day${b.i1 === b.i0 ? "" : "s"})` : ""}`; }
   // Changes for this campaign, grouped by day.
   const chAll = cd && !cd.error ? cd.changes.map((c) => ({ ...c, day: ldnKey(c.t) })).filter((c) => metaCampKey(c.campaign, c.day) === cur && c.day >= r0 && c.day <= r1) : [];
   const ch = chAll.filter((c) => ef.show === "all" || EF_KEY_KINDS.has(c.kind));
   const byDay = {}; for (const c of ch) (byDay[c.day] = byDay[c.day] || []).push(c);
   const chDays = Object.keys(byDay).sort();
-  const sum = (a, i, j) => { let n = 0; for (let x = Math.max(0, i); x <= Math.min(a.length - 1, j); x++) n += a[x]; return n; };
   const cplWin = (i, j) => { const l = sum(dL, i, j); return l ? sum(dS, i, j) / l : null; };
   const desc = (c) => `${c.level === "campaign" ? "Campaign" : c.level === "adset" ? "Ad set" : "Ad"}${c.level === "campaign" ? "" : ` "${c.name}"`}: ${c.kind === "creative" && !c.from ? c.what.replace(/^Ad /, "") : c.kind === "targeting" ? "targeting changed" : c.kind === "created" ? `created${c.to ? ` (${c.to})` : ""}` : c.from || c.to ? `${c.from || "–"} → ${c.to || "–"}` : c.what}`;
   const kindOf = (list) => ["budget", "status", "created", "targeting", "bid", "schedule", "creative", "name"].find((k) => list.some((c) => c.kind === k));
@@ -2495,11 +2499,12 @@ function efficiencyHtml(stats) {
   const markers = (h, withHit) => chDays.map((d) => { const list = byDay[d], x = xd(di[d] + 0.5), c = EF_KIND[kindOf(list)][1];
     const tip = [keyFmt(d, { weekday: "short", day: "numeric", month: "short" }) + ` · ${list.length} change${list.length === 1 ? "" : "s"} in Meta`, ...list.slice(0, 8).map((c) => `${EF_KIND[c.kind][0]} — ${desc(c)}${c.who ? ` (${c.who})` : ""}`), list.length > 8 ? `…and ${list.length - 8} more (see the list below)` : ""].filter(Boolean).join("\n");
     return `<line x1="${x}" x2="${x}" y1="${T - 12}" y2="${h - B}" class="ef-mk" style="stroke:${c}"/><circle cx="${x}" cy="${T - 12}" r="5.5" style="fill:${c}" class="ef-mkdot"/>${withHit ? `<rect class="ao-hit ef-mkhit" x="${x - 6}" y="${T - 20}" width="12" height="${h - B - T + 20}" data-tip="${esc(tip)}"/>` : ""}`; }).join("");
-  const hits = (h) => bks.map((b) => `<rect class="ao-hit" x="${xd(b.i0)}" y="${T}" width="${xd(b.i1 + 1) - xd(b.i0)}" height="${h - T - B}" data-tip="${esc([b.label, `Spend: ${money(b.s)}`, `Cost per lead: ${money(b.cpl)} (${b.l} lead${b.l === 1 ? "" : "s"})`, `Cost per meeting: ${money(b.cpm)} (${b.m} booked)`, `Cost per deal: ${money(b.cpd)} (${b.d} opened)`, byDayIn(b) ? `${byDayIn(b)} change${byDayIn(b) === 1 ? "" : "s"} in Meta` : ""].filter(Boolean).join("\n"))}"/>`).join("");
+  const hits = (h) => bks.map((b) => `<rect class="ao-hit" x="${xd(b.i0)}" y="${T}" width="${xd(b.i1 + 1) - xd(b.i0)}" height="${h - T - B}" data-tip="${esc([b.label, ...(roll ? [`That day: ${money(b.s)} spend · ${b.l} lead${b.l === 1 ? "" : "s"} · ${b.m} meeting${b.m === 1 ? "" : "s"} · ${b.d} deal${b.d === 1 ? "" : "s"}`, `Last 7 days: ${money(b.w[0])} spend`, `Cost per lead: ${money(b.cpl)} (${b.w[1]} leads)`, `Cost per meeting: ${money(b.cpm)} (${b.w[2]} booked)`, `Cost per deal: ${money(b.cpd)} (${b.w[3]} opened)`]
+      : [`Spend: ${money(b.s)}`, `Cost per lead: ${money(b.cpl)} (${b.l} lead${b.l === 1 ? "" : "s"})`, `Cost per meeting: ${money(b.cpm)} (${b.m} booked)`, `Cost per deal: ${money(b.cpd)} (${b.d} opened)`]), byDayIn(b) ? `${byDayIn(b)} change${byDayIn(b) === 1 ? "" : "s"} in Meta` : ""].filter(Boolean).join("\n"))}"/>`).join("");
   // 1) Costs.
   const H1 = 320, c1 = frame(H1, Math.max(1, ...bks.flatMap((b) => on.map(([k]) => b[k] || 0))));
   const lines = on.map(([k, l, c]) => { let d = "", pen = false, lastB = null; for (const b of bks) { const v = b[k]; if (v == null) { pen = false; continue; } d += `${pen ? "L" : "M"}${xd(b.mid).toFixed(1)},${c1.y(v).toFixed(1)}`; pen = true; lastB = b; }
-    return { k, lastY: lastB ? c1.y(lastB[k]) : null, lastV: lastB ? lastB[k] : null, lastX: lastB ? xd(lastB.mid) : null, c, svg: `<path d="${d}" class="ef-line" style="stroke:${c}"/>` + bks.filter((b) => b[k] != null).map((b) => `<circle cx="${xd(b.mid)}" cy="${c1.y(b[k])}" r="${ef.view === "days" ? 2.5 : 4}" class="ef-dot" style="fill:${c}"/>`).join("") }; });
+    return { k, lastY: lastB ? c1.y(lastB[k]) : null, lastV: lastB ? lastB[k] : null, lastX: lastB ? xd(lastB.mid) : null, c, svg: `<path d="${d}" class="ef-line" style="stroke:${c}"/>` + bks.filter((b) => b[k] != null).map((b) => `<circle cx="${xd(b.mid)}" cy="${c1.y(b[k])}" r="${ef.view === "days" ? 0 : 4}" class="ef-dot" style="fill:${c}"/>`).join("") }; });
   // End labels (value at the last point), nudged apart so they don't overlap.
   const ends = lines.filter((x) => x.lastY != null).sort((a, b) => a.lastY - b.lastY); for (let i = 1; i < ends.length; i++) if (ends[i].lastY - ends[i - 1].lastY < 15) ends[i].lastY = ends[i - 1].lastY + 15;
   const endLbl = ends.map((x) => `<text x="${x.lastX + 9}" y="${x.lastY + 4}" class="ef-lbl" style="fill:${x.c}">${money0(x.lastV)}</text>`).join("");
@@ -2525,13 +2530,13 @@ function efficiencyHtml(stats) {
   const changesNote = cd === undefined ? `<p class="sub">Loading Meta change history… (up to ~20 seconds the first time)</p>` : !cd || cd.error ? `<p class="sub warn-t">Couldn't load Meta change history: ${esc((cd && cd.error) || "network error")}</p>` : "";
   const charts = `<section class="card"><div class="pm-head"><h2>${esc(labels[cur])}</h2>${showToggle}</div>
     ${tiles}${changesNote}
-    <div class="ef-chart-h"><b>Cost per lead, meeting &amp; deal — per ${ef.view === "days" ? "day" : "week"}</b><div class="rep-legend">${on.map(([, l, c]) => `<span><span class="sw" style="background:${c}"></span>${l}</span>`).join("")}</div></div>
+    <div class="ef-chart-h"><b>Cost per lead, meeting &amp; deal — ${ef.view === "days" ? "7-day rolling, by day" : "per week"}</b><div class="rep-legend">${on.map(([, l, c]) => `<span><span class="sw" style="background:${c}"></span>${l}</span>`).join("")}</div></div>
     ${costSvg}
     <div class="ef-chart-h"><b>Changes in Meta</b><span class="sub">${ch.length} change${ch.length === 1 ? "" : "s"} · bigger dot = more changes that day · hover for detail</span></div>
     ${cd === undefined ? `<p class="sub">Loading…</p>` : trackSvg || `<p class="sub">No changes in these dates.</p>`}
     <div class="ef-chart-h"><b>Spend per ${ef.view === "days" ? "day" : "week"}</b></div>
     ${spendSvg}
-    <p class="ao-note">Click a cost box above to hide or show its line. Hover a ${ef.view === "days" ? "day" : "week"} to see all the numbers, or a dot in the changes timeline to see what was changed. Leads are counted on the day they filled in the form, meetings on the day they were booked, deals on the day they were opened (any pipeline). A ${ef.view === "days" ? "day" : "week"} with none has no point.${loading.length ? " Still loading some leads…" : ""}</p></section>`;
+    <p class="ao-note">${roll ? "Day by day, each cost is the last 7 days' spend ÷ the last 7 days' leads, meetings or deals, so one quiet day doesn't throw the line. " : ""}Click a cost box above to hide or show its line. Hover a ${ef.view === "days" ? "day" : "week"} to see all the numbers, or a dot in the changes timeline to see what was changed. Leads are counted on the day they filled in the form, meetings on the day they were booked, deals on the day they were opened (any pipeline). A ${ef.view === "days" ? "day" : "week"} with none has no point.${loading.length ? " Still loading some leads…" : ""}</p></section>`;
   // Change list, newest first, with cost per lead in the 7 days before vs after.
   const list = chDays.slice().reverse().map((d) => { const i = di[d], b4 = cplWin(i - 7, i - 1), af = cplWin(i + 1, i + 7), done = i + 7 <= n - 1;
     const imp = b4 != null && af != null ? Math.round((af / b4 - 1) * 100) : null;
