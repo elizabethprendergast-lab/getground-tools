@@ -548,7 +548,12 @@
   .ef-amt { font-weight: 500; color: var(--text-muted); font-size: 12px; margin-left: 2px; }
   .gov-pill.on .ef-amt { color: inherit; opacity: .8; }
   .ef-when { font-size: 13px; color: var(--text-secondary); margin: 0 0 12px; }
-  .ef-mts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .ef-mts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .ef-dates { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .ef-trow { stroke: var(--gridline); stroke-width: 1; }
+  .ef-tdot { stroke: var(--surface-1); stroke-width: 1.5; opacity: .9; pointer-events: none; }
+  .ef-tn { font-size: 9.5px; font-weight: 700; fill: #fff; pointer-events: none; }
+  .ef-tl { font-size: 11px; }
   .ef-mt { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-1); cursor: pointer; border-top: 3px solid transparent; }
   .ef-mt:hover { border-color: var(--c); }
   .ef-mt.on { border-top-color: var(--c); background: color-mix(in srgb, var(--c) 6%, var(--surface-1)); }
@@ -2395,7 +2400,8 @@ function googleSpendFetch(from, to) {
 // on / off, targeting, bid, new or edited ads: /api/meta-changes). Same campaigns as Acquisition (Platform / Property).
 const isEffTab = () => adsTab() === "efficiency";
 const EF_SINCE = "2026-09-01";
-let ef = { scope: "platform", camp: { platform: null, property: null }, view: "weeks", show: "key", hide: [] };
+let ef = { scope: "platform", camp: { platform: null, property: null }, view: "weeks", show: "all", hide: [], preset: "all", from: "", to: "" };
+const EF_PRESETS = [["all", "Since it started"], ["30d", "Last 30 days"], ["month", "This month"], ["lastmonth", "Last month"], ["custom", "Custom"]];
 const EF_KIND = { budget: ["Budget", "var(--camp-1)"], status: ["On / off", "var(--camp-2)"], created: ["New campaign / ad set", "var(--camp-4)"], targeting: ["Targeting", "var(--camp-7)"], bid: ["Bid / goal", "var(--camp-7)"], schedule: ["Schedule", "var(--camp-7)"], name: ["Renamed", "var(--text-muted)"], creative: ["Ads (new / edited / paused)", "var(--camp-3)"] };
 const EF_KEY_KINDS = new Set(["budget", "status", "created", "targeting", "bid", "schedule"]);
 function efFetch(u) {
@@ -2418,7 +2424,8 @@ function efficiencyHtml(stats) {
   const head = `<section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Efficiency over time</h2>
       <div class="gov-kind">${[["platform", "Platform"], ["property", "Property"]].map(([k, l]) => `<a class="${ef.scope === k ? "on" : ""}" href="#" data-ef-scope="${k}">${l}</a>`).join("")}</div></div>
       <div class="gov-pills">${pill("data-ef-view", "weeks", "Week by week", ef.view === "weeks")}${pill("data-ef-view", "days", "Day by day", ef.view === "days")}</div></div>
-    <p class="ao-meta">One campaign from the day it started spending to today: what it spent, the leads and meetings it brought in, and what each cost. The markers show when the campaign was changed in Meta. Weeks run Sat – Fri.</p>
+    <p class="ao-meta">One campaign at a time: what it spent, the leads, meetings and deals it brought in, and what each cost, with every change made to it in Meta on a timeline underneath. Weeks run Sat – Fri.</p>
+    <div class="ao-filters ef-dates"><div class="gov-pills">${EF_PRESETS.map(([k, l]) => pill("data-ef-preset", k, l, ef.preset === k)).join("")}</div>${ef.preset === "custom" ? `<div class="ao-dates"><label>From<input type="date" data-ef-from value="${esc(ef.from)}" max="${today}"></label><label>To<input type="date" data-ef-to value="${esc(ef.to)}" max="${today}"></label></div>` : ""}</div>
     <div class="ef-camps">${order.map((k) => `<button class="gov-pill${k === cur ? " on" : ""}" data-ef-camp="${k}">${esc(labels[k])}${totOf(k) >= 1 ? ` <span class="ef-amt">${money0(totOf(k))}</span>` : ` <span class="ef-amt">no spend</span>`}</button>`).join("")}</div>`;
   if (sd === undefined || gd === undefined) return `<div class="ao-page">${head}<p class="sub">Loading spend…</p></section></div>`;
   if (!sd || sd.error) return `<div class="ao-page">${head}<p class="sub warn-t">Couldn't load Meta spend: ${esc((sd && sd.error) || "network error")}</p></section></div>`;
@@ -2437,20 +2444,25 @@ function efficiencyHtml(stats) {
   const lastSp = spDays[spDays.length - 1], end = lastSp && lastSp < keyAdd(today, -3) ? lastSp : today;
   if (!start) return `<div class="ao-page">${head}<p class="sub">${loading.length ? "Loading leads…" : `No spend or leads for ${esc(labels[cur])} since ${keyFmt(EF_SINCE, { day: "numeric", month: "short" })}.`}</p></section></div>`;
   // Daily series start → today.
-  const days = []; for (let d = start; d <= end; d = keyAdd(d, 1)) days.push(d);
+  // Date filter: clip the campaign's life to the picked dates.
+  const [pf, pt] = ef.preset === "30d" ? [keyAdd(today, -29), today] : ef.preset === "month" ? [keyM1(today), today] : ef.preset === "lastmonth" ? ((p1) => [p1, keyMEnd(p1)])(keyM1(keyAdd(keyM1(today), -1))) : ef.preset === "custom" ? [ef.from || start, ef.to || today] : [start, end];
+  const r0 = pf > start ? pf : start, r1 = pt < end ? pt : end;
+  if (r0 > r1) return `<div class="ao-page">${head}</section><section class="card"><h2>${esc(labels[cur])}</h2><p class="sub">This campaign ${end < pf ? `stopped on ${keyFmt(end, { day: "numeric", month: "short" })}` : `started on ${keyFmt(start, { day: "numeric", month: "short" })}`}, so there's nothing in these dates. Try "Since it started".</p></section></div>`;
+  const lifeDays = Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1;
+  const days = []; for (let d = r0; d <= r1; d = keyAdd(d, 1)) days.push(d);
   const di = Object.fromEntries(days.map((d, i) => [d, i]));
   const dS = days.map((d) => sp[d] || 0), dL = days.map(() => 0), dM = days.map(() => 0), dD = days.map(() => 0);
   for (const d of leads) if (d in di) dL[di[d]]++;
   for (const d of mtgs) if (d in di) dM[di[d]]++;
   for (const d of deals) if (d in di) dD[di[d]]++;
   // Buckets.
-  const bkOf = (d) => ef.view === "days" ? d : keySat(d) < start ? start : keySat(d);
+  const bkOf = (d) => ef.view === "days" ? d : keySat(d) < r0 ? r0 : keySat(d);
   const bks = [], bi = {};
   days.forEach((d, i) => { const k = bkOf(d); if (!(k in bi)) { bi[k] = bks.length; bks.push({ k, i0: i, i1: i, s: 0, l: 0, m: 0, d: 0 }); } const b = bks[bi[k]]; b.i1 = i; b.s += dS[i]; b.l += dL[i]; b.m += dM[i]; b.d += dD[i]; });
   for (const b of bks) { b.cpl = b.l ? b.s / b.l : null; b.cpm = b.m ? b.s / b.m : null; b.cpd = b.d ? b.s / b.d : null; b.mid = (b.i0 + b.i1 + 1) / 2;
     b.label = ef.view === "days" ? keyFmt(b.k, { weekday: "short", day: "numeric", month: "short" }) : `${keyFmt(days[b.i0], { day: "numeric", month: "short" })} – ${keyFmt(days[b.i1], { day: "numeric", month: "short" })}${b.i1 - b.i0 < 6 ? ` (${b.i1 - b.i0 + 1} day${b.i1 === b.i0 ? "" : "s"})` : ""}`; }
   // Changes for this campaign, grouped by day.
-  const chAll = cd && !cd.error ? cd.changes.map((c) => ({ ...c, day: ldnKey(c.t) })).filter((c) => metaCampKey(c.campaign, c.day) === cur && c.day >= start) : [];
+  const chAll = cd && !cd.error ? cd.changes.map((c) => ({ ...c, day: ldnKey(c.t) })).filter((c) => metaCampKey(c.campaign, c.day) === cur && c.day >= r0 && c.day <= r1) : [];
   const ch = chAll.filter((c) => ef.show === "all" || EF_KEY_KINDS.has(c.kind));
   const byDay = {}; for (const c of ch) (byDay[c.day] = byDay[c.day] || []).push(c);
   const chDays = Object.keys(byDay).sort();
@@ -2467,8 +2479,10 @@ function efficiencyHtml(stats) {
   const COST = [["cpl", "Cost per lead", "var(--camp-1)", "l", "lead"], ["cpm", "Cost per meeting", "var(--camp-2)", "m", "meeting"], ["cpd", "Cost per deal", "var(--camp-3)", "d", "deal"]];
   const on = COST.filter(([k]) => !ef.hide.includes(k));
   const mt = ([k, l, c, cnt, noun], v, total) => `<button class="ef-mt${ef.hide.includes(k) ? "" : " on"}" data-ef-line="${k}" style="--c:${c}" title="Show / hide this line"><span class="ao-l"><span class="ef-chk"></span>${l}</span><span class="ef-mv">${v}</span><span class="ao-s">${total.toLocaleString()} ${noun}${total === 1 ? "" : "s"}${cnt === "m" ? " booked" : cnt === "d" ? " opened" : ""}</span></button>`;
-  const tiles = `<p class="ef-when">${end === today ? `Running since <b>${keyFmt(start, { day: "numeric", month: "short" })}</b> (${n} days)` : `Ran <b>${keyFmt(start, { day: "numeric", month: "short" })} – ${keyFmt(end, { day: "numeric", month: "short" })}</b> (${n} days, no spend since)`}${trend == null ? "" : ` · cost per lead, last 14 days vs first 14: <b>${money(last)}</b> vs ${money(first)}, <b class="${trend <= 0 ? "pos-t" : "warn-t"}">${trend <= 0 ? `${-trend}% cheaper` : `${trend}% dearer`}</b>`}</p>
-    <div class="ef-mts"><div class="ef-mt ef-mt-s"><span class="ao-l">Spend</span><span class="ef-mv">${money0(S)}</span><span class="ao-s">${money0(S / n)} a day</span></div>${mt(COST[0], money(per(S, L)), L)}${mt(COST[1], money(per(S, M)), M)}${mt(COST[2], money(per(S, Dl)), Dl)}</div>`;
+  const ranTile = `<div class="ef-mt ef-mt-s"><span class="ao-l">${end === today ? "Running for" : "Ran for"}</span><span class="ef-mv">${lifeDays} days</span><span class="ao-s">${end === today ? `since ${keyFmt(start, { day: "numeric", month: "short" })}, still live` : `${keyFmt(start, { day: "numeric", month: "short" })} – ${keyFmt(end, { day: "numeric", month: "short" })}, no spend since`}</span></div>`;
+  const rangeTxt = r0 === start && r1 === end ? "" : `Showing <b>${keyFmt(r0, { day: "numeric", month: "short" })} – ${keyFmt(r1, { day: "numeric", month: "short" })}</b> (${n} days). `;
+  const tiles = `<p class="ef-when">${rangeTxt}${trend == null ? "" : `Cost per lead, last 14 days vs first 14: <b>${money(last)}</b> vs ${money(first)}, <b class="${trend <= 0 ? "pos-t" : "warn-t"}">${trend <= 0 ? `${-trend}% cheaper` : `${trend}% dearer`}</b>.`}</p>
+    <div class="ef-mts">${ranTile}<div class="ef-mt ef-mt-s"><span class="ao-l">Spend</span><span class="ef-mv">${money0(S)}</span><span class="ao-s">${money0(S / n)} a day</span></div>${mt(COST[0], money(per(S, L)), L)}${mt(COST[1], money(per(S, M)), M)}${mt(COST[2], money(per(S, Dl)), Dl)}</div>`;
   // Shared x (in days, so markers sit on the day they happened).
   const W = 1000, Lp = 60, R = 70, T = 26, B = 30, xd = (d) => Lp + (d / n) * (W - Lp - R);
   const byDayIn = (b) => chDays.filter((d) => di[d] >= b.i0 && di[d] <= b.i1).reduce((a, d) => a + byDay[d].length, 0);
@@ -2489,22 +2503,35 @@ function efficiencyHtml(stats) {
   // End labels (value at the last point), nudged apart so they don't overlap.
   const ends = lines.filter((x) => x.lastY != null).sort((a, b) => a.lastY - b.lastY); for (let i = 1; i < ends.length; i++) if (ends[i].lastY - ends[i - 1].lastY < 15) ends[i].lastY = ends[i - 1].lastY + 15;
   const endLbl = ends.map((x) => `<text x="${x.lastX + 9}" y="${x.lastY + 4}" class="ef-lbl" style="fill:${x.c}">${money0(x.lastV)}</text>`).join("");
-  const costSvg = `<svg class="ao-svg ef-svg" viewBox="0 0 ${W} ${H1}" role="img" aria-label="Cost per lead, meeting and deal over time">${c1.g}${markers(H1, false)}${lines.map((x) => x.svg).join("")}${endLbl}${hits(H1)}${markers(H1, true)}</svg>`;
+  const costSvg = `<svg class="ao-svg ef-svg" viewBox="0 0 ${W} ${H1}" role="img" aria-label="Cost per lead, meeting and deal over time">${c1.g}${lines.map((x) => x.svg).join("")}${endLbl}${hits(H1)}</svg>`;
   // 2) Spend.
   const H2 = 200, c2 = frame(H2, Math.max(1, ...bks.map((b) => b.s))), showLbl = ef.view === "weeks" && bks.length <= 16;
   const bars = bks.map((b) => { const w = Math.max(2, xd(b.i1 + 1) - xd(b.i0) - (ef.view === "days" ? 1.5 : 6)), x0 = xd(b.i0) + (ef.view === "days" ? 0.75 : 3); return b.s ? `<rect x="${x0}" y="${c2.y(b.s)}" width="${w}" height="${c2.y(0) - c2.y(b.s)}" rx="${Math.min(4, w / 2)}" class="ef-bar"/>${showLbl ? `<text x="${x0 + w / 2}" y="${c2.y(b.s) - 6}" text-anchor="middle" class="ef-lbl">${money0(b.s)}</text>` : ""}` : ""; }).join("");
-  const spendSvg = `<svg class="ao-svg ef-svg" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Spend over time">${c2.g}${markers(H2, false)}${bars}${hits(H2)}${markers(H2, true)}</svg>`;
+  const spendSvg = `<svg class="ao-svg ef-svg" viewBox="0 0 ${W} ${H2}" role="img" aria-label="Spend over time">${c2.g}${bars}${hits(H2)}</svg>`;
+  // Change timeline (Adam, 13 Dec: too many lines over the charts): one row per kind of change, a dot per day sized by
+  // how many changes that day, lined up under the cost chart. Hover a dot for what was changed.
+  const KORD = ["budget", "status", "created", "targeting", "bid", "schedule", "creative", "name"].filter((k) => ch.some((c) => c.kind === k));
+  const RH = 24, H3 = KORD.length * RH + 24;
+  const track = KORD.map((k, r) => { const yy = 12 + r * RH + RH / 2;
+    const dots = chDays.map((d) => { const list = byDay[d].filter((c) => c.kind === k); if (!list.length) return "";
+      const x = xd(di[d] + 0.5), rad = Math.min(10, 3.5 + Math.sqrt(list.length) * 1.8);
+      const tip = [`${keyFmt(d, { weekday: "short", day: "numeric", month: "short" })} · ${list.length} × ${EF_KIND[k][0]}`, ...list.slice(0, 8).map((c) => `${desc(c)}${c.who ? ` (${c.who})` : ""}`), list.length > 8 ? `…and ${list.length - 8} more (see the list below)` : ""].filter(Boolean).join("\n");
+      return `<circle cx="${x}" cy="${yy}" r="${rad.toFixed(1)}" class="ef-tdot" style="fill:${EF_KIND[k][1]}"/>${list.length > 2 ? `<text x="${x}" y="${yy + 3.5}" text-anchor="middle" class="ef-tn">${list.length}</text>` : ""}<rect class="ao-hit" x="${x - Math.max(6, rad)}" y="${yy - RH / 2}" width="${Math.max(12, rad * 2)}" height="${RH}" data-tip="${esc(tip)}"/>`; }).join("");
+    return `<line x1="${Lp}" x2="${W - R}" y1="${yy}" y2="${yy}" class="ef-trow"/><text x="${Lp - 8}" y="${yy + 4}" text-anchor="end" class="mrt-ax ef-tl">${EF_KIND[k][0].replace(" (new / edited / paused)", "").replace("New campaign / ad set", "New").replace("Bid / goal", "Bid")}</text>${dots}`; }).join("");
+  const trackSvg = KORD.length ? `<svg class="ao-svg ef-svg" viewBox="0 0 ${W} ${H3}" role="img" aria-label="Changes made in Meta, by day">${track}</svg>` : "";
   const kindsHere = [...new Set(ch.map((c) => c.kind))];
   const mkLegend = kindsHere.map((k) => `<span><span class="sw ef-sw" style="background:${EF_KIND[k][1]}"></span>${EF_KIND[k][0]}</span>`).join("");
-  const showToggle = `<div class="gov-pills">${pill("data-ef-show", "key", "Key changes", ef.show === "key")}${pill("data-ef-show", "all", "Include ad edits", ef.show === "all")}</div>`;
+  const showToggle = "";
   const changesNote = cd === undefined ? `<p class="sub">Loading Meta change history… (up to ~20 seconds the first time)</p>` : !cd || cd.error ? `<p class="sub warn-t">Couldn't load Meta change history: ${esc((cd && cd.error) || "network error")}</p>` : "";
   const charts = `<section class="card"><div class="pm-head"><h2>${esc(labels[cur])}</h2>${showToggle}</div>
     ${tiles}${changesNote}
     <div class="ef-chart-h"><b>Cost per lead, meeting &amp; deal — per ${ef.view === "days" ? "day" : "week"}</b><div class="rep-legend">${on.map(([, l, c]) => `<span><span class="sw" style="background:${c}"></span>${l}</span>`).join("")}</div></div>
     ${costSvg}
-    <div class="ef-chart-h"><b>Spend per ${ef.view === "days" ? "day" : "week"}</b>${mkLegend ? `<div class="rep-legend"><span class="ef-sep">Dots on top = changes in Meta:</span>${mkLegend}</div>` : ""}</div>
+    <div class="ef-chart-h"><b>Changes in Meta</b><span class="sub">${ch.length} change${ch.length === 1 ? "" : "s"} · bigger dot = more changes that day · hover for detail</span></div>
+    ${cd === undefined ? `<p class="sub">Loading…</p>` : trackSvg || `<p class="sub">No changes in these dates.</p>`}
+    <div class="ef-chart-h"><b>Spend per ${ef.view === "days" ? "day" : "week"}</b></div>
     ${spendSvg}
-    <p class="ao-note">Click a cost box above to hide or show its line. Hover a ${ef.view === "days" ? "day" : "week"} to see all the numbers, or a dot on top to see what was changed. Leads are counted on the day they filled in the form, meetings on the day they were booked, deals on the day they were opened (any pipeline). A ${ef.view === "days" ? "day" : "week"} with none has no point.${loading.length ? " Still loading some leads…" : ""}</p></section>`;
+    <p class="ao-note">Click a cost box above to hide or show its line. Hover a ${ef.view === "days" ? "day" : "week"} to see all the numbers, or a dot in the changes timeline to see what was changed. Leads are counted on the day they filled in the form, meetings on the day they were booked, deals on the day they were opened (any pipeline). A ${ef.view === "days" ? "day" : "week"} with none has no point.${loading.length ? " Still loading some leads…" : ""}</p></section>`;
   // Change list, newest first, with cost per lead in the 7 days before vs after.
   const list = chDays.slice().reverse().map((d) => { const i = di[d], b4 = cplWin(i - 7, i - 1), af = cplWin(i + 1, i + 7), done = i + 7 <= n - 1;
     const imp = b4 != null && af != null ? Math.round((af / b4 - 1) * 100) : null;
@@ -2513,18 +2540,25 @@ function efficiencyHtml(stats) {
     const rowsD = byDay[d].map((c) => `<div class="ef-ch"><span class="ef-kind" style="--k:${EF_KIND[c.kind][1]}">${EF_KIND[c.kind][0]}</span> ${esc(desc(c))}${c.who ? ` <span class="muted">· ${esc(c.who)}</span>` : ""}</div>`).join("");
     return `<tr><td class="nowrap">${keyFmt(d, { weekday: "short", day: "numeric", month: "short" })}</td><td>${byDay[d].length === 1 ? rowsD : `<details class="ef-det"><summary>${sumLine}</summary>${rowsD}</details>`}</td>
       <td class="num nowrap">${money(b4)} → ${money(af)}${done ? "" : ` <span class="muted">(so far)</span>`}${imp == null ? "" : `<div class="${imp <= 0 ? "pos-t" : "warn-t"}">${imp <= 0 ? `${-imp}% cheaper` : `+${imp}%`}</div>`}</td></tr>`; }).join("");
-  const table = `<section class="card"><h2>Changes in Meta <span class="sub">${ch.length}${ef.show === "key" && chAll.length > ch.length ? ` · ${chAll.length - ch.length} ad edits hidden` : ""}</span></h2><p class="sub">Newest first. The last column is cost per lead in the 7 days before the change vs the 7 days after, a quick read on whether it helped (other things change too, so treat it as a hint).</p>
+  const table = `<section class="card"><h2>All changes <span class="sub">${ch.length}</span></h2><p class="sub">Newest first. The last column is cost per lead in the 7 days before the change vs the 7 days after, a quick read on whether it helped (other things change too, so treat it as a hint).</p>
     ${ch.length ? `<div class="mtg-table-wrap"><table class="mtg-table gov-table"><thead><tr><th>Day</th><th>What changed</th><th class="num">Cost per lead before → after</th></tr></thead><tbody>${list}</tbody></table></div>` : `<p class="sub">${cd === undefined ? "Loading…" : "No changes logged for this campaign since it started."}</p>`}</section>`;
   return `<div class="ao-page">${head}</section>${charts}${table}</div>`;
 }
+document.addEventListener("change", (e) => {
+  if (!isEffTab() || !e.target.matches("[data-ef-from],[data-ef-to]")) return;
+  if (e.target.matches("[data-ef-from]")) ef.from = e.target.value; else ef.to = e.target.value;
+  if (ef.from && ef.to && ef.from > ef.to) [ef.from, ef.to] = [ef.to, ef.from];
+  render();
+});
 const niceStep = (x) => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1e-9)))), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
 document.addEventListener("click", (e) => {
   if (!isEffTab()) return;
-  const b = e.target.closest("[data-ef-scope],[data-ef-view],[data-ef-camp],[data-ef-show],[data-ef-line]"); if (!b) return;
+  const b = e.target.closest("[data-ef-scope],[data-ef-view],[data-ef-camp],[data-ef-show],[data-ef-line],[data-ef-preset]"); if (!b) return;
   e.preventDefault();
   if (b.dataset.efScope) ef.scope = b.dataset.efScope;
   else if (b.dataset.efView) ef.view = b.dataset.efView;
   else if (b.dataset.efShow) ef.show = b.dataset.efShow;
+  else if (b.dataset.efPreset) ef.preset = b.dataset.efPreset;
   else if (b.dataset.efLine) { const k = b.dataset.efLine; ef.hide = ef.hide.includes(k) ? ef.hide.filter((x) => x !== k) : ef.hide.concat(k); if (ef.hide.length === 3) ef.hide = ef.hide.filter((x) => x !== k); } // keep at least one line
   else ef.camp[ef.scope] = b.dataset.efCamp;
   render();
