@@ -550,6 +550,19 @@
   .ef-when { font-size: 13px; color: var(--text-secondary); margin: 0 0 12px; }
   .ef-mts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .ef-dates { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+  .ct-card { border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: 12px; padding: 12px 14px 8px; background: var(--surface-1); min-width: 0; }
+  .ct-card.tot { background: color-mix(in srgb, var(--text-primary) 4%, var(--surface-1)); }
+  .ct-ch { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12px; font-weight: 600; }
+  .ct-name { font-size: 13.5px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct-ch > span:last-child { white-space: nowrap; }
+  .ct-big { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+  .ct-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+  .ct-svg { margin-top: 2px; }
+  .ct-ax { font-size: 9.5px; fill: var(--text-muted); }
+  .ct-end { font-size: 10.5px; font-weight: 700; pointer-events: none; }
+  .ct-ref { fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .7; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .ct-met a { font-size: 14px; } .ef-chart-h.ct-top { margin-top: 0; }
   .ct-legend-card { padding-top: 14px; padding-bottom: 14px; }
   .ct-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ct-lg { font: inherit; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
@@ -2568,7 +2581,7 @@ document.addEventListener("change", (e) => {
 // ---- Cost trends (Adam, 13 Dec): every campaign side by side on three charts — cost per lead, per meeting booked,
 // per deal — over time, so they can be compared at a glance. Platform / Property by campaign, or the two totals.
 const isCtTab = () => adsTab() === "trends";
-let ct = { scope: "platform", view: "weeks", preset: "all", from: "", to: "", hide: [] };
+let ct = { scope: "platform", view: "weeks", preset: "all", from: "", to: "", hide: [], metric: "cpl" };
 function costTrendsHtml(stats) {
   const today = ldnKey(Date.now());
   const sd = efFetch(`/api/meta-spend?since=${EF_SINCE}&until=${today}`), gd = googleSpendFetch(EF_SINCE, today);
@@ -2578,7 +2591,7 @@ function costTrendsHtml(stats) {
   const head = `<section class="card"><div class="ao-top"><div class="ao-titlebox"><h2>Cost trends</h2>
       <div class="gov-kind">${[["platform", "Platform"], ["property", "Property"], ["both", "Platform vs Property"]].map(([k, l]) => `<a class="${ct.scope === k ? "on" : ""}" href="#" data-ct-scope="${k}">${l}</a>`).join("")}</div></div>
       <div class="gov-pills">${pill("data-ct-view", "weeks", "Week by week", ct.view === "weeks")}${pill("data-ct-view", "days", "Day by day", ct.view === "days")}</div></div>
-    <p class="ao-meta">Every campaign on the same three charts — cost per lead, per meeting booked and per deal — so you can see which are getting cheaper or dearer. ${ct.view === "days" ? "Day by day uses a 7-day rolling figure." : "Weeks run Sat – Fri."}</p>
+    <p class="ao-meta">A card per campaign: what a lead, a meeting or a deal has cost, and whether it's getting cheaper or dearer. ${ct.view === "days" ? "Day by day uses a 7-day rolling figure." : "Weeks run Sat – Fri."}</p>
     <div class="ao-filters ef-dates"><div class="gov-pills">${EF_PRESETS.map(([k, l]) => pill("data-ct-preset", k, l, ct.preset === k)).join("")}</div>${ct.preset === "custom" ? `<div class="ao-dates"><label>From<input type="date" data-ct-from value="${esc(ct.from)}" max="${today}"></label><label>To<input type="date" data-ct-to value="${esc(ct.to)}" max="${today}"></label></div>` : ""}</div></section>`;
   if (sd === undefined || gd === undefined) return `<div class="ao-page">${head}<section class="card"><p class="sub">Loading spend…</p></section></div>`;
   if (!sd || sd.error) return `<div class="ao-page">${head}<section class="card"><p class="sub warn-t">Couldn't load Meta spend: ${esc((sd && sd.error) || "network error")}</p></section></div>`;
@@ -2613,49 +2626,62 @@ function costTrendsHtml(stats) {
     const S = days.map((d) => s.keys.reduce((a, k) => a + ((spend[k] || {})[d] || 0), 0)), get = (f) => days.map((d) => s.keys.reduce((a, k) => a + (ev[k][f][d] || 0), 0));
     const L = get("l"), M = get("m"), D = get("d"), sum = (a, i, j) => { let t = 0; for (let x = Math.max(0, i); x <= j; x++) t += a[x]; return t; };
     s.tot = { s: sum(S, 0, n - 1), l: sum(L, 0, n - 1), m: sum(M, 0, n - 1), d: sum(D, 0, n - 1) };
+    // Last 14 days vs the 14 before (within the dates picked), per measure.
+    const win = (f, i, j) => { const a = f === "l" ? L : f === "m" ? M : D, c = sum(a, i, j); return c ? sum(S, i, j) / c : null; };
+    // …ending on the campaign's own last spend day, so a finished one (Black Friday) isn't judged on empty days.
+    let e = n - 1; while (e > 0 && !S[e]) e--;
+    s.trend = (f) => e < 27 ? null : ((a, b) => a != null && b != null ? Math.round((a / b - 1) * 100) : null)(win(f, e - 13, e), win(f, e - 27, e - 14));
     s.pts = bks.map((b) => { const i0 = ct.view === "days" ? Math.max(0, b.i0 - 6) : b.i0, sp = sum(S, i0, b.i1);
       if (!sum(S, b.i0, b.i1)) return null; // not spending that week / day
       const l = sum(L, i0, b.i1), m = sum(M, i0, b.i1), d = sum(D, i0, b.i1);
       return { cpl: l ? sp / l : null, cpm: m ? sp / m : null, cpd: d ? sp / d : null, sp, l, m, d }; });
   }
-  // Colours follow the campaign (fixed order), totals are dark.
-  const colOf = (s, i) => s.total || ct.scope === "both" ? (s.total ? "var(--text-primary)" : `var(--camp-${s.key === "platform" ? 1 : 2})`) : `var(--camp-${(i % 8) + 1})`;
-  series.forEach((s, i) => { s.col = colOf(s, i); });
-  const vis = series.filter((s) => !ct.hide.includes(s.key));
-  const legend = `<div class="ct-legend">${series.map((s) => `<button class="ct-lg${ct.hide.includes(s.key) ? " off" : ""}${s.total ? " tot" : ""}" data-ct-hide="${s.key}" style="--c:${s.col}"><span class="ct-sw"></span>${esc(s.label)}</button>`).join("")}<span class="sub">click to hide / show</span></div>`;
-  const W = 1000, H = 260, Lp = 60, R = 16, T = 14, B = 30, xd = (d) => Lp + (d / n) * (W - Lp - R);
-  const every = Math.ceil(bks.length / 12);
-  const chart = (f, title, note) => {
-    const vals = vis.flatMap((s) => s.pts.map((p) => p && p[f]).filter((v) => v != null));
-    if (!vals.length) return `<section class="card"><h2>${title}</h2><p class="sub">Nothing to show in these dates.</p></section>`;
-    // Scale to the 95th percentile so one silly week doesn't flatten everything; higher points are clipped with a ▲.
-    const sorted = vals.slice().sort((a, b) => a - b), cap = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] * 1.15 || 1;
-    const st = niceStep(cap / 4), top = Math.ceil(cap / st) * st, y = (v) => T + (1 - Math.min(v, top) / top) * (H - T - B);
-    let g = ""; for (let v = 0; v <= top + 1e-9; v += st) g += `<line x1="${Lp}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="mrt-grid"/><text x="${Lp - 8}" y="${y(v) + 4}" text-anchor="end" class="mrt-ax">£${v >= 1000 ? (v / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 }) + "k" : Math.round(v)}</text>`;
-    g += bks.map((b, j) => j % every ? "" : `<text x="${xd(b.mid)}" y="${H - B + 18}" text-anchor="middle" class="mrt-ax">${esc(keyFmt(days[b.i0], { day: "numeric", month: "short" }))}</text>`).join("");
-    const lines = vis.map((s) => { let d = "", pen = false, dots = "";
-      s.pts.forEach((p, j) => { const v = p && p[f]; if (v == null) { pen = false; return; } const x = xd(bks[j].mid), yy = y(v); d += `${pen ? "L" : "M"}${x.toFixed(1)},${yy.toFixed(1)}`; pen = true;
-        if (ct.view === "weeks") dots += `<circle cx="${x}" cy="${yy}" r="${s.total ? 4 : 3}" class="ef-dot" style="fill:${s.col}"/>`; if (v > top) dots += `<text x="${x}" y="${yy - 5}" text-anchor="middle" class="ct-clip" style="fill:${s.col}">▲</text>`; });
-      return `<path d="${d}" class="ef-line${s.total ? " ct-tot" : ""}" style="stroke:${s.col}"/>${dots}`; }).join("");
-    const hits = bks.map((b, j) => { const rows = vis.map((s) => [s, s.pts[j] && s.pts[j][f]]).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);
-      const tip = [b.label + (ct.view === "days" ? " (7-day)" : ""), ...rows.map(([s, v]) => `${s.label}: ${money(v)}`), rows.length ? "" : "No data"].filter(Boolean).join("\n");
+  // Small multiples (Adam, 13 Dec: one chart with every line was hard to read): a card per campaign, all on the
+  // same scale, its own line against the group total (dashed grey), one measure at a time, cheapest first.
+  series.forEach((s, i) => { s.col = ct.scope === "both" ? `var(--camp-${s.key === "platform" ? 1 : 2})` : s.total ? "var(--text-primary)" : `var(--camp-${(i % 8) + 1})`; });
+  const MET = [["cpl", "Cost per lead", "l", "lead"], ["cpm", "Cost per meeting booked", "m", "meeting"], ["cpd", "Cost per deal", "d", "deal"]];
+  const [f, mLabel, k, noun] = MET.find((x) => x[0] === ct.metric) || MET[0];
+  const ref = ct.scope === "both" ? null : series.find((s) => s.total);
+  const vals = series.flatMap((s) => s.pts.map((p) => p && p[f]).filter((v) => v != null)).sort((a, b) => a - b);
+  // Each card has its own scale (0 → its highest point, or the group line if higher), so its trend is readable;
+  // the big number is what compares campaigns. One silly week is capped (▲) so it doesn't flatten the rest.
+  const scaleFor = (s) => { const v = s.pts.concat(ref && ref !== s ? ref.pts : []).map((p) => p && p[f]).filter((x) => x != null).sort((a, b) => a - b);
+    const mx = v.length ? Math.min(v[v.length - 1], (v[Math.floor(v.length * 0.75)] || v[v.length - 1]) * 2.5) * 1.12 : 1, st = niceStep(mx / 2);
+    top = Math.ceil(mx / st) * st || 1; y = (x) => T + (1 - Math.min(x, top) / top) * (H - T - B); };
+  const W = 320, H = 120, Lp = 34, R = 34, T = 8, B = 18, xd = (d) => Lp + (d / n) * (W - Lp - R);
+  let top = 1, y = (v) => v; // set per card
+  const pathOf = (s) => { let d = "", pen = false; s.pts.forEach((p, j) => { const v = p && p[f]; if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${xd(bks[j].mid).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); return d; };
+  const cost = (s) => s.tot[k] ? s.tot.s / s.tot[k] : null;
+  const card = (s) => {
+    scaleFor(s);
+    const v = cost(s), tr = s.trend(k), lastJ = s.pts.map((p, j) => p && p[f] != null ? j : -1).filter((j) => j >= 0).pop();
+    const grid = [0, top / 2, top].map((g) => `<line x1="${Lp}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" class="mrt-grid"/><text x="${Lp - 5}" y="${y(g) + 3.5}" text-anchor="end" class="ct-ax">£${g >= 1000 ? (g / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 }) + "k" : Math.round(g)}</text>`).join("")
+      + `<text x="${Lp}" y="${H - 4}" class="ct-ax">${esc(keyFmt(days[0], { day: "numeric", month: "short" }))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end" class="ct-ax">${esc(keyFmt(days[n - 1], { day: "numeric", month: "short" }))}</text>`;
+    const refLine = ref && ref !== s ? `<path d="${pathOf(ref)}" class="ct-ref"/>` : "";
+    const dots = ct.view === "weeks" ? s.pts.map((p, j) => p && p[f] != null ? `<circle cx="${xd(bks[j].mid)}" cy="${y(p[f])}" r="2.8" style="fill:${s.col}" class="ef-dot"/>${p[f] > top ? `<text x="${xd(bks[j].mid)}" y="${y(p[f]) - 4}" text-anchor="middle" class="ct-clip" style="fill:${s.col}">▲</text>` : ""}` : "").join("") : "";
+    const endLbl = lastJ != null ? `<text x="${xd(bks[lastJ].mid) + 6}" y="${y(s.pts[lastJ][f]) + 4}" class="ct-end" style="fill:${s.col}">${money0(s.pts[lastJ][f])}</text>` : "";
+    const hits = bks.map((b, j) => { const p = s.pts[j], rp = ref && ref !== s ? ref.pts[j] : null;
+      const tip = [b.label + (ct.view === "days" ? " (7-day)" : ""), p && p[f] != null ? `${s.label}: ${money(p[f])} (${p[k]} ${noun}${p[k] === 1 ? "" : "s"}, ${money0(p.sp)} spend)` : `${s.label}: ${p ? `no ${noun}s` : "not spending"}`, rp && rp[f] != null ? `${ref.label}: ${money(rp[f])}` : ""].filter(Boolean).join("\n");
       return `<rect class="ao-hit" x="${xd(b.i0)}" y="${T}" width="${xd(b.i1 + 1) - xd(b.i0)}" height="${H - T - B}" data-tip="${esc(tip)}"/>`; }).join("");
-    const k = f === "cpl" ? "l" : f === "cpm" ? "m" : "d";
-    const tbl = vis.map((s) => [s, s.tot[k] ? s.tot.s / s.tot[k] : null]).sort((a, b) => (a[1] ?? 1e12) - (b[1] ?? 1e12));
-    const rank = `<div class="ct-rank">${tbl.map(([s, v]) => `<span class="ct-ri${s.total ? " tot" : ""}"><span class="ct-sw" style="background:${s.col}"></span>${esc(s.label)} <b>${money(v)}</b></span>`).join("")}</div>`;
-    return `<section class="card"><div class="ef-chart-h"><h2>${title}</h2><span class="sub">${note}</span></div>${rank}<svg class="ao-svg ef-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} by campaign over time">${g}${lines}${hits}</svg></section>`; };
-  const per = ct.view === "days" ? "7-day rolling, by day" : "per week";
-  return `<div class="ao-page">${head}<section class="card ct-legend-card">${legend}${loading.length ? `<p class="sub">Still loading leads for ${[...new Set(loading)].length} campaign(s)…</p>` : ""}</section>
-    ${chart("cpl", "Cost per lead", `${per} · cheapest first, for the dates picked`)}${chart("cpm", "Cost per meeting booked", `${per} · cheapest first`)}${chart("cpd", "Cost per deal", `${per} · cheapest first`)}
-    <p class="ao-note">A campaign only has a point in a ${ct.view === "days" ? "day" : "week"} it spent money. Leads are counted on the day of the form fill, meetings on the day booked, deals on the day opened (any pipeline). The scale fits most of the points; the odd very high one is drawn at the top with ▲ (hover for its value). Google Property = all Google Ads spend.</p></div>`;
+    const trTxt = `<span title="Its last 14 days of spend vs the 14 days before">${tr == null ? `<span class="muted">under 4 weeks</span>` : tr <= -3 ? `<span class="pos-t">▼ ${-tr}% cheaper</span>` : tr >= 3 ? `<span class="warn-t">▲ ${tr}% dearer</span>` : `<span class="muted">≈ flat</span>`}</span>`;
+    return `<div class="ct-card${s.total ? " tot" : ""}" style="--c:${s.col}"><div class="ct-ch"><span class="ct-name">${esc(s.label)}</span>${trTxt}</div>
+      <div class="ct-big">${money(v)}</div><div class="ct-sub">${s.tot[k].toLocaleString()} ${noun}${s.tot[k] === 1 ? "" : "s"} · ${money0(s.tot.s)} spend</div>
+      <svg class="ao-svg ct-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.label)} ${mLabel} over time">${grid}${refLine}<path d="${pathOf(s)}" class="ef-line" style="stroke:${s.col}"/>${dots}${endLbl}${hits}</svg></div>`; };
+  const order = series.filter((s) => !s.total).sort((a, b) => (cost(a) ?? 1e12) - (cost(b) ?? 1e12));
+  const cards = (ref ? [ref] : []).concat(order).map(card).join("");
+  const metTabs = `<div class="gov-kind ct-met">${MET.map(([m, l]) => `<a class="${m === f ? "on" : ""}" href="#" data-ct-metric="${m}">${l}</a>`).join("")}</div>`;
+  return `<div class="ao-page">${head}<section class="card"><div class="ef-chart-h ct-top">${metTabs}<span class="sub">${ct.view === "days" ? "7-day rolling, by day" : "per week"} · cheapest first · ▼▲ = its last 14 days vs the 14 before${ref ? ` · dashed grey = ${esc(ref.label)}` : ""}</span></div>
+    ${loading.length ? `<p class="sub">Still loading leads for ${[...new Set(loading)].length} campaign(s)…</p>` : ""}<div class="ct-grid">${cards}</div>
+    <p class="ao-note">Big number = ${mLabel.toLowerCase()} over the dates picked. A campaign only has a point in a ${ct.view === "days" ? "day" : "week"} it spent money; a gap means it spent but got no ${noun}s. The odd very high point is drawn at the top with ▲ (hover for its value). Leads are counted on the day of the form fill, meetings on the day booked, deals on the day opened (any pipeline). Google Property = all Google Ads spend.</p></section></div>`;
 }
 document.addEventListener("click", (e) => {
   if (!isCtTab()) return;
-  const b = e.target.closest("[data-ct-scope],[data-ct-view],[data-ct-preset],[data-ct-hide]"); if (!b) return;
+  const b = e.target.closest("[data-ct-scope],[data-ct-view],[data-ct-preset],[data-ct-hide],[data-ct-metric]"); if (!b) return;
   e.preventDefault();
   if (b.dataset.ctScope) { ct.scope = b.dataset.ctScope; ct.hide = []; }
   else if (b.dataset.ctView) ct.view = b.dataset.ctView;
   else if (b.dataset.ctPreset) ct.preset = b.dataset.ctPreset;
+  else if (b.dataset.ctMetric) ct.metric = b.dataset.ctMetric;
   else { const k = b.dataset.ctHide; ct.hide = ct.hide.includes(k) ? ct.hide.filter((x) => x !== k) : ct.hide.concat(k); }
   render();
 });
