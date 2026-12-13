@@ -4018,7 +4018,7 @@ async function enrichment(url, env) {
     if (fromMs <= toMs) do {
       const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({
         filterGroups: [{ filters: [{ propertyName: "createdate", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
-        properties: ["firstname", "lastname", "email", "company", "createdate"],
+        properties: ["firstname", "lastname", "email", "company", "createdate", "hs_analytics_source", "hs_analytics_source_data_1", "hs_analytics_source_data_2", "utm_campaign", "first_conversion_event_name", "hs_calculated_form_submissions"],
         sorts: [{ propertyName: "createdate", direction: "ASCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
       contacts.push(...(j.results || []));
       after = j.paging && j.paging.next && j.paging.next.after;
@@ -4026,6 +4026,19 @@ async function enrichment(url, env) {
     const c2n = await batchAssociations(API, H, "contacts", "notes", contacts.map((c) => c.id));
     const notes = await batchRead(API, H, "notes", [...new Set(Object.values(c2n).flat())], ["hs_note_body", "hs_createdate"]);
     const text = (h) => String(h || "").replace(/<br\s*\/?>|<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*/g, "\n").trim();
+    // Where they came from: HubSpot original source, and for ads the campaign (utm_campaign, else the source
+    // drill-down: Meta keeps the campaign name in data_2, Google Ads in data_1) and the form they first filled in.
+    const SRC = { PAID_SOCIAL: "Paid social", PAID_SEARCH: "Google ad", ORGANIC_SEARCH: "Organic search", DIRECT_TRAFFIC: "Direct", OFFLINE: "Offline / import",
+      REFERRALS: "Referral", EMAIL_MARKETING: "Email", SOCIAL_MEDIA: "Organic social", OTHER_CAMPAIGNS: "Other campaign", AI_REFERRALS: "AI referral" };
+    const origin = (p) => {
+      const s = p.hs_analytics_source || "", d1 = p.hs_analytics_source_data_1 || "", d2 = p.hs_analytics_source_data_2 || "";
+      const source = s === "PAID_SOCIAL" && /facebook|instagram|meta/i.test(d1) ? "Meta ad" : SRC[s] || (s ? s.toLowerCase().replace(/_/g, " ") : "Unknown");
+      const ad = s === "PAID_SOCIAL" || s === "PAID_SEARCH";
+      const campaign = ad ? (p.utm_campaign || (d2 && !/^\d+$/.test(d2) ? d2 : "") || (s === "PAID_SEARCH" && d1 ? d1 : "")).trim() : "";
+      // First form GUID they submitted (hs_calculated_form_submissions = "guid::ms;guid::ms"), for the page's FORM_LEADS map.
+      const subs = String(p.hs_calculated_form_submissions || "").split(";").map((e) => e.split("::")).filter(([g, t]) => g && Number(t)).sort((a, b) => Number(a[1]) - Number(b[1]));
+      return { source, campaign, formId: subs.length ? subs[0][0] : "", form: String(p.first_conversion_event_name || "").replace(/^Facebook Lead Ads:\s*/i, "").trim() };
+    };
     const now = Date.now(), rows = [];
     for (const c of contacts) {
       const p = c.properties || {}, created = Date.parse(p.createdate);
@@ -4035,7 +4048,7 @@ async function enrichment(url, env) {
       const status = n ? (/couldn.t find any details/i.test(body) ? "no_details" : "enriched") : now - created < 3 * 3600e3 ? "waiting" : "missed";
       const summary = body.replace(/^Auto-enrichment\s*\d{4}-\d{2}-\d{2}\s*:?\s*/i, "").replace(/\s+/g, " ").slice(0, 220);
       rows.push({ contactId: c.id, name: [p.firstname, p.lastname].filter(Boolean).join(" ") || p.email || `Contact ${c.id}`,
-        company: p.company || "", createdAt: p.createdate, status, property: !!n && /Owns property:?\s*Yes/i.test(body),
+        company: p.company || "", ...origin(p), createdAt: p.createdate, status, property: !!n && /Owns property:?\s*Yes/i.test(body),
         notedAt: n ? n.hs_createdate : null, notes: auto.length, summary });
     }
     return json({ from, to, since: ENRICH_START, rows, truncated: !!after });

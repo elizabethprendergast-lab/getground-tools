@@ -347,8 +347,17 @@
   .en-health { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); margin: 12px 0; }
   .en-health.ok { background: color-mix(in srgb, var(--good) 8%, transparent); } .en-health.bad { background: color-mix(in srgb, var(--warning) 12%, transparent); }
   .en-list { table-layout: fixed; min-width: 760px; } .en-list td { vertical-align: top; }
-  .en-list th:nth-child(1) { width: 7%; } .en-list th:nth-child(2) { width: 22%; } .en-list th:nth-child(3) { width: 17%; }
-  .en-list th:nth-child(4) { width: 9%; } .en-list th:nth-child(5) { width: 8%; } .en-sum { color: var(--text-secondary); font-size: 12px; }
+  .en-list { table-layout: fixed; min-width: 680px; } .en-list td { vertical-align: middle; padding-top: 10px; padding-bottom: 10px; }
+  .en-list th:nth-child(1) { width: 9%; } .en-list th:nth-child(2) { width: 25%; } .en-list th:nth-child(3) { width: 27%; } .en-list th:nth-child(4) { width: 15%; } .en-list th:nth-child(5) { width: 15%; }
+  .gov-table.en-src td.camp { white-space: normal; } .gov-table.en-src th.num { width: 9%; }
+  details.en-fold > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  details.en-fold > summary::-webkit-details-marker { display: none; }
+  details.en-fold > summary h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+  details.en-fold > summary h2::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary);
+    transform: translateY(-1px) rotate(-45deg); transition: transform .15s; flex: none; }
+  details.en-fold[open] > summary h2::before { transform: translateY(-3px) rotate(45deg); }
+  details.en-fold > summary:hover h2::before { border-color: var(--text-primary); }
+  details.en-fold[open] > summary + p { margin-top: 6px; } details.en-fold > summary > .sub { margin: 0; line-height: 1; }
   .mtg-result.t-positive { color: var(--good); font-weight: 600; }
   .mtg-result.t-negative { color: var(--critical); }
   .asset-h { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: var(--text-secondary); }
@@ -3547,18 +3556,30 @@ const EN_STAT = [
   ["Missed", (r) => r.camp === "missed", "neg"],
   ["Property leads", (r) => r.property, "done"],
 ];
-const enData = {};
+const enData = {}; let enCam = null;
+// Campaign for a new contact, the way Acquisition files leads: the form they first filled in (FORM_LEADS, the Black Friday /
+// End of Year Meta lead forms), else their Meta ad campaign (metaCampKey), else Google Ads → Google property. Others: by source.
+function enCampKey(r) {
+  if (BF_LEAD_FORMS.includes(r.formId)) return r.key < "2026-12-02" ? "black-friday" : "end-of-year";
+  const f = Object.keys(FORM_LEADS).find((k) => FORM_LEADS[k].forms.includes(r.formId));
+  if (f) return f;
+  const m = r.campaign && metaCampKey(r.campaign, r.key);
+  if (m) return m;
+  if (r.source === "Google ad") return "google-property";
+  return "other:" + r.source;
+}
 function enListHtml(rows, portalId) {
   const tm = (s) => new Date(s).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
   const mins = (r) => { const m = Math.round((Date.parse(r.notedAt) - Date.parse(r.createdAt)) / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`; };
-  return `<div class="mtg-table-wrap"><table class="mtg-table en-list"><thead><tr><th>Created</th><th>Contact</th><th>Status</th><th>Note after</th><th>Property</th><th>What the note says</th></tr></thead><tbody>
+  const src = (r) => r.source === "Meta ad" ? "Meta" : r.source === "Google ad" ? "Google" : r.source;
+  return `<div class="mtg-table-wrap"><table class="mtg-table en-list"><thead><tr><th>Created</th><th>Contact</th><th>Campaign</th><th>Source</th><th>Status</th><th>Note after</th></tr></thead><tbody>
     ${rows.map((r) => `<tr>
       <td class="nowrap">${esc(tm(r.createdAt))}</td>
-      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${r.contactId}" target="_blank" rel="noopener">${esc(r.name)}</a>${r.company ? `<div class="sub">${esc(r.company)}</div>` : ""}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${r.contactId}" target="_blank" rel="noopener">${esc(r.name)}</a></td>
+      <td title="${esc([r.campaign, r.form && "Form: " + r.form].filter(Boolean).join("\n"))}">${r.ck.startsWith("other:") ? `<span class="sub">No campaign</span>` : enCam.camDot(r.ck) + esc(enCam.camLabel(r.ck))}</td>
+      <td class="nowrap"><span class="${/^(Meta|Google)$/.test(src(r)) ? "fl-self" : "fl-rep"}">${esc(src(r))}</span></td>
       <td class="nowrap"><span class="mtg-status s-${r.camp.replace(/_/g, "")}">${esc(EN_LABELS[r.camp])}</span>${r.notes > 1 ? ` <span class="sub" title="More than one Auto-enrichment note">×${r.notes}</span>` : ""}</td>
-      <td class="nowrap">${r.notedAt ? esc(mins(r)) : "—"}</td>
-      <td class="nowrap">${r.property ? `<b class="pos">Yes</b>` : "—"}</td>
-      <td class="en-sum" title="${esc(r.summary || "")}">${esc((r.summary || "").length > 120 ? r.summary.slice(0, 117).trim() + "…" : r.summary || "")}</td></tr>`).join("")}
+      <td class="nowrap">${r.notedAt ? esc(mins(r)) : "—"}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
 function enrichRender() {
@@ -3573,7 +3594,16 @@ function enrichRender() {
   const head = `<div class="gov-head"><div><h2>Enrichment tracking</h2><p class="sub">${esc(rangeTxt)} · new HubSpot contacts and whether the hourly "Hubspot Enrichment" Claude task has written their Auto-enrichment note. Tracking starts 13 Dec. Click a day to list just that day.</p></div></div>`;
   if (d === undefined) { main.innerHTML = `<section class="card">${head}${govControlsHtml()}<div class="empty-state">Loading contacts…</div></section>`; return; }
   if (!d || d.error) { main.innerHTML = `<section class="card">${head}${govControlsHtml()}<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; return; }
-  const rows = (d.rows || []).map((r) => ({ ...r, camp: r.status, key: ldnKey(r.createdAt) }));
+  const rows = (d.rows || []).map((r) => { const key = ldnKey(r.createdAt); return { ...r, camp: r.status, key, ck: enCampKey({ ...r, key }) }; });
+  // Campaigns in Acquisition's Platform and Property rows, same order, so the dots match its colours (slot = place in its row).
+  // Sales Overview doesn't load /api/stats, so the rows are listed here.
+  const EN_GROUPS = [["Platform", ["black-friday", "end-of-year", "landlord-savings-calculator", "lettings-saving", "lettings-saving-vsl", "accounting-vsl", "unprofitable-landlord", "meta-vsl-test"]],
+    ["Property", ["new-meta-form-btl", "ltd-company-btl-lm", "best-budget-btl", "best-setup-btl", "hands-free-property", "google-property", "mql"]]];
+  const cGroup = {}, cSlot = {}, cOrder = [];
+  for (const [g, ks] of EN_GROUPS) ks.forEach((k, i) => { cGroup[k] = g; cSlot[k] = i; cOrder.push(k); });
+  const camLabel = (k) => k.startsWith("other:") ? k.slice(6) : k === "mql" ? "MQL — Company Guide" : k === "meta-vsl-test" ? "Meta VSL test" : NAV_SHORT[k] || k;
+  const camDot = (k) => k in cSlot ? `<span class="gov-dot c${cSlot[k] % GOV_SLOTS + 1}"></span>` : `<span class="gov-dot" style="background:var(--text-muted)"></span>`;
+  enCam = { camLabel, camDot, cGroup };
   // Health: anything missed in the last 2 days means the task isn't keeping up.
   const missed2 = rows.filter((r) => r.camp === "missed" && r.key >= keyAdd(t, -1)).length;
   const lastNote = rows.map((r) => r.notedAt).filter(Boolean).sort().pop();
@@ -3587,6 +3617,20 @@ function enrichRender() {
     ${rows.length ? tiles + govChartHtml(rows, EN_ORDER, EN_LABELS, from || qFrom, to || qTo, "contact") + legend : `<div class="empty-state">No new contacts in this period.</div>`}
     ${d.truncated ? `<p class="sub warn-t">Showing the first 2,000 contacts only: pick a shorter range.</p>` : ""}</section>`;
   if (!rows.length) { main.innerHTML = top; return; }
+  // By campaign, like Acquisition: our campaigns first (in nav order), then everything else by source.
+  const camps = [...new Set(rows.map((r) => r.ck))].map((k) => ({ k, rs: rows.filter((r) => r.ck === k) }))
+    .sort((a, b) => a.k.startsWith("other:") - b.k.startsWith("other:") || (a.k.startsWith("other:") ? b.rs.length - a.rs.length : cOrder.indexOf(a.k) - cOrder.indexOf(b.k)));
+  const COLS = EN_STAT.filter(([l]) => l !== "Property leads");
+  const cellN = (rs, [, f, c]) => { const n = rs.filter(f).length; return `<td class="num ${n ? (c === "done" ? "pos" : c) : "z"}">${n}</td>`; };
+  // % of contacts the task has finished (enriched + no details); waiting / missed aren't counted either way.
+  const pctCells = (rs) => { const e = rs.filter((r) => r.camp === "enriched").length, n = rs.filter((r) => r.camp === "no_details").length, d = e + n;
+    const pe = Math.round(e / d * 100); return d ? `<td class="num pos">${pe}%</td><td class="num warn">${100 - pe}%</td>` : `<td class="num z">–</td><td class="num z">–</td>`; };
+  const row = (lbl, rs, cls = "") => `<tr${cls ? ` class="${cls}"` : ""}><td class="camp">${lbl}</td>${COLS.map((c) => cellN(rs, c)).join("")}${pctCells(rs)}</tr>`;
+  const bySource = `<section class="card"><details class="en-fold" open><summary><h2>By campaign</h2><span class="sub">${camps.length} campaign${camps.length === 1 ? "" : "s"}</span></summary>
+    <p class="sub">${esc(rangeTxt)}. Each new contact's campaign, from the form they filled in or the ad they came from. Others are grouped by where they came from. % enriched and % not enriched are of the contacts the task has finished.</p>
+    <div class="mtg-table-wrap"><table class="mtg-table gov-table en-src"><thead><tr><th>Campaign</th>${COLS.map(([l]) => `<th class="num">${l}</th>`).join("")}<th class="num">% enriched</th><th class="num">% not enriched</th></tr></thead><tbody>
+    ${camps.map(({ k, rs }) => row(`${camDot(k)}${esc(camLabel(k))}${cGroup[k] ? ` <span class="sub">${esc(cGroup[k])}</span>` : ""}`, rs)).join("")}
+    ${camps.length > 1 ? row("All new contacts", rows, "tot") : ""}</tbody></table></div></details></section>`;
   let detail;
   if (gov.view === "weeks" || gov.view === "months") {
     const mo = gov.view === "months", cur = govPer(t), unit = mo ? "month" : "week";
@@ -3605,7 +3649,7 @@ function enrichRender() {
       ${days.length ? days.map((k) => { const dr = list.filter((r) => r.key === k).reverse(); return `<div class="gov-day"><h3>${esc(keyFmt(k, { weekday: "long", day: "numeric", month: "short" }))}${k === t ? ` <span class="gov-tag">Today</span>` : ""}<span class="ph-note">${dr.length} contact${dr.length === 1 ? "" : "s"}</span></h3>${enListHtml(dr, portalId)}</div>`; }).join("") : `<div class="empty-state">No contacts on this day.</div>`}
     </section>`;
   }
-  main.innerHTML = top + detail;
+  main.innerHTML = top + bySource + detail;
 }
 function wireOr(main) {
   main.querySelectorAll("[data-or-preset]").forEach((b) => b.addEventListener("click", () => { orSel.preset = b.dataset.orPreset; outcomeReviewRender(); }));
