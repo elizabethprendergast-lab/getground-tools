@@ -1122,6 +1122,7 @@ export default {
     if (url.pathname === "/api/meta-creatives") return metaCreatives(url, env, ctx);
     if (url.pathname === "/api/meta-preview") return metaPreview(url, env);
     if (url.pathname === "/api/meta-spend") return metaSpend(url, env, ctx);
+    if (url.pathname === "/api/meta-changes") return metaChanges(url, env, ctx);
     if (url.pathname === "/api/google-spend") return googleSpend(url, env);
     if (url.pathname === "/api/watchlist") return TOOLS_LIB.toolsApi(url, env);
     if (url.pathname === "/api/list-sizes") return listSizes(url, env);
@@ -3596,6 +3597,61 @@ async function metaSpend(url, env, ctx) {
     }
     const res = json({ generatedAt: new Date().toISOString(), since, until, rows });
     const cached = new Response(res.clone().body, { headers: { "content-type": "application/json", "cache-control": "max-age=600" } });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, cached)); else await caches.default.put(cacheKey, cached);
+    return res;
+  } catch (e) { return json({ error: String(e.message || e) }, 502); }
+}
+// /api/meta-changes?since=YYYY-MM-DD — Efficiency tab (Adam, 13 Dec): the Meta ad account's change log (budget,
+// on / off, targeting, bid, new and edited ads), each mapped to its campaign, so the page can mark when a campaign
+// was adjusted on its cost charts. Read-only (activities + object lookups). Cached 1 hour.
+async function metaChanges(url, env, ctx) {
+  if (!env.META_TOKEN) return json({ error: "META_TOKEN not set" }, 500);
+  const since = url.searchParams.get("since") || "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ error: "since required (YYYY-MM-DD)" }, 400);
+  const cacheKey = new Request(`https://cache.local/meta-changes/v2/${since}`);
+  if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  try {
+    const G = "https://graph.facebook.com/v21.0", H = { Authorization: `Bearer ${env.META_TOKEN}` };
+    const get = async (u) => { const d = await (await fetch(u, { headers: H })).json(); if (d.error) throw new Error(d.error.message || "Meta API error"); return d; };
+    const sinceTs = Math.floor(Date.parse(since + "T00:00:00Z") / 1000);
+    const pages = async (u, max) => { const rows = []; for (let i = 0; u && i < max; i++) { const d = await get(u); rows.push(...(d.data || [])); u = d.paging && d.paging.next; } return rows; };
+    const act = (category) => pages(`${G}/${META_AD_ACCOUNT}/activities?${new URLSearchParams({ fields: "event_time,object_id,object_name,object_type,translated_event_type,extra_data,actor_name", since: String(sinceTs), limit: "250", category })}`, 12);
+    // Ad sets / ads / campaigns touched since then (any status, incl. deleted) → campaign id and name.
+    const ALL = JSON.stringify([{ field: "effective_status", operator: "IN", value: ["ACTIVE", "PAUSED", "DELETED", "ARCHIVED", "CAMPAIGN_PAUSED", "ADSET_PAUSED", "IN_PROCESS", "WITH_ISSUES", "PENDING_REVIEW", "DISAPPROVED"] }]);
+    const list = (edge, fields) => pages(`${G}/${META_AD_ACCOUNT}/${edge}?${new URLSearchParams({ fields, limit: "500", updated_since: String(sinceTs), filtering: ALL })}`, 6);
+    const [e1, e2, e3, sets, ads, camps] = await Promise.all([act("CAMPAIGN"), act("AD_SET"), act("AD"), list("adsets", "id,campaign_id"), list("ads", "id,campaign_id"), list("campaigns", "id,name")]);
+    const evs = [...e1, ...e2, ...e3];
+    const pj = (x) => { try { return typeof x === "string" ? JSON.parse(x) : x || {}; } catch (_) { return {}; } };
+    const gbp = (v, w) => v && typeof v === "object" && v.type === "payment_amount" ? `£${(Number(v.old_value ?? v.new_value) / 100).toLocaleString("en-GB")}${/day/i.test(v.additional_value || (w && w.additional_value) || "") ? "/day" : ""}` : null;
+    const STATUS_OK = new Set(["Active", "Paused", "Inactive", "Deleted", "Archived"]);
+    const out = [];
+    for (const e of evs) {
+      const t = e.translated_event_type || "", x = pj(e.extra_data), lvl = e.object_type === "CAMPAIGN_GROUP" ? "campaign" : e.object_type === "CAMPAIGN" ? "adset" : e.object_type === "ADGROUP" ? "ad" : null;
+      if (!lvl) continue;
+      let kind = null, from = null, to = null;
+      if (/budget updated$/i.test(t)) { kind = "budget"; from = gbp(x.old_value, x.new_value); to = gbp(x.new_value, x.old_value); }
+      else if (/^(Campaign|Ad set) status updated$/i.test(t)) { if (/pending/i.test(`${x.old_value} ${x.new_value}`)) continue; kind = "status"; from = x.old_value; to = x.new_value; } // Meta's own "Pending process" flips aren't edits
+      else if (/^Ad status updated$/i.test(t)) { if (!STATUS_OK.has(x.old_value) || !STATUS_OK.has(x.new_value)) continue; kind = "creative"; from = x.old_value; to = x.new_value; }
+      // Targeting / bid set when an ad set is created (old value empty) is part of "created", not a change.
+      else if (/targeting updated$/i.test(t)) { if (Array.isArray(x.old_value) && !x.old_value.length) continue; kind = "targeting"; }
+      else if (/bid strategy updated$|performance goal updated$/i.test(t)) { if (x.old_value == null) continue; kind = "bid"; from = typeof x.old_value === "string" ? x.old_value : null; to = typeof x.new_value === "string" ? x.new_value : null; }
+      else if (/schedule updated$/i.test(t)) kind = "schedule";
+      else if (/name updated$/i.test(t)) { kind = "name"; from = x.old_value; to = x.new_value; }
+      else if (/^Campaign created$/i.test(t)) { kind = "created"; to = gbp(x.new_value); }
+      else if (/^Ad set created$/i.test(t)) kind = "created";
+      else if (/^Ad (created|updated)$/i.test(t)) kind = "creative";
+      else continue;
+      const pid = lvl === "ad" ? (x.campaign_id && typeof x.campaign_id === "object" ? x.campaign_id.new : x.campaign_id) : null;
+      out.push({ t: e.event_time, level: lvl, kind, what: t, name: e.object_name || "", from: from == null ? null : String(from), to: to == null ? null : String(to), who: e.actor_name || "", id: String(e.object_id), adsetId: pid ? String(pid) : null });
+    }
+    // (The ?ids= bulk lookup is gone in newer Graph versions, so map through the account's own lists.)
+    const adset = Object.fromEntries(sets.map((x) => [x.id, x.campaign_id])), adCamp = Object.fromEntries(ads.map((x) => [x.id, x.campaign_id]));
+    const names = Object.fromEntries(camps.map((x) => [x.id, x.name]));
+    for (const o of out) o.campaignId = o.level === "campaign" ? o.id : o.level === "adset" ? adset[o.id] || null : adCamp[o.id] || (o.adsetId && adset[o.adsetId]) || null;
+    const changes = out.filter((o) => o.campaignId).map(({ adsetId, ...o }) => ({ ...o, campaign: names[o.campaignId] || (o.level === "campaign" ? o.name : "") }));
+    changes.sort((a, b) => a.t.localeCompare(b.t));
+    const res = json({ generatedAt: new Date().toISOString(), since, changes, unmapped: out.length - changes.length });
+    const cached = new Response(res.clone().body, { headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
     if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, cached)); else await caches.default.put(cacheKey, cached);
     return res;
   } catch (e) { return json({ error: String(e.message || e) }, 502); }
