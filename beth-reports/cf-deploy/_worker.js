@@ -1112,6 +1112,7 @@ export default {
     if (url.pathname === "/api/days-off") return daysOff(request, env);
     if (url.pathname === "/api/hot-dismiss") return hotDismiss(request, url, env);
     if (url.pathname === "/api/new-leads") return newLeads(url, env);
+    if (url.pathname === "/api/enrichment") return enrichment(url, env);
     if (url.pathname === "/api/btl-calc") return btlCalcReport(url, env, ctx);
     if (url.pathname === "/api/chatgpt-ltd") return chatgptLtdReport(url, env, ctx);
     if (url.pathname === "/api/bf-pages") return bfPagesReport(url, env, ctx);
@@ -3995,6 +3996,49 @@ async function newLeads(url, env) {
       after = j.paging && j.paging.next && j.paging.next.after;
     } while (after && ++pages < 40);
     return json({ from, to, days, sources: Object.entries(sources).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n), truncated: !!after });
+  } catch (e) {
+    return json({ error: String(e).slice(0, 300) }, 502);
+  }
+}
+
+// /api/enrichment?from=YYYY-MM-DD&to=YYYY-MM-DD — Enrichment tracking (Adam, 13 Dec). Adam's hourly Claude task
+// ("Hubspot Enrichment") researches each new contact and writes one HubSpot note starting "Auto-enrichment <date>".
+// Per contact created in the range: enriched (note with findings), no_details ("Couldn't find any details"),
+// waiting (under 3h old, no note yet: the task looks back 3h) or missed (older, no note: it won't be picked up).
+// Contacts from before the task started (ENRICH_START) are left out. Read-only.
+const ENRICH_START = "2026-12-13T14:30:00Z";
+async function enrichment(url, env) {
+  try {
+    const API = "https://api.hubapi.com";
+    const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
+    const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) return json({ error: "from and to (YYYY-MM-DD) are required" }, 400);
+    const fromMs = Math.max(londonMidnightMs(from), Date.parse(ENRICH_START)), toMs = londonMidnightMs(to) + 864e5 - 1;
+    const contacts = []; let after, pages = 0;
+    if (fromMs <= toMs) do {
+      const j = await hsFetch(`${API}/crm/v3/objects/contacts/search`, { method: "POST", headers: H, body: JSON.stringify({
+        filterGroups: [{ filters: [{ propertyName: "createdate", operator: "BETWEEN", value: String(fromMs), highValue: String(toMs) }] }],
+        properties: ["firstname", "lastname", "email", "company", "createdate"],
+        sorts: [{ propertyName: "createdate", direction: "ASCENDING" }], limit: 200, ...(after ? { after } : {}) }) });
+      contacts.push(...(j.results || []));
+      after = j.paging && j.paging.next && j.paging.next.after;
+    } while (after && ++pages < 10);
+    const c2n = await batchAssociations(API, H, "contacts", "notes", contacts.map((c) => c.id));
+    const notes = await batchRead(API, H, "notes", [...new Set(Object.values(c2n).flat())], ["hs_note_body", "hs_createdate"]);
+    const text = (h) => String(h || "").replace(/<br\s*\/?>|<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/[ \t]+/g, " ").replace(/\n\s*/g, "\n").trim();
+    const now = Date.now(), rows = [];
+    for (const c of contacts) {
+      const p = c.properties || {}, created = Date.parse(p.createdate);
+      const auto = (c2n[c.id] || []).map((id) => notes[id]).filter((n) => n && /Auto-enrichment/i.test(n.hs_note_body || ""))
+        .sort((a, b) => Date.parse(a.hs_createdate) - Date.parse(b.hs_createdate));
+      const n = auto[0], body = n ? text(n.hs_note_body) : "";
+      const status = n ? (/couldn.t find any details/i.test(body) ? "no_details" : "enriched") : now - created < 3 * 3600e3 ? "waiting" : "missed";
+      const summary = body.replace(/^Auto-enrichment\s*\d{4}-\d{2}-\d{2}\s*:?\s*/i, "").replace(/\s+/g, " ").slice(0, 220);
+      rows.push({ contactId: c.id, name: [p.firstname, p.lastname].filter(Boolean).join(" ") || p.email || `Contact ${c.id}`,
+        company: p.company || "", createdAt: p.createdate, status, property: !!n && /Owns property:?\s*Yes/i.test(body),
+        notedAt: n ? n.hs_createdate : null, notes: auto.length, summary });
+    }
+    return json({ from, to, since: ENRICH_START, rows, truncated: !!after });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }

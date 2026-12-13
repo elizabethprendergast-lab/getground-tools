@@ -342,6 +342,13 @@
   .mtg-status.s-upcoming { color: var(--series-1); border-color: currentColor; }
   .mtg-status.s-happened { color: var(--good); border-color: currentColor; }
   .mtg-status.s-noshow, .mtg-status.s-cancelled { color: var(--critical); border-color: currentColor; }
+  .mtg-status.s-enriched { color: var(--camp-1); border-color: currentColor; } .mtg-status.s-nodetails { color: var(--camp-2); border-color: currentColor; }
+  .mtg-status.s-waiting { color: var(--camp-3); border-color: currentColor; } .mtg-status.s-missed { color: var(--critical); border-color: currentColor; }
+  .en-health { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); margin: 12px 0; }
+  .en-health.ok { background: color-mix(in srgb, var(--good) 8%, transparent); } .en-health.bad { background: color-mix(in srgb, var(--warning) 12%, transparent); }
+  .en-list { table-layout: fixed; min-width: 760px; } .en-list td { vertical-align: top; }
+  .en-list th:nth-child(1) { width: 7%; } .en-list th:nth-child(2) { width: 22%; } .en-list th:nth-child(3) { width: 17%; }
+  .en-list th:nth-child(4) { width: 9%; } .en-list th:nth-child(5) { width: 8%; } .en-sum { color: var(--text-secondary); font-size: 12px; }
   .mtg-result.t-positive { color: var(--good); font-weight: 600; }
   .mtg-result.t-negative { color: var(--critical); }
   .asset-h { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: var(--text-secondary); }
@@ -3525,6 +3532,81 @@ function outcomeReviewRender() {
   main.innerHTML = head + tiles + table + `</section><section class="card rep-card">` + detail + `</section>`;
   wireOr(main);
 }
+// ---- Enrichment tracking (Adam, 13 Dec): is Adam's hourly "Hubspot Enrichment" Claude task keeping up, and how many
+// new contacts it has enriched. Laid out like the acquisition meetings overview (same date pills, Day / Week / Month
+// bars and tiles). Data: /api/enrichment (contacts created in the range + their "Auto-enrichment" note).
+const isEnrichView = () => new URLSearchParams(location.search).get("view") === "enrichment";
+const EN_START = "2026-12-13";
+const EN_ORDER = ["enriched", "no_details", "waiting", "missed"];
+const EN_LABELS = { enriched: "Enriched", no_details: "No details found", waiting: "Waiting (< 3h)", missed: "Missed" };
+const EN_STAT = [
+  ["New contacts", () => true, ""],
+  ["Enriched", (r) => r.camp === "enriched", "done"],
+  ["No details found", (r) => r.camp === "no_details", "warn"],
+  ["Waiting", (r) => r.camp === "waiting", ""],
+  ["Missed", (r) => r.camp === "missed", "neg"],
+  ["Property leads", (r) => r.property, "done"],
+];
+const enData = {};
+function enListHtml(rows, portalId) {
+  const tm = (s) => new Date(s).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+  const mins = (r) => { const m = Math.round((Date.parse(r.notedAt) - Date.parse(r.createdAt)) / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`; };
+  return `<div class="mtg-table-wrap"><table class="mtg-table en-list"><thead><tr><th>Created</th><th>Contact</th><th>Status</th><th>Note after</th><th>Property</th><th>What the note says</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr>
+      <td class="nowrap">${esc(tm(r.createdAt))}</td>
+      <td><a href="https://app-eu1.hubspot.com/contacts/${portalId}/record/0-1/${r.contactId}" target="_blank" rel="noopener">${esc(r.name)}</a>${r.company ? `<div class="sub">${esc(r.company)}</div>` : ""}</td>
+      <td class="nowrap"><span class="mtg-status s-${r.camp.replace(/_/g, "")}">${esc(EN_LABELS[r.camp])}</span>${r.notes > 1 ? ` <span class="sub" title="More than one Auto-enrichment note">×${r.notes}</span>` : ""}</td>
+      <td class="nowrap">${r.notedAt ? esc(mins(r)) : "—"}</td>
+      <td class="nowrap">${r.property ? `<b class="pos">Yes</b>` : "—"}</td>
+      <td class="en-sum" title="${esc(r.summary || "")}">${esc((r.summary || "").length > 120 ? r.summary.slice(0, 117).trim() + "…" : r.summary || "")}</td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+function enrichRender() {
+  const main = document.getElementById("main"); if (!main) return;
+  const portalId = "25516403", t = ldnKey(Date.now());
+  let [from, to] = govRange();
+  const qFrom = !from || from < EN_START ? EN_START : from, qTo = !to || to > t ? t : to;
+  const u = `/api/enrichment?from=${qFrom}&to=${qTo < qFrom ? qFrom : qTo}`;
+  if (!(u in enData)) { enData[u] = undefined; fetch(u).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { enData[u] = d; if (isEnrichView()) enrichRender(); }); }
+  const d = enData[u];
+  const rangeTxt = govRangeTxt(from, to);
+  const head = `<div class="gov-head"><div><h2>Enrichment tracking</h2><p class="sub">${esc(rangeTxt)} · new HubSpot contacts and whether the hourly "Hubspot Enrichment" Claude task has written their Auto-enrichment note. Tracking starts 13 Dec. Click a day to list just that day.</p></div></div>`;
+  if (d === undefined) { main.innerHTML = `<section class="card">${head}${govControlsHtml()}<div class="empty-state">Loading contacts…</div></section>`; return; }
+  if (!d || d.error) { main.innerHTML = `<section class="card">${head}${govControlsHtml()}<p class="sub warn-t">Couldn't load: ${esc((d && d.error) || "network error")}</p></section>`; return; }
+  const rows = (d.rows || []).map((r) => ({ ...r, camp: r.status, key: ldnKey(r.createdAt) }));
+  // Health: anything missed in the last 2 days means the task isn't keeping up.
+  const missed2 = rows.filter((r) => r.camp === "missed" && r.key >= keyAdd(t, -1)).length;
+  const lastNote = rows.map((r) => r.notedAt).filter(Boolean).sort().pop();
+  const dupes = rows.filter((r) => r.notes > 1).length;
+  const health = missed2
+    ? `<div class="en-health bad"><span aria-hidden="true">⚠️</span><div><b>Needs attention: ${missed2} contact${missed2 > 1 ? "s" : ""} missed in the last 2 days</b><div class="sub">Over 3 hours old with no Auto-enrichment note. The task only looks back 3 hours, so it won't pick these up. Check its recent runs at claude.ai/code.</div></div></div>`
+    : `<div class="en-health ok"><span aria-hidden="true">✅</span><div><b>${rows.length ? "Running: every new contact is enriched or waiting" : "No new contacts in this period"}</b><div class="sub">${lastNote ? `Last Auto-enrichment note ${esc(new Date(lastNote).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}.` : ""}${dupes ? ` ${dupes} contact${dupes > 1 ? "s have" : " has"} more than one Auto-enrichment note.` : ""}</div></div></div>`;
+  const tiles = `<div class="stat-row gov-tiles">${EN_STAT.map(([l, f, c]) => `<div class="stat-tile ${c}"><div class="label">${l}</div><div class="value">${rows.filter(f).length}</div></div>`).join("")}</div>`;
+  const legend = `<div class="gov-legend">${EN_ORDER.map((k, i) => { const n = rows.filter((r) => r.camp === k).length; return `<span class="${n ? "" : "off"}"><span class="gov-dot c${i + 1}"></span>${esc(EN_LABELS[k])} <b>${n}</b></span>`; }).join("")}</div>`;
+  const top = `<section class="card">${head}${govControlsHtml()}${health}
+    ${rows.length ? tiles + govChartHtml(rows, EN_ORDER, EN_LABELS, from || qFrom, to || qTo, "contact") + legend : `<div class="empty-state">No new contacts in this period.</div>`}
+    ${d.truncated ? `<p class="sub warn-t">Showing the first 2,000 contacts only: pick a shorter range.</p>` : ""}</section>`;
+  if (!rows.length) { main.innerHTML = top; return; }
+  let detail;
+  if (gov.view === "weeks" || gov.view === "months") {
+    const mo = gov.view === "months", cur = govPer(t), unit = mo ? "month" : "week";
+    const pers = [...new Set(rows.map((r) => govPer(r.key)))].sort().reverse();
+    detail = `<section class="card"><h2>${mo ? "Month by month" : "Week by week"}</h2><p class="sub">Newest ${unit} first. Open a ${unit} to see each contact.</p>${pers.map((w) => {
+      const wr = rows.filter((r) => govPer(r.key) === w);
+      const cnt = EN_ORDER.map((k) => `${EN_LABELS[k]} ${wr.filter((r) => r.camp === k).length}`).join(" · ");
+      return `<div class="gov-week"><h3>${govPerName(w)}${w === cur ? ` <span class="gov-tag">This ${unit}</span>` : ""}<span class="ph-note">${wr.length} contact${wr.length === 1 ? "" : "s"} · ${cnt}</span></h3>
+        <details><summary>Show the ${wr.length} contact${wr.length === 1 ? "" : "s"}</summary>${enListHtml(wr.slice().reverse(), portalId)}</details></div>`;
+    }).join("")}</section>`;
+  } else {
+    const list = gov.day ? rows.filter((r) => r.key === gov.day) : rows;
+    const days = [...new Set(list.map((r) => r.key))].sort().reverse();
+    detail = `<section class="card"><div class="gov-head"><div><h2>Contacts</h2><p class="sub">${gov.day ? `Just ${esc(keyFmt(gov.day, { weekday: "long", day: "numeric", month: "short" }))}` : esc(rangeTxt)} · ${list.length} new contact${list.length === 1 ? "" : "s"}, newest first. Click a name to open them in HubSpot.</p></div>
+      ${gov.day ? `<button class="gov-pill" data-gov-day="">Show all days</button>` : ""}</div>
+      ${days.length ? days.map((k) => { const dr = list.filter((r) => r.key === k).reverse(); return `<div class="gov-day"><h3>${esc(keyFmt(k, { weekday: "long", day: "numeric", month: "short" }))}${k === t ? ` <span class="gov-tag">Today</span>` : ""}<span class="ph-note">${dr.length} contact${dr.length === 1 ? "" : "s"}</span></h3>${enListHtml(dr, portalId)}</div>`; }).join("") : `<div class="empty-state">No contacts on this day.</div>`}
+    </section>`;
+  }
+  main.innerHTML = top + detail;
+}
 function wireOr(main) {
   main.querySelectorAll("[data-or-preset]").forEach((b) => b.addEventListener("click", () => { orSel.preset = b.dataset.orPreset; outcomeReviewRender(); }));
   main.querySelectorAll("[data-or-person]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); orSel.person = b.dataset.orPerson; outcomeReviewRender(); }));
@@ -3577,6 +3659,7 @@ function revenueRender() {
 }
 function pipelineRender() {
   if (isOutcomeView()) { outcomeReviewRender(); return; }
+  if (isEnrichView()) { enrichRender(); return; }
   const main = document.getElementById("main");
   if (!main) return;
   // Plans, MRR & keys moved to the Revenue tab (Adam, 12 Dec).
@@ -3914,18 +3997,18 @@ function repMeetingsHtml(stats, rep) {
 // One listener for the overview's controls (the page is re-rendered on each change).
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-gov-preset],[data-gov-view],[data-gov-day],[data-gov-week],[data-gov-month]");
-  if (!b || !(currentAcqGroup() || repMtgRep())) return;
+  if (!b || !(currentAcqGroup() || repMtgRep() || isEnrichView())) return;
   if (b.dataset.govPreset) { gov.preset = b.dataset.govPreset; gov.day = null; }
   else if (b.dataset.govView) gov.view = b.dataset.govView;
   else if (b.dataset.govMonth) { gov.preset = "custom"; gov.from = b.dataset.govMonth; gov.to = keyMEnd(b.dataset.govMonth); gov.day = null; }
   else if (b.dataset.govWeek) { gov.preset = "custom"; gov.from = b.dataset.govWeek; gov.to = keyAdd(b.dataset.govWeek, 6); gov.day = null; }
   else gov.day = b.dataset.govDay && gov.day !== b.dataset.govDay ? b.dataset.govDay : null;
-  if (repMtgRep()) repMtgsRender(repMtgRep()); else render();
+  if (isEnrichView()) enrichRender(); else if (repMtgRep()) repMtgsRender(repMtgRep()); else render();
 });
 document.addEventListener("change", (e) => {
-  if (!(currentAcqGroup() || repMtgRep()) || !e.target.matches("[data-gov-from],[data-gov-to]")) return;
+  if (!(currentAcqGroup() || repMtgRep() || isEnrichView()) || !e.target.matches("[data-gov-from],[data-gov-to]")) return;
   if (e.target.matches("[data-gov-from]")) gov.from = e.target.value; else gov.to = e.target.value;
-  gov.day = null; if (repMtgRep()) repMtgsRender(repMtgRep()); else render();
+  gov.day = null; if (isEnrichView()) enrichRender(); else if (repMtgRep()) repMtgsRender(repMtgRep()); else render();
 });
 
 function sectionPageHtml(stats, secKey) {
@@ -4791,8 +4874,8 @@ function renderNav(stats, activeKey) {
     const active = curRep ? curRep.group : "ALL";
     const ini = (r) => esc((r.name || r.label).split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase());
     const chip = (r) => `<a href="/?rep=${r.key}" class="so-chip${r.key === cur ? " on" : ""}" title="${esc(r.name || r.label)}"><span class="av">${ini(r)}</span>${esc(r.label)}</a>`;
-    const views = [["/?section=reps", "IC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "ic"], ["/?section=reps&pipe=pc", "PC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "pc"],
-      ["/?section=reps&pipe=mc", "MC pipeline", isPipelineView() && !isOutcomeView() && pipeTeam() === "mc"], ["/?section=reps&view=outcomes", "Meeting outcome review", isOutcomeView()]];
+    const views = [["/?section=reps", "IC pipeline", isPipelineView() && !isOutcomeView() && !isEnrichView() && pipeTeam() === "ic"], ["/?section=reps&pipe=pc", "PC pipeline", isPipelineView() && !isOutcomeView() && !isEnrichView() && pipeTeam() === "pc"],
+      ["/?section=reps&pipe=mc", "MC pipeline", isPipelineView() && !isOutcomeView() && !isEnrichView() && pipeTeam() === "mc"], ["/?section=reps&view=outcomes", "Meeting outcome review", isOutcomeView()], ["/?section=reps&view=enrichment", "Enrichment tracking", isEnrichView()]];
     const GN = { ALL: "Overviews", SDR: "SDR", IC: "IC", PC: "PC", MC: "MC" }, GT = { ALL: "Team-wide pages", SDR: "SDRs", IC: "Investment Consultants", PC: "Property Consultants", MC: "Mortgage Consultants" };
     const groups = ["ALL", ...REP_GROUPS];
     const panel = (g) => g === "ALL" ? views.map(([h, l, on]) => `<a href="${h}" class="so-chip so-view${on ? " on" : ""}">${l}</a>`).join("") : REPS.filter((r) => r.group === g).map(chip).join("");
