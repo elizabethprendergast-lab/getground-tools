@@ -448,7 +448,7 @@
   details.closed-list summary { color: var(--text-secondary); }
 
   /* Section identity (18 Nov): Campaigns = teal overview, Call tasks = purple task detail. */
-  body[data-sec="campaigns"], body[data-sec="revenue"], body[data-sec="creatives"], body[data-sec="ads"], body[data-sec="spend"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
+  body[data-sec="campaigns"], body[data-sec="revenue"], body[data-sec="files"], body[data-sec="creatives"], body[data-sec="ads"], body[data-sec="spend"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   body[data-sec="calls"], body[data-sec="reps"] { --sec: var(--purple); --sec-ink: var(--purple); --sec-soft: var(--purple-soft); }
   body[data-sec="home"] { --sec: var(--teal); --sec-ink: var(--teal-ink); --sec-soft: var(--accent-soft); }
   .tabs a.on { color: var(--sec-ink); border-bottom-color: var(--sec); }
@@ -612,6 +612,37 @@
   .ef-kind { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: var(--k); background: color-mix(in srgb, var(--k) 13%, transparent); }
   .pos-t { color: var(--good); }
   @media (max-width: 720px) { .ef-mts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .fl-hero-t { display: flex; gap: 14px; align-items: flex-start; } .fl-hero-t h2 { margin: 0 0 4px; } .fl-hero-t .sub { margin: 0; max-width: 80ch; }
+  .fl-ico { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--sec-ink); background: var(--sec-soft); }
+  .fl-search { margin-top: 14px; width: 100%; max-width: 360px; font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+  .fl-gh { margin-top: 6px; } .fl-gh:not(:first-child) { margin-top: 22px; }
+  .fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .fl-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: inherit; text-decoration: none; transition: border-color .12s, box-shadow .12s, transform .12s; }
+  .fl-card:hover { border-color: var(--sec); box-shadow: 0 6px 18px rgba(0,0,0,.06); transform: translateY(-1px); }
+  .fl-card-h { display: flex; gap: 10px; align-items: flex-start; } .fl-doc { flex: none; color: var(--sec-ink); margin-top: 1px; }
+  .fl-tt { display: flex; flex-direction: column; min-width: 0; } .fl-tt b { font-size: 15px; } .fl-tt span { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fl-head { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .fl-kpis { display: flex; flex-wrap: wrap; gap: 6px; } .fl-kpis span { font-size: 12.5px; font-weight: 700; padding: 3px 9px; border-radius: 8px; background: var(--sec-soft); color: var(--text-primary); } .fl-kpis i { font-style: normal; font-weight: 500; color: var(--text-muted); margin-right: 5px; }
+  .fl-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--gridline); padding-top: 8px; margin-top: auto; }
+  .fl-back { font-size: 13px; font-weight: 600; color: var(--sec-ink); text-decoration: none; } .fl-back:hover { text-decoration: underline; }
+  .fl-rh-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .fl-ver { font-size: 12.5px; color: var(--text-muted); display: inline-flex; gap: 6px; align-items: center; } .fl-ver select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+  .fl-lede { margin: 14px 0 0; font-size: 16px; line-height: 1.5; padding: 12px 16px; border-left: 3px solid var(--sec); background: var(--sec-soft); border-radius: 0 10px 10px 0; }
+  .fl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 4px 0 16px; }
+  .fl-stat { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; } .fl-stat.hi { border-color: var(--sec); background: var(--sec-soft); }
+  .fl-sl { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); } .fl-sv { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; } .fl-sn { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+  .fl-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px 28px; }
+  .fl-block { min-width: 0; margin-bottom: 6px; } .fl-bt { font-size: 14px; margin: 0 0 2px; } .fl-bs { font-size: 12px; color: var(--text-muted); margin: 0 0 8px; }
+  .fl-bars { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+  .fl-bar { display: grid; grid-template-columns: minmax(90px, 42%) 1fr 64px; gap: 8px; align-items: center; font-size: 12.5px; cursor: default; }
+  .fl-bl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+  .fl-bt2 { height: 14px; border-radius: 4px; background: var(--gridline); overflow: hidden; } .fl-bt2 i { display: block; height: 100%; border-radius: 4px; background: var(--sec); }
+  .fl-bar:hover .fl-bt2 i { filter: brightness(1.1); }
+  .fl-bn { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; } .fl-bn small { font-weight: 500; color: var(--text-muted); margin-left: 5px; font-size: 11px; }
+  .fl-svg { margin-top: 4px; } .ao-svg rect.fl-col { fill: var(--sec); opacity: .85; } .fl-cv { font-size: 11px; font-weight: 700; fill: var(--text-primary); pointer-events: none; } .fl-cx { font-size: 10.5px; fill: var(--text-muted); }
+  .fl-curve { fill: none; stroke: var(--sec); stroke-width: 2.5; } .fl-mk { stroke: var(--text-muted); stroke-dasharray: 3 3; } .fl-mkd { fill: var(--surface-1); stroke: var(--text-primary); stroke-width: 2; } .fl-mkt { font-size: 11.5px; font-weight: 700; fill: var(--text-primary); }
+  .fl-notes summary { cursor: pointer; font-weight: 600; } .fl-notes ul { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.55; } .fl-notes li { margin-bottom: 4px; }
+  @media (max-width: 720px) { .fl-bar { grid-template-columns: minmax(80px, 40%) 1fr 56px; } }
   .mrt-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mrt-svg { width: 100%; height: 300px; display: block; margin-top: 6px; }
   .mrt-grid { stroke: var(--gridline); stroke-width: 1; }
@@ -1848,6 +1879,7 @@ function landingHtml(stats) {
     if (sec.key === "spend") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=spend"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Meta spend, daily / weekly / monthly</span><span class="left">open →</span></a></section>`;
     if (sec.key === "liquidity") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads&tab=liquidity"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${LQ_TEAMS.map(([k, l]) => `<a class="home-row" href="/?section=ads&tab=liquidity&team=${k}"><span class="nm">${l}: demand vs capacity</span><span class="left">open →</span></a>`).join("")}</section>`;
     if (sec.key === "ads") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=ads"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=ads"><span class="nm">Overview: spend → leads → booked → deals → closed, ROAS</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=meetings"><span class="nm">Meetings booked: by day, Platform / Property, rep / self-booked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=liquidity"><span class="nm">Liquidity: SDR leads vs capacity, IC / PC meetings booked vs available, by day</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=creatives"><span class="nm">Creatives: every Meta ad, spend, leads, CPL</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=spend"><span class="nm">Marketing Spend: daily, weekly, monthly</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=efficiency"><span class="nm">Efficiency: each campaign's cost per lead / meeting over time, with Meta changes marked</span><span class="left">open →</span></a><a class="home-row" href="/?section=ads&tab=trends"><span class="nm">Cost trends: every campaign's cost per lead / meeting / deal on one chart each</span><span class="left">open →</span></a></section>`;
+    if (sec.key === "files") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=files"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=files"><span class="nm">Saved form analyses: pricing, budgets, what people told us</span><span class="left">open →</span></a></section>`;
     if (sec.key === "revenue") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=revenue"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=revenue"><span class="nm">Plans, MRR &amp; keys: this month vs last, by rep</span><span class="left">open →</span></a></section>`;
     if (sec.key === "creatives") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="/?section=creatives"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a><a class="home-row" href="/?section=creatives"><span class="nm">Meta ads — creative, spend, leads, CPL</span><span class="left">open →</span></a></section>`;
     if (sec.key === "reps") return `<section class="home-panel" style="--c:${SECTION_COLOR[sec.key]}"><a class="home-panel-head" href="${REPS_LINKS[0].href}"><span class="dot"></span>${sec.label}<span class="go">Open →</span></a>${REPS_LINKS.map((l) => `<a class="home-row" href="${l.href}"><span class="nm">${esc(l.label)}</span><span class="left">rep page →</span></a>`).join("")}</section>`;
@@ -1866,6 +1898,7 @@ function landingHtml(stats) {
     if (sec.key === "spend") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=spend"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">spend by day, week, month</div></a>`;
     if (sec.key === "liquidity") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads&tab=liquidity"><div class="k">${sec.label}</div><div class="v">IC · PC</div><div class="s">demand vs capacity</div></a>`;
     if (sec.key === "ads") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=ads"><div class="k">${sec.label}</div><div class="v">ROAS</div><div class="s">spend to closed</div></a>`;
+    if (sec.key === "files") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=files"><div class="k">${sec.label}</div><div class="v">Saved</div><div class="s">form analyses</div></a>`;
     if (sec.key === "revenue") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=revenue"><div class="k">${sec.label}</div><div class="v">MRR</div><div class="s">plans, MRR &amp; keys</div></a>`;
     if (sec.key === "creatives") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="/?section=creatives"><div class="k">${sec.label}</div><div class="v">Meta</div><div class="s">ads, leads &amp; CPL</div></a>`;
     if (sec.key === "reps") return `<a class="hero-tile" style="--c:${SECTION_COLOR[sec.key]}" href="${REPS_LINKS[0].href}"><div class="k">${sec.label}</div><div class="v">${REPS_LINKS.length}</div><div class="s">rep pages</div></a>`;
@@ -3547,7 +3580,7 @@ document.addEventListener("click", (e) => { if (!isAdsOv() || !ao.ddOpen || e.ta
 // One floating tooltip for every [data-tip] on the Ads Overview (follows the mouse).
 document.addEventListener("mousemove", (e) => {
   let tip = document.getElementById("ao-tip");
-  const t = (isAdsOv() || isSpendTab() || isEffTab() || isCtTab() || isMbTab() || lqTeam() || isRevenueView()) && e.target.closest && e.target.closest("[data-tip]");
+  const t = (isAdsOv() || isSpendTab() || isEffTab() || isCtTab() || isMbTab() || lqTeam() || isRevenueView() || isFilesView()) && e.target.closest && e.target.closest("[data-tip]");
   if (!t) { if (tip) tip.style.display = "none"; document.querySelectorAll(".ao-hit.on").forEach((r) => r.classList.remove("on")); return; }
   if (!tip) { tip = document.createElement("div"); tip.id = "ao-tip"; document.body.appendChild(tip); }
   tip.innerHTML = esc(t.getAttribute("data-tip")).split("\n").map((l, i) => i ? `<div>${l}</div>` : `<b>${l}</b>`).join("");
@@ -4082,6 +4115,80 @@ function mrrTrackHtml() {
       <circle cx="${x(last)}" cy="${y(now)}" r="4.5" class="mrt-dot"/>${hits}</svg>
     <p class="ao-note">Snapshot of the Count report taken ${fmtD(T.asOf ? Math.round((new Date(T.asOf + "T12:00:00Z") - day(0)) / 864e5) : last)} (Count can't be embedded and its MRR comes from files uploaded to Count, not HubSpot) — ask Claude to refresh it. Count's own definitions may differ slightly for "% of target pace".</p></section>`;
 }
+// ---- Files (Adam, 13 Dec): a library of saved analyses — one per lead form, like the CALC-form pricing artifact —
+// kept for looking back at rather than every day. Reports are dated snapshots (aggregates only) written into KV by
+// scripts/build-form-files.mjs; /api/files lists them, /api/files/<id> returns one.
+const isFilesView = () => { const q = new URLSearchParams(location.search); return q.get("section") === "files" && !q.get("campaign") && !q.get("rep"); };
+let filesIndex, filesQ = ""; const filesCache = {};
+const fileHref = (id) => `/?section=files&file=${encodeURIComponent(id)}`;
+const fDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "–";
+const fDay = (k) => k ? keyFmt(k, { day: "numeric", month: "short" }) : "–";
+function filesRender() {
+  const main = document.getElementById("main"); if (!main) return;
+  if (filesIndex === undefined) { filesIndex = null; fetch("/api/files").then((r) => r.json()).catch(() => []).then((d) => { filesIndex = Array.isArray(d) ? d : []; if (isFilesView()) filesRender(); }); }
+  const id = new URLSearchParams(location.search).get("file");
+  main.innerHTML = id ? fileReportHtml(id) : filesLibraryHtml();
+}
+function filesLibraryHtml() {
+  const head = `<section class="card fl-hero"><div class="fl-hero-t"><span class="fl-ico">${FILE_SVG}</span><div><h2>Files</h2><p class="sub">Saved analyses to come back to — one for each lead form: what people told us when they filled it in, worked out into prices, budgets and breakdowns. Each is a dated snapshot, so older versions stay here to compare.</p></div></div>
+    <input class="fl-search" type="search" placeholder="Search files…" value="${esc(filesQ)}" data-fl-search></section>`;
+  if (filesIndex == null) return `<div class="ao-page">${head}<section class="card"><p class="sub">Loading files…</p></section></div>`;
+  if (!filesIndex.length) return `<div class="ao-page">${head}<section class="card"><p class="sub">No files saved yet.</p></section></div>`;
+  const byKey = new Map(); for (const f of filesIndex) { if (!byKey.has(f.key)) byKey.set(f.key, []); byKey.get(f.key).push(f); } // index is newest first
+  const q = filesQ.trim().toLowerCase();
+  const latest = [...byKey.values()].map((v) => ({ f: v[0], older: v.slice(1) })).filter(({ f }) => !q || `${f.title} ${f.form} ${f.headline}`.toLowerCase().includes(q)).sort((a, b) => b.f.n - a.f.n);
+  const card = ({ f, older }) => `<a class="fl-card" href="${fileHref(f.id)}"><div class="fl-card-h"><span class="fl-doc">${FILE_SVG}</span><div class="fl-tt"><b>${esc(f.title)}</b><span>${esc(f.form)}</span></div></div>
+      <p class="fl-head">${esc(f.headline)}</p>
+      ${(f.kpis || []).length ? `<div class="fl-kpis">${f.kpis.map((k) => `<span><i>${esc(k.label)}</i>${esc(k.value)}</span>`).join("")}</div>` : ""}
+      <div class="fl-foot"><span>${f.n.toLocaleString()} people${f.firstAt ? ` · ${fDay(f.firstAt)} – ${fDay(f.lastAt)}` : ""}</span><span>Saved ${fDate(f.createdAt)}${older.length ? ` · ${older.length} older` : ""}</span></div></a>`;
+  const grp = (g, label) => { const xs = latest.filter((x) => x.f.grp === g); return xs.length ? `<h3 class="ao-h fl-gh">${label} <span class="sub">${xs.length}</span></h3><div class="fl-grid">${xs.map(card).join("")}</div>` : ""; };
+  const lastSaved = filesIndex[0] && filesIndex[0].createdAt;
+  return `<div class="ao-page">${head}<section class="card">${grp("All", "Overview")}${grp("Platform", "Platform forms")}${grp("Property", "Property forms")}${latest.length ? "" : `<p class="sub">No files match “${esc(filesQ)}”.</p>`}
+    <p class="ao-note">Last saved ${fDate(lastSaved)}. Files are refreshed when someone runs the form analysis again; each run adds a new dated version. Counts only — no names, emails, phone numbers or full postcodes are kept.</p></section></div>`;
+}
+const FILE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 2.5h8l4.5 4.5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 2.5V7h4.5M8 12h8M8 15.5h8M8 19h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+function fileReportHtml(id) {
+  if (!(id in filesCache)) { filesCache[id] = undefined; fetch(`/api/files/${encodeURIComponent(id)}`).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((d) => { filesCache[id] = d; if (isFilesView()) filesRender(); }); }
+  const r = filesCache[id], back = `<a class="fl-back" href="/?section=files">← All files</a>`;
+  if (r === undefined) return `<div class="ao-page">${back}<section class="card"><p class="sub">Loading…</p></section></div>`;
+  if (!r || r.error) return `<div class="ao-page">${back}<section class="card"><p class="sub warn-t">Couldn't open this file: ${esc((r && r.error) || "network error")}</p></section></div>`;
+  const versions = (filesIndex || []).filter((f) => f.key === r.key);
+  const ver = versions.length > 1 ? `<label class="fl-ver">Version <select data-fl-ver>${versions.map((v) => `<option value="${esc(v.id)}"${v.id === r.id ? " selected" : ""}>${esc(fDate(v.createdAt))} · ${v.n.toLocaleString()} people</option>`).join("")}</select></label>` : "";
+  const head = `<section class="card fl-rh"><div class="fl-rh-top">${back}${ver}</div>
+    <div class="fl-hero-t"><span class="fl-ico">${FILE_SVG}</span><div><h2>${esc(r.title)}</h2><p class="sub">${esc(r.form)} · ${r.n.toLocaleString()} people${r.firstAt ? ` · submissions ${fDay(r.firstAt)} – ${fDay(r.lastAt)}` : ""} · saved ${fDate(r.createdAt)}</p></div></div>
+    <p class="fl-lede">${esc(r.headline)}</p></section>`;
+  let bi = 0;
+  const secs = (r.sections || []).map((s) => { const blocks = (s.blocks || []).map((b) => fileBlockHtml(b, bi++)); const wide = blocks.filter((x) => x.wide).map((x) => x.html).join(""), small = blocks.filter((x) => !x.wide).map((x) => x.html).join("");
+    return `<section class="card"><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}${wide}${small ? `<div class="fl-blocks">${small}</div>` : ""}</section>`; }).join("");
+  const notes = (r.notes || []).length ? `<section class="card"><details class="fl-notes"><summary>How this was worked out, and caveats</summary><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details></section>` : "";
+  return `<div class="ao-page">${head}${secs}${notes}</div>`;
+}
+function fileBlockHtml(b, i) {
+  const title = b.title ? `<h3 class="fl-bt">${esc(b.title)}</h3>${b.sub ? `<p class="fl-bs">${esc(b.sub)}</p>` : ""}` : "";
+  if (b.type === "stats") return { wide: true, html: `<div class="fl-stats">${b.items.map((x) => `<div class="fl-stat${x.hi ? " hi" : ""}"><span class="fl-sl">${esc(x.label)}</span><span class="fl-sv">${esc(x.value)}</span><span class="fl-sn">${esc(x.note || "")}</span></div>`).join("")}</div>` };
+  if (b.type === "bars" && b.rows.length < 2) return { wide: false, html: "" }; // one answer (e.g. 100% UK based) says nothing
+  if (b.type === "bars") { const mx = Math.max(1, ...b.rows.map((r) => r[1]));
+    return { wide: false, html: `<div class="fl-block">${title}<div class="fl-bars">${b.rows.map(([l, n], j) => `<div class="fl-bar" data-tip="${esc(`${l}\n${n.toLocaleString()} ${b.unit || "people"} · ${Math.round(n / b.total * 100)}%`)}"><span class="fl-bl">${esc(String(l))}</span><span class="fl-bt2"><i style="width:${(n / mx * 100).toFixed(1)}%"></i></span><span class="fl-bn">${Math.round(n / b.total * 100)}%<small>${n.toLocaleString()}</small></span></div>`).join("")}</div></div>` }; }
+  if (b.type === "hist" || b.type === "weekly") {
+    const rows = b.type === "hist" ? b.bins : b.rows.map(([k, n]) => [keyFmt(k, { day: "numeric", month: "short" }), n]);
+    const wideW = b.type === "weekly";
+    const W = wideW ? 1000 : 520, H = wideW ? 220 : 190, L = 34, R = 8, T = 18, B = 34, mx = Math.max(1, ...rows.map((r) => r[1])), bw = (W - L - R) / Math.max(1, rows.length), y = (v) => T + (1 - v / mx) * (H - T - B);
+    const every = Math.ceil(rows.length / 10);
+    const cols = rows.map(([l, n], j) => { const x = L + j * bw + 2, w = Math.max(2, bw - 4); return `<rect x="${x}" y="${y(n)}" width="${w}" height="${y(0) - y(n)}" rx="${Math.min(4, w / 2)}" class="fl-col"/>${n && rows.length <= 14 ? `<text x="${x + w / 2}" y="${y(n) - 5}" text-anchor="middle" class="fl-cv">${n}</text>` : ""}${j % every ? "" : `<text x="${x + w / 2}" y="${H - B + 15}" text-anchor="middle" class="fl-cx">${esc(String(l))}</text>`}<rect class="ao-hit" x="${L + j * bw}" y="${T}" width="${bw}" height="${H - T - B}" data-tip="${esc(`${l}\n${n.toLocaleString()} ${b.unit || (b.type === "weekly" ? "submissions" : "people")}`)}"/>`; }).join("");
+    const med = b.type === "hist" && b.median != null ? `<p class="fl-bs">Median <b>${esc(b.fmt === "gbp" ? money0(b.median) : String(Math.round(b.median)))}</b>${b.mean != null ? ` · mean ${esc(money0(b.mean))}` : ""} · ${b.n.toLocaleString()} ${b.unit || "people"}</p>` : "";
+    return { wide: b.type === "weekly", html: `<div class="fl-block">${title}${med}<svg class="ao-svg fl-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(b.title || "")}"><line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" class="mrt-grid"/>${cols}</svg></div>` }; }
+  if (b.type === "curve") {
+    const W = 900, H = 250, L = 44, R = 16, T = 14, B = 30, xs = b.rows.map((r) => r[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), x = (v) => L + (v - x0) / (x1 - x0 || 1) * (W - L - R), y = (v) => T + (1 - v / 100) * (H - T - B);
+    const g = [0, 25, 50, 75, 100].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="mrt-grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="mrt-ax">${v}%</text>`).join("") + xs.filter((v, j) => j % Math.ceil(xs.length / 10) === 0).map((v) => `<text x="${x(v)}" y="${H - 8}" text-anchor="middle" class="mrt-ax">£${v}</text>`).join("");
+    const d = b.rows.map(([p, s], j) => `${j ? "L" : "M"}${x(p).toFixed(1)},${y(s).toFixed(1)}`).join("");
+    const marks = (b.marks || []).filter(([p]) => p >= x0 && p <= x1).map(([p, t]) => `<line x1="${x(p)}" x2="${x(p)}" y1="${y(t)}" y2="${y(0)}" class="fl-mk"/><circle cx="${x(p)}" cy="${y(t)}" r="5" class="fl-mkd"/><text x="${x(p) + 7}" y="${y(t) - 7}" class="fl-mkt">£${p} → ${t}%</text>`).join("");
+    const hits = b.rows.map(([p, s], j) => `<rect class="ao-hit" x="${x(p) - (W - L - R) / b.rows.length / 2}" y="${T}" width="${(W - L - R) / b.rows.length}" height="${H - T - B}" data-tip="${esc(`At £${p} a property a month\nCheaper than ${s}% of landlords' agents`)}"/>`).join("");
+    return { wide: true, html: `<div class="fl-block">${title}<svg class="ao-svg fl-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(b.title)}">${g}<path d="${d}" class="fl-curve"/>${marks}${hits}</svg></div>` }; }
+  if (b.type === "table") return { wide: true, html: `<div class="fl-block">${title}<div class="mtg-table-wrap"><table class="mtg-table gov-table fl-table"><thead><tr>${b.cols.map((c, j) => `<th${j ? ' class="num"' : ""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c, j) => `<td${j && j < r.length - (b.cols[r.length - 1] === "Headline" ? 1 : 0) ? ' class="num"' : ""}>${j === 0 && b.cols[2] === "Headline" ? esc(c) : esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>` };
+  return { wide: false, html: "" };
+}
+document.addEventListener("input", (e) => { if (!isFilesView() || !e.target.matches("[data-fl-search]")) return; filesQ = e.target.value; const pos = e.target.selectionStart; filesRender(); const s = document.querySelector("[data-fl-search]"); if (s) { s.focus(); s.setSelectionRange(pos, pos); } });
+document.addEventListener("change", (e) => { if (!isFilesView() || !e.target.matches("[data-fl-ver]")) return; history.pushState(null, "", fileHref(e.target.value)); filesRender(); });
 function revenueRender() {
   const main = document.getElementById("main");
   if (!main) return;
@@ -4781,6 +4888,7 @@ const SECTIONS = [
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
   // Ads Overview (4 Dec): Overview, Creatives and Marketing Spend are sub-tabs (ADS_TABS), not top tabs.
   { key: "ads", label: "Ads Overview", desc: "Ads: Platform / Property funnel and ROAS, the Meta creatives, and marketing spend by day, week or month." },
+  { key: "files", label: "Files", desc: "Saved analyses of every lead form — prices, budgets and breakdowns of what people told us — kept as dated snapshots to look back on." },
 ];
 // Call tasks - Acquisition (23 Nov): just these queues, shown the same way as Call tasks.
 const ACQ_GROUPS = [
@@ -4808,7 +4916,7 @@ const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   // complete-post-purchase archived 8 Dec (status "archived" in tools/tools.json); re-add here to bring it back.
 ];
-const SECTION_COLOR = { liquidity: "var(--purple)", ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", revenue: "var(--teal)", reports: "var(--teal-ink)" };
+const SECTION_COLOR = { liquidity: "var(--purple)", ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", revenue: "var(--teal)", files: "var(--text-secondary)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
 // Groups inside a section: sub-tabs and section-page cards are laid out in this order, under
 // these labels. Keys not listed land in "Other".
@@ -5281,7 +5389,7 @@ function renderNav(stats, activeKey) {
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
   const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "revenue" || x.key === "creatives" || x.key === "ads" || x.key === "spend" || x.key === "liquidity" ? null : liveIn(x.key).length;
+    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "revenue" || x.key === "files" || x.key === "creatives" || x.key === "ads" || x.key === "spend" || x.key === "liquidity" ? null : liveIn(x.key).length;
     return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
   })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
   let sub = "";
@@ -5748,6 +5856,7 @@ function render() {
 
   if (isPipelineView()) { delete main.dataset.rep; pipelineRender(); return; }
   if (isRevenueView()) { delete main.dataset.rep; revenueRender(); return; }
+  if (isFilesView()) { delete main.dataset.rep; filesRender(); return; }
   const repSel = REPS.find((r) => r.key === currentRepKey());
   if (repSel) {
     // Redraw the shell whenever the rep changes (it used to keep the previous rep's page until data came back).
@@ -5878,6 +5987,15 @@ async function load({ force = false } = {}) {
   // Rep tabs (e.g. Billy) don't need the main /api/stats load at all: paint the page straight
   // away and fetch only that rep's endpoints. Counts on the other tabs come from this tab's last
   // saved load if there is one, otherwise they're left off until you visit those tabs.
+  if (isFilesView()) {
+    if (force) filesIndex = undefined;
+    let st = cache.stats;
+    if (!st) { try { const saved = JSON.parse(sessionStorage.getItem(lastLoadKey()) || "null"); if (saved && saved.stats) { cache = saved; st = saved.stats; } } catch (_) {} }
+    renderNav(st ? withMergedProjects(sliceStats(st)) : { projects: [], noStats: true }, null);
+    delete document.getElementById("main").dataset.rep;
+    filesRender();
+    return;
+  }
   if (isRevenueView()) {
     if (force) { plansData = undefined; keysData = undefined; }
     let st = cache.stats;
@@ -5958,7 +6076,7 @@ document.addEventListener("click", (e) => {
 });
 // The Billy tab can be opened without the main stats load; leaving it for a tab that needs them
 // triggers that load instead of rendering an empty page.
-const navRender = () => (isPipelineView() || isRevenueView() ? load() : cache.stats || REPS.some((r) => r.key === currentRepKey()) ? (REPS.some((r) => r.key === currentRepKey()) ? load() : render()) : load());
+const navRender = () => (isPipelineView() || isRevenueView() || isFilesView() ? load() : cache.stats || REPS.some((r) => r.key === currentRepKey()) ? (REPS.some((r) => r.key === currentRepKey()) ? load() : render()) : load());
 window.addEventListener("popstate", navRender);
 // Restored from the back/forward cache mid-load: finish loading rather than sit on "Loading…".
 window.addEventListener("pageshow", (e) => { if (e.persisted && !cache.stats) load(); });
