@@ -562,7 +562,14 @@
   .ct-ax { font-size: 9.5px; fill: var(--text-muted); }
   .ct-end { font-size: 10.5px; font-weight: 700; pointer-events: none; }
   .ct-ref { fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .7; vector-effect: non-scaling-stroke; pointer-events: none; }
-  .ct-met a { font-size: 14px; } .ef-chart-h.ct-top { margin-top: 0; }
+  .ct-met a { font-size: 14px; }
+  .ct-ov { margin-top: 6px; }
+  .ct-ov .ct-ovl { transition: opacity .12s; }
+  .ct-ov.hl .ct-ovl { opacity: .12; } .ct-ov.hl .ct-ovl.on { opacity: 1; } .ct-ov.hl .ct-ovl.on .ef-line { stroke-width: 3.5; }
+  .ct-ovt { font-size: 11.5px; font-weight: 700; }
+  .ct-lead { stroke-width: 1; opacity: .5; }
+  .ct-ov circle { stroke: var(--surface-1); stroke-width: 1.2; }
+  .ct-card { cursor: default; } .ct-card:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 40%, transparent); } .ef-chart-h.ct-top { margin-top: 0; }
   .ct-legend-card { padding-top: 14px; padding-bottom: 14px; }
   .ct-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ct-lg { font: inherit; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
@@ -2664,14 +2671,38 @@ function costTrendsHtml(stats) {
       const tip = [b.label + (ct.view === "days" ? " (7-day)" : ""), p && p[f] != null ? `${s.label}: ${money(p[f])} (${p[k]} ${noun}${p[k] === 1 ? "" : "s"}, ${money0(p.sp)} spend)` : `${s.label}: ${p ? `no ${noun}s` : "not spending"}`, rp && rp[f] != null ? `${ref.label}: ${money(rp[f])}` : ""].filter(Boolean).join("\n");
       return `<rect class="ao-hit" x="${xd(b.i0)}" y="${T}" width="${xd(b.i1 + 1) - xd(b.i0)}" height="${H - T - B}" data-tip="${esc(tip)}"/>`; }).join("");
     const trTxt = `<span title="Its last 14 days of spend vs the 14 days before">${tr == null ? `<span class="muted">under 4 weeks</span>` : tr <= -3 ? `<span class="pos-t">▼ ${-tr}% cheaper</span>` : tr >= 3 ? `<span class="warn-t">▲ ${tr}% dearer</span>` : `<span class="muted">≈ flat</span>`}</span>`;
-    return `<div class="ct-card${s.total ? " tot" : ""}" style="--c:${s.col}"><div class="ct-ch"><span class="ct-name">${esc(s.label)}</span>${trTxt}</div>
+    return `<div class="ct-card${s.total ? " tot" : ""}" data-ct-hl="${s.key}" style="--c:${s.col}"><div class="ct-ch"><span class="ct-name">${esc(s.label)}</span>${trTxt}</div>
       <div class="ct-big">${money(v)}</div><div class="ct-sub">${s.tot[k].toLocaleString()} ${noun}${s.tot[k] === 1 ? "" : "s"} · ${money0(s.tot.s)} spend</div>
       <svg class="ao-svg ct-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.label)} ${mLabel} over time">${grid}${refLine}<path d="${pathOf(s)}" class="ef-line" style="stroke:${s.col}"/>${dots}${endLbl}${hits}</svg></div>`; };
   const order = series.filter((s) => !s.total).sort((a, b) => (cost(a) ?? 1e12) - (cost(b) ?? 1e12));
+  // Comparison chart (Adam, 13 Dec: "I can't see the trends against each other"): every campaign's line for this
+  // measure on one shared scale above the cards. Hover a card or a legend name to pick its line out; click to hide.
+  const ov = (() => {
+    const vis = series.filter((x) => !ct.hide.includes(x.key));
+    const v = vis.flatMap((x) => x.pts.map((p) => p && p[f]).filter((z) => z != null)).sort((a, b) => a - b);
+    if (!v.length) return `<p class="sub">Nothing to compare in these dates.</p>`;
+    const OW = 1000, OH = 300, OL = 56, OR = 150, OT = 14, OB = 28, ox = (d) => OL + (d / n) * (OW - OL - OR);
+    const cap = v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] * 1.12, st = niceStep(cap / 4), otop = Math.ceil(cap / st) * st || 1, oy = (z) => OT + (1 - Math.min(z, otop) / otop) * (OH - OT - OB);
+    let g = ""; for (let z = 0; z <= otop + 1e-9; z += st) g += `<line x1="${OL}" x2="${OW - OR}" y1="${oy(z)}" y2="${oy(z)}" class="mrt-grid"/><text x="${OL - 8}" y="${oy(z) + 4}" text-anchor="end" class="mrt-ax">£${z >= 1000 ? (z / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 }) + "k" : Math.round(z)}</text>`;
+    const ev2 = Math.ceil(bks.length / 12); g += bks.map((b, j) => j % ev2 ? "" : `<text x="${ox(b.mid)}" y="${OH - OB + 18}" text-anchor="middle" class="mrt-ax">${esc(keyFmt(days[b.i0], { day: "numeric", month: "short" }))}</text>`).join("");
+    const ends = [];
+    const lines = vis.map((x) => { let d = "", pen = false, dots = "", lj = null;
+      x.pts.forEach((p, j) => { const z = p && p[f]; if (z == null) { pen = false; return; } const xx = ox(bks[j].mid), yy = oy(z); d += `${pen ? "L" : "M"}${xx.toFixed(1)},${yy.toFixed(1)}`; pen = true; lj = j;
+        if (ct.view === "weeks") dots += `<circle cx="${xx}" cy="${yy}" r="${x.total ? 3.5 : 2.6}" style="fill:${x.col}"/>`; if (z > otop) dots += `<text x="${xx}" y="${yy - 5}" text-anchor="middle" class="ct-clip" style="fill:${x.col}">▲</text>`; });
+      if (lj != null) ends.push({ x, y: oy(x.pts[lj][f]), z: x.pts[lj][f], xx: ox(bks[lj].mid) });
+      return `<g class="ct-ovl${x.total ? " tot" : ""}" data-ct-k="${x.key}"><path d="${d}" class="ef-line${x.total ? " ct-tot" : ""}" style="stroke:${x.col}"/>${dots}</g>`; }).join("");
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+    const lbl = ends.map((e) => `<g class="ct-ovl" data-ct-k="${e.x.key}"><line x1="${e.xx + 3}" x2="${OW - OR + 6}" y1="${oy(Math.min(e.z, otop))}" y2="${e.y}" class="ct-lead" style="stroke:${e.x.col}"/><text x="${OW - OR + 10}" y="${e.y + 4}" class="ct-ovt" style="fill:${e.x.col}">${esc(e.x.label.length > 16 ? e.x.label.slice(0, 15) + "…" : e.x.label)} ${money0(e.z)}</text></g>`).join("");
+    const hits = bks.map((b, j) => { const rows = vis.map((x) => [x, x.pts[j] && x.pts[j][f]]).filter(([, z]) => z != null).sort((a, b) => a[1] - b[1]);
+      return `<rect class="ao-hit" x="${ox(b.i0)}" y="${OT}" width="${ox(b.i1 + 1) - ox(b.i0)}" height="${OH - OT - OB}" data-tip="${esc([b.label + (ct.view === "days" ? " (7-day)" : ""), ...rows.map(([x, z]) => `${x.label}: ${money(z)}`), rows.length ? "" : "No data"].filter(Boolean).join("\n"))}"/>`; }).join("");
+    const legend = `<div class="ct-legend">${series.map((x) => `<button class="ct-lg${ct.hide.includes(x.key) ? " off" : ""}${x.total ? " tot" : ""}" data-ct-hide="${x.key}" data-ct-hl="${x.key}" style="--c:${x.col}"><span class="ct-sw"></span>${esc(x.label)}</button>`).join("")}<span class="sub">hover to pick out · click to hide</span></div>`;
+    return `${legend}<svg class="ao-svg ct-ov" viewBox="0 0 ${OW} ${OH}" role="img" aria-label="${mLabel} — all campaigns compared">${g}${lines}${lbl}${hits}</svg>`; })();
   const cards = (ref ? [ref] : []).concat(order).map(card).join("");
   const metTabs = `<div class="gov-kind ct-met">${MET.map(([m, l]) => `<a class="${m === f ? "on" : ""}" href="#" data-ct-metric="${m}">${l}</a>`).join("")}</div>`;
   return `<div class="ao-page">${head}<section class="card"><div class="ef-chart-h ct-top">${metTabs}<span class="sub">${ct.view === "days" ? "7-day rolling, by day" : "per week"} · cheapest first · ▼▲ = its last 14 days vs the 14 before${ref ? ` · dashed grey = ${esc(ref.label)}` : ""}</span></div>
-    ${loading.length ? `<p class="sub">Still loading leads for ${[...new Set(loading)].length} campaign(s)…</p>` : ""}<div class="ct-grid">${cards}</div>
+    ${loading.length ? `<p class="sub">Still loading leads for ${[...new Set(loading)].length} campaign(s)…</p>` : ""}
+    <h3 class="ao-h">All compared</h3>${ov}
+    <h3 class="ao-h">Each on its own</h3><div class="ct-grid">${cards}</div>
     <p class="ao-note">Big number = ${mLabel.toLowerCase()} over the dates picked. A campaign only has a point in a ${ct.view === "days" ? "day" : "week"} it spent money; a gap means it spent but got no ${noun}s. The odd very high point is drawn at the top with ▲ (hover for its value). Leads are counted on the day of the form fill, meetings on the day booked, deals on the day opened (any pipeline). Google Property = all Google Ads spend.</p></section></div>`;
 }
 document.addEventListener("click", (e) => {
@@ -2684,6 +2715,15 @@ document.addEventListener("click", (e) => {
   else if (b.dataset.ctMetric) ct.metric = b.dataset.ctMetric;
   else { const k = b.dataset.ctHide; ct.hide = ct.hide.includes(k) ? ct.hide.filter((x) => x !== k) : ct.hide.concat(k); }
   render();
+});
+// Pick a line out on the comparison chart while hovering its card or legend name.
+document.addEventListener("mouseover", (e) => {
+  if (!isCtTab()) return;
+  const svg = document.querySelector(".ct-ov"); if (!svg) return;
+  const h = e.target.closest && e.target.closest("[data-ct-hl]"), k = h ? h.dataset.ctHl : null;
+  if (svg.dataset.hl === (k || "")) return; svg.dataset.hl = k || "";
+  svg.classList.toggle("hl", !!k);
+  svg.querySelectorAll(".ct-ovl").forEach((g) => g.classList.toggle("on", g.dataset.ctK === k));
 });
 document.addEventListener("change", (e) => {
   if (!isCtTab() || !e.target.matches("[data-ct-from],[data-ct-to]")) return;
