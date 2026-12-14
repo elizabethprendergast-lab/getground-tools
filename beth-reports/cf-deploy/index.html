@@ -4192,8 +4192,10 @@ document.addEventListener("change", (e) => { if (!isFilesView() || !e.target.mat
 function revenueRender() {
   const main = document.getElementById("main");
   if (!main) return;
-  if (!document.getElementById("plans-month")) main.innerHTML = `${mrrTrackHtml()}<div id="plans-month"></div>`;
+  // IC pipeline overview at the bottom (Beth, 14 Dec): same card as Sales Overview → IC pipeline.
+  if (!document.getElementById("plans-month")) main.innerHTML = `${mrrTrackHtml()}<div id="plans-month"></div><div id="pipe-deals"></div>`;
   plansMonthRender();
+  pipeDealsRender();
 }
 function pipelineRender() {
   if (isOutcomeView()) { outcomeReviewRender(); return; }
@@ -4343,7 +4345,7 @@ function pipeDealsRender() {
   if (pipeSelTeam !== team) { pipeSelTeam = team; pipeSel = { camp: "", type: "", owner: "", age: "90", stage: "" }; pipeListOpen = null; }
   if (!(team in pipeDataByTeam)) {
     pipeDataByTeam[team] = null;
-    fetch(`/api/pipeline-overview?days=14${team === "ic" ? "" : "&team=" + team}`).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((x) => { pipeDataByTeam[team] = x; if (isPipelineView() && pipeTeam() === team) pipeDealsRender(); });
+    fetch(`/api/pipeline-overview?days=14${team === "ic" ? "" : "&team=" + team}`).then((r) => r.json()).catch((e) => ({ error: String(e) })).then((x) => { pipeDataByTeam[team] = x; if ((isPipelineView() || isRevenueView()) && pipeTeam() === team) pipeDealsRender(); });
   }
   const d = pipeData = pipeDataByTeam[team];
   const PNAME = team === "mc" ? "Mortgages" : PC ? "New Build | Direct" : "Plans";
@@ -5997,7 +5999,7 @@ async function load({ force = false } = {}) {
     return;
   }
   if (isRevenueView()) {
-    if (force) { plansData = undefined; keysData = undefined; }
+    if (force) { plansData = undefined; keysData = undefined; delete pipeDataByTeam.ic; }
     let st = cache.stats;
     if (!st) { try { const saved = JSON.parse(sessionStorage.getItem(lastLoadKey()) || "null"); if (saved && saved.stats) { cache = saved; st = saved.stats; } } catch (_) {} }
     renderNav(st ? withMergedProjects(sliceStats(st)) : { projects: [], noStats: true }, null);
