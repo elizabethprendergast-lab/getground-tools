@@ -276,7 +276,7 @@ console.log(`\n${out.length} reports`);
 if (DRY) { for (const r of out) { console.log(`- ${r.title}: ${r.headline}`); for (const sct of r.sections) for (const b of sct.blocks) if (b.title) console.log(`     · ${b.title} (${b.total ?? b.n ?? ""})`); } process.exit(0); }
 // Save: each report under files:<id>, plus files:index (every version, newest first).
 const dir = mkdtempSync(join(tmpdir(), "files-"));
-const kv = (args) => execFileSync("npx", ["-y", "wrangler@3.114.0", "kv", "key", ...args, "--namespace-id", REMOTE ? KV_ID : "SPEND_KV", ...(REMOTE ? ["--remote"] : ["--local"])], { cwd: ROOT, env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const kv = (args) => execFileSync("npx", ["-y", "wrangler@3.114.0", "kv", "key", ...args, "--namespace-id", REMOTE ? KV_ID : "SPEND_KV", ...(REMOTE ? [] : ["--local"])], { cwd: ROOT, env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 let index = []; try { index = JSON.parse(kv(["get", "files:index"])); } catch (_) {}
 for (const r of out) {
   const p = join(dir, r.id + ".json"); writeFileSync(p, JSON.stringify(r));
