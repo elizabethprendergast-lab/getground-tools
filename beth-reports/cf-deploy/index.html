@@ -526,6 +526,8 @@
   .km-bar > span.pend { background: #F5A524; }
   .km-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--sec, #18B8BC); margin-right: 4px; vertical-align: 0; }
   .km-key.pend { background: #F5A524; }
+  .km-bar > span.pipe, .km-key.pipe { background: repeating-linear-gradient(135deg, #8B7CF6 0 4px, #B9AEFB 4px 8px); }
+  .km-ok { color: #1a8a5a; font-weight: 600; } .km-short { color: #c0392b; font-weight: 600; }
   .km-block { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 18px; }
   .km-h { margin: 0 0 12px; font-size: 17px; }
   .km-lists { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 6px; }
@@ -536,6 +538,8 @@
   @media (max-width: 900px) { .km-stages { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .pm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
   .pm-head h2 { margin: 0; }
+  .pm-strip.km4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .pm-strip.km4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pm-strip.km4 .pm-stat:nth-child(3) { border-left: 0; } .pm-strip.km4 .pm-stat:nth-child(n+3) { border-top: 1px solid var(--border); } }
   .pm-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px; }
   .pm-stat { padding: 16px 20px; min-width: 0; }
   .pm-stat + .pm-stat { border-left: 1px solid var(--border); }
@@ -4305,16 +4309,23 @@ function keysMonthRender() {
   // (deal's number of properties; 1 if not set) and shown in amber on the bar (Beth, 11 Dec).
   const pend = (d.notOnTracker || []).filter((x) => !x.managed), pendProps = pend.reduce((n, x) => n + (x.props || 1), 0), pendUnset = pend.filter((x) => !x.props).length;
   const need = Math.max(0, target - have), needAll = Math.max(0, target - have - pendProps);
+  // Pipeline (Beth, 14 Dec): open Complete deals due to close by month end, in properties (1 if not set on the deal).
+  const pipe = d.pipeline || [], pipeProps = pipe.reduce((n, x) => n + (x.props || 1), 0), pipeUnset = pipe.filter((x) => !x.props).length;
+  const pipeBy = (st) => pipe.filter((x) => x.stage === st).reduce((n, x) => n + (x.props || 1), 0);
+  const ifAll = have + pendProps + pipeProps, gap = target - ifAll;
   const pct = target ? Math.min(100, have / target * 100) : 0, pctP = target ? Math.min(100 - pct, pendProps / target * 100) : 0;
+  const pctPipe = target ? Math.max(0, Math.min(100 - pct - pctP, pipeProps / target * 100)) : 0;
   const landlords = new Set(d.rows.map((r) => r.contactId)).size;
   const lrg = d.rows.filter((r) => r.stageNo >= 3).length, live = d.rows.filter((r) => r.stageNo >= 8).length;
   const nm = new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long" });
   const stat = (l, v, det, extra = "") => `<div class="pm-stat"><div class="pm-l">${l}</div><div class="pm-v">${v}</div><div class="pm-d">${det}</div>${extra}</div>`;
-  const strip = `<div class="pm-strip">
+  const strip = `<div class="pm-strip km4">
     ${stat(`Keys`, `${have}${pendProps ? `<span style="color:#B7791F;font-size:.7em"> + ${pendProps}</span>` : ""}<span class="muted" style="font-size:.6em"> / ${target || "–"}</span>`,
       `<span class="km-key"></span>${have} properties on the tracker (${landlords} landlords)${pendProps ? `<br><span class="km-key pend"></span>${pendProps} more from ${pend.length} Complete plans won, form not in yet${pendUnset ? ` (${pendUnset} with no property count on the deal, counted as 1)` : ""}` : ""}`,
-      `<div class="km-bar"><span style="width:${pct}%"></span><span class="pend" style="width:${pctP}%"></span></div>`)}
-    ${stat("Still needed", need, "&nbsp;")}
+      `<div class="km-bar"><span style="width:${pct}%"></span><span class="pend" style="width:${pctP}%"></span><span class="pipe" style="width:${pctPipe}%"></span></div>`)}
+    ${stat("Still needed", need, pendProps ? `${needAll} once the ${pendProps} pending forms are in` : "&nbsp;")}
+    ${stat("In the pipeline", pipeProps, `<span class="km-key pipe"></span>properties from ${pipe.length} open Complete deal${pipe.length === 1 ? "" : "s"} due to close by ${esc(end.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }))}${pipe.length ? `<br>${["Progressing", "Engaging", "Discovery"].filter((s) => pipeBy(s)).map((s) => `${pipeBy(s)} ${s.toLowerCase()}`).join(" · ")}` : ""}${pipeUnset ? `<br>${pipeUnset} with no property count, counted as 1` : ""}`,
+      target ? `<div class="pm-p">If they all close: <b>${ifAll} / ${target}</b> · ${gap <= 0 ? `<span class="km-ok">target hit${gap < 0 ? ` (+${-gap})` : ""}</span>` : `<span class="km-short">${gap} short</span>`}</div>` : "")}
     ${stat("With LRG", lrg, `${live} tenanted or live · ${have - lrg} still with us`)}</div>`;
   const stages = `<div class="km-stages">${d.stages.map((l, i) => { const c = d.rows.filter((r) => r.stageNo === i + 1).length;
     return `<div class="km-stage${c ? "" : " zero"}"><div class="n">${c}</div><div class="l">${i + 1}. ${esc(l)}</div></div>`; }).join("")}</div>`;
@@ -4333,10 +4344,16 @@ function keysMonthRender() {
     ${add.map((x) => `<tr><td>${link(x.contactId, x.name)}</td><td class="num">${x.props || `1 <span class="muted" title="Number of properties isn\u2019t set on the deal">?</span>`}</td><td class="nowrap">${esc(x.owner)}</td><td class="nowrap">${fmt(x.closed)}</td><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(x.dealId)}" target="_blank" rel="noopener">Open deal</a></td></tr>`).join("") || `<tr><td colspan="5" class="muted">None. Every Complete plan won this month is on the tracker.</td></tr>`}
     </tbody></table></div>
     ${mg.length ? `<p class="ao-note">Not counted, already managed before this month: ${mg.map((x) => link(x.contactId, x.name)).join(", ")}.</p>` : ""}</details>`;
+  const pipeRows = [...pipe].sort((a, b) => b.stageNo - a.stageNo || String(a.closeDate).localeCompare(String(b.closeDate)));
+  const pipeList = `<details class="rep-mtg-list" id="keys-pipe"${keysOpen.pipe ? " open" : ""}><summary><span class="km-key pipe"></span><b>In the pipeline: Complete deals due to close by ${esc(end.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }))}</b> <span class="sub">${pipeProps} properties · ${pipe.length} deals</span></summary>
+    <p class="sub">Open Plans deals marked Complete, close date this month or earlier, not on the tracker yet (a customer with some properties already in counts only the rest). Properties come from the deal's "Number of properties": if it's wrong, update it on the deal and this updates within 10 minutes.</p>
+    <div class="mtg-table-wrap" style="overflow-x:auto"><table class="mtg-table rep-deal-table"><thead><tr><th>Customer</th><th class="num">Properties</th><th>Stage</th><th>Rep</th><th>Close date</th><th>Deal</th></tr></thead><tbody>
+    ${pipeRows.map((x) => { const late = x.closeDate && Date.parse(x.closeDate) < Date.now() - 864e5; return `<tr><td>${link(x.contactId, x.name)}</td><td class="num">${x.props || `1 <span class="muted" title="Number of properties isn\u2019t set on the deal">?</span>`}${x.onTracker ? ` <span class="muted" title="${x.onTracker} already on the tracker, not counted again">+${x.onTracker} in</span>` : ""}</td><td class="nowrap">${esc(x.stage)}</td><td class="nowrap">${esc(x.owner)}</td><td class="nowrap${late ? " warn-t" : ""}"${late ? ' title="Close date has passed: still open"' : ""}>${fmt(x.closeDate)}</td><td><a href="https://app-eu1.hubspot.com/contacts/25516403/record/0-3/${esc(x.dealId)}" target="_blank" rel="noopener">Open deal</a></td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">No open Complete deals due to close this month.</td></tr>`}
+    </tbody></table></div></details>`;
   el.innerHTML = head + strip + stages + `</div>`;
   const ll = document.getElementById("keys-lists");
-  if (ll) ll.innerHTML = list + next + `<p class="ao-note">Keys = every row on the <a href="https://docs.google.com/spreadsheets/d/1nSz599zTH7Arhl-A-wcxMyz78DxphrgY60ZiGbrlsxk" target="_blank" rel="noopener">LRG referral tracker</a> (HubSpot L&amp;M "Managed (Won)" deals don't count). Tracker copied ${esc(new Date(d.trackerUpdatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}; Complete deals live from HubSpot.</p>`;
-  ["keys-list", "keys-next"].forEach((id) => { const x = document.getElementById(id); if (x) x.addEventListener("toggle", () => { keysOpen[id === "keys-list" ? "list" : "next"] = x.open; }); });
+  if (ll) ll.innerHTML = list + next + pipeList + `<p class="ao-note">Keys = every row on the <a href="https://docs.google.com/spreadsheets/d/1nSz599zTH7Arhl-A-wcxMyz78DxphrgY60ZiGbrlsxk" target="_blank" rel="noopener">LRG referral tracker</a> (HubSpot L&amp;M "Managed (Won)" deals don't count). Tracker copied ${esc(new Date(d.trackerUpdatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}; Complete deals live from HubSpot.</p>`;
+  [["keys-list", "list"], ["keys-next", "next"], ["keys-pipe", "pipe"]].forEach(([id, k]) => { const x = document.getElementById(id); if (x) x.addEventListener("toggle", () => { keysOpen[k] = x.open; }); });
 }
 function pipeDealsRender() {
   const el = document.getElementById("pipe-deals");
