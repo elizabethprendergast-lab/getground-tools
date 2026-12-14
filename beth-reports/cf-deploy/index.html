@@ -1463,7 +1463,7 @@ const FORM_LEADS = {
 // (its leads are called under Active Lead | Ltd Company Set-up). ~900 leads a month, so its leads are loaded in
 // half-month windows (mqlWindows) and merged — see mqlMerged().
 const FORM_ONLY = [{ key: "mql", label: "MQL — Company Guide", grp: "Property", src: "Meta lead ads, all Property" }]; // (Google Property became a full campaign: SEPARATE_STATS)
-const SEPARATE_STATS = ["google-property"];
+const SEPARATE_STATS = ["google-property", "closed"];
 const formTabKey = () => { const k = new URLSearchParams(location.search).get("formtab"); return FORM_ONLY.some((f) => f.key === k) ? k : null; };
 const campHref = (k) => FORM_ONLY.some((f) => f.key === k) ? `/?section=acquisition&formtab=${k}` : `/?campaign=${k}&view=calls&in=acquisition`;
 const formLeadsByKey = {};
@@ -5888,7 +5888,17 @@ async function fetchData() {
     fetch(`/api/referrals`).then(r => r.json()).catch(() => null),
     ...SEPARATE_STATS.map((k) => fetch(`/api/stats?report=${REPORT_KEY}&only=${k}`).then(r => r.json()).catch(() => null)),
   ]);
-  if (statsRes && Array.isArray(statsRes.projects)) for (const x of extra) if (x && Array.isArray(x.projects)) statsRes.projects.push(...x.projects);
+  if (statsRes && Array.isArray(statsRes.projects)) for (const x of extra) if (x && Array.isArray(x.projects)) {
+    statsRes.projects.push(...x.projects);
+    if (x.other && statsRes.other) for (const f of ["total", "done", "notDone"]) statsRes.other[f] += x.other[f] || 0;
+  }
+  // A failed main load (e.g. HubSpot timing out) used to replace the page with empty data, so the
+  // nav counts showed 0. Keep the last good load instead and say the refresh failed.
+  if (!statsRes || !Array.isArray(statsRes.projects)) {
+    let prev = cache.stats;
+    if (!prev) { try { const saved = JSON.parse(sessionStorage.getItem(lastLoadKey()) || "null"); if (saved && saved.stats) prev = saved.stats; } catch (_) {} }
+    if (prev && Array.isArray(prev.projects)) { cache = { ...cache, stats: prev }; throw new Error((statsRes && statsRes.error) || "stats load failed"); }
+  }
   cache = { stats: statsRes, outcomes: null, deals: null, referrals: referralsRes };
   // Keep the last good load for this tab, so coming back (e.g. the back button from another
   // report) can paint instantly instead of waiting on the live HubSpot fetch again.
@@ -6108,6 +6118,8 @@ async function load({ force = false } = {}) {
     render();
   } catch (e) {
     refreshingSaved = false;
+    // Refresh failed but there's an earlier load: keep showing that rather than a blank page.
+    if (cache.stats && Array.isArray(cache.stats.projects)) { console.warn("stats refresh failed", e); render(); return; }
     document.getElementById("main").innerHTML = `<div class="empty-state">Failed to load — ${esc(String(e))}</div>`;
   }
 }

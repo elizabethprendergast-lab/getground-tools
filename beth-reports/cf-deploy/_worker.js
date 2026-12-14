@@ -1333,8 +1333,11 @@ async function stats(url, env) {
   // separateStats projects (4 Dec) load in their own call, ?only=<key>, so each stays under
   // Cloudflare's ~50-subrequest cap; the main call leaves them out.
   const only = url.searchParams.get("only");
-  const report = { ...report0, projects: (report0.projects || []).filter((p) => only ? p.key === only : !p.separateStats) };
+  // 14 Dec: closed campaigns load in their own call too (?only=closed) — the main call had reached
+  // 46 of the 50 subrequests and was tipping over, which blanked the Calls counts to 0.
+  const report = { ...report0, projects: (report0.projects || []).filter((p) => only === "closed" ? p.closed && !p.separateStats : only ? p.key === only : !p.separateStats && !p.closed) };
   if (only && !report.projects.length) return json({ error: `unknown campaign '${only}'` }, 404);
+  const inCall = new Set(report.projects.map((p) => p.key));
   if (!env.HUBSPOT_TOKEN) return json({ error: "HUBSPOT_TOKEN secret not set" }, 500);
   const H = { Authorization: `Bearer ${env.HUBSPOT_TOKEN}`, "Content-Type": "application/json" };
   const API = "https://api.hubapi.com";
@@ -1365,7 +1368,10 @@ async function stats(url, env) {
 
     for (const t of results) {
       const p = t.properties || {};
-      const key = classifyProject(report, p);
+      // Classify against every campaign (first match wins, as before the split), then keep only
+      // this call's campaigns; "other" is counted by the main and closed calls (the page adds them).
+      const key = classifyProject(report0, p);
+      if (!inCall.has(key) && !(key === "other" && (!only || only === "closed"))) continue;
       const b = (buckets[key] ||= emptyBucket());
       const done = p.hs_task_status === "COMPLETED";
       // Compact per-task row so the page can re-slice by date range without refetching:
