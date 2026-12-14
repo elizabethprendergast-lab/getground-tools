@@ -1123,6 +1123,7 @@ export default {
     if (url.pathname === "/api/meta-preview") return metaPreview(url, env);
     if (url.pathname === "/api/meta-spend") return metaSpend(url, env, ctx);
     if (url.pathname === "/api/meta-changes") return metaChanges(url, env, ctx);
+    if (url.pathname === "/api/mrr-track") return mrrTrack(url, env, ctx);
     // Files tab (Adam, 13 Dec): saved form analyses (aggregates only), written by scripts/build-form-files.mjs into KV.
     if (url.pathname === "/api/files") return json((env.SPEND_KV && (await env.SPEND_KV.get("files:index", "json"))) || []);
     if (url.pathname.startsWith("/api/files/")) { const id = decodeURIComponent(url.pathname.slice(11)); if (!/^[a-z0-9-]{1,80}$/.test(id)) return json({ error: "bad id" }, 400);
@@ -3604,6 +3605,57 @@ async function metaSpend(url, env, ctx) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(cacheKey, cached)); else await caches.default.put(cacheKey, cached);
     return res;
   } catch (e) { return json({ error: String(e.message || e) }, 502); }
+}
+// /api/mrr-track — Revenue tab (Adam, 14 Dec): Count's "Progress vs Target" series (KPI Platform MRR canvas), read
+// from the visible table cell progress_vs_target_series_api with the Count service-account key (COUNT_API_KEY).
+// The cell is DuckDB over other cells, so each upstream cell it names is run first and passed in as an external
+// result. Cached 1 hour; the last good copy is kept in KV so a Count hiccup still shows the latest numbers.
+const COUNT_API = "https://api.eu.count.co/v1", COUNT_CANVAS = "eq33Hxr8nYF", COUNT_MRR_CELL = "4ZgPVV5Udz1";
+async function mrrTrack(url, env, ctx) {
+  const cacheKey = new Request("https://cache.local/mrr-track/v1");
+  if (!url.searchParams.has("fresh")) { const hit = await caches.default.match(cacheKey); if (hit) return new Response(hit.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
+  const last = async (why) => { const d = env.SPEND_KV && (await env.SPEND_KV.get("mrr-track:last", "json")); return d ? json({ ...d, stale: true, error: why }) : json({ error: why }, 502); };
+  if (!env.COUNT_API_KEY) return last("COUNT_API_KEY not set");
+  try {
+    const H = { Authorization: `Bearer ${env.COUNT_API_KEY}`, "content-type": "application/json" };
+    const call = async (u, o) => { const r = await fetch(COUNT_API + u, { headers: H, ...o }); const d = await r.json(); if (!r.ok || d.success === false) throw new Error(d.message || `Count ${r.status}`); return d.result; };
+    const wait = async (q) => { for (let i = 0; i < 40 && /^(queued|running|pending)$/.test(q.status); i++) { await new Promise((z) => setTimeout(z, 1500)); q = await call(`/queries/${q.job_key}?num_rows=1000`); } return q; };
+    const done = new Map(); let calls = 0;
+    const run = async (key) => {
+      if (done.has(key)) return done.get(key);
+      const ext = [];
+      for (;;) {
+        if (++calls > 40) throw new Error("too many Count calls");
+        let q = await call(`/queries/canvases/${COUNT_CANVAS}/cells/${key}`, { method: "POST", body: JSON.stringify({ cache_strategy: "default", external_results: ext }) });
+        q = await wait(q);
+        const m = q.error && q.error.match(/results for cell "([^"]+)" \("([^"]+)"\)/);
+        if (m) { let up = null; try { up = await run(m[2]); } catch (_) {} // hidden CSV uploads resolve without a job key
+          ext.push(up ? { cell_key: m[2], cell_name: m[1], job_key: up.job_key } : { cell_key: m[2], cell_name: m[1] }); continue; }
+        // Uploaded CSV cells must be passed without a job key (Count resolves them itself) — drop it and retry.
+        const bad = q.error && q.error.match(/^Cell (.+?) has an error/), e = bad && ext.find((x) => x.cell_name === bad[1] && x.job_key);
+        if (e) { delete e.job_key; continue; }
+        if (q.status !== "completed") throw new Error(q.error || `Count query ${q.status}`);
+        done.set(key, q); return q;
+      }
+    };
+    let q = await run(COUNT_MRR_CELL);
+    if (!q.result_preview) q = await call(`/queries/${q.job_key}?num_rows=1000`);
+    const lines = String(q.result_preview || "").replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+    const head = lines.shift().split(","), col = (n) => head.indexOf(n);
+    const iS = col("snapshot"), iA = col("actual_mrr_gbp"), iT = col("linear_target_path_mrr_gbp"), iP = col("last_7d_pace_projection_mrr_gbp"), iL = col("today_pace_gap_label");
+    if (iS < 0 || iA < 0 || iT < 0) throw new Error("unexpected columns from Count");
+    const rows = lines.map((l) => l.split(",")).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r[iS])).sort((a, b) => a[iS].localeCompare(b[iS]));
+    if (rows.length < 30) throw new Error("too few rows from Count");
+    const num = (v) => (v === "" || v == null ? null : Math.round(Number(v)));
+    const label = (rows.find((r) => iL >= 0 && r[iL]) || [])[iL] || null;
+    const out = { asOf: new Date().toISOString().slice(0, 10), fetchedAt: new Date().toISOString(), live: true, start: rows[0][iS],
+      actual: rows.map((r) => num(r[iA])), target: rows.map((r) => num(r[iT])), pace: rows.map((r) => (iP >= 0 ? num(r[iP]) : null)), paceLabel: label };
+    if (env.SPEND_KV) ctx.waitUntil(env.SPEND_KV.put("mrr-track:last", JSON.stringify(out)));
+    const res = json(out);
+    const cached = new Response(res.clone().body, { headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
+    ctx.waitUntil(caches.default.put(cacheKey, cached));
+    return res;
+  } catch (e) { return last(String(e.message || e)); }
 }
 // /api/meta-changes?since=YYYY-MM-DD — Efficiency tab (Adam, 13 Dec): the Meta ad account's change log (budget,
 // on / off, targeting, bid, new and edited ads), each mapped to its campaign, so the page can mark when a campaign
