@@ -1123,6 +1123,10 @@ export default {
     if (url.pathname === "/api/meta-preview") return metaPreview(url, env);
     if (url.pathname === "/api/meta-spend") return metaSpend(url, env, ctx);
     if (url.pathname === "/api/meta-changes") return metaChanges(url, env, ctx);
+    // Files tab (Adam, 13 Dec): saved form analyses (aggregates only), written by scripts/build-form-files.mjs into KV.
+    if (url.pathname === "/api/files") return json((env.SPEND_KV && (await env.SPEND_KV.get("files:index", "json"))) || []);
+    if (url.pathname.startsWith("/api/files/")) { const id = decodeURIComponent(url.pathname.slice(11)); if (!/^[a-z0-9-]{1,80}$/.test(id)) return json({ error: "bad id" }, 400);
+      const r = env.SPEND_KV && (await env.SPEND_KV.get(`files:${id}`, "json")); return r ? json(r) : json({ error: "not found" }, 404); }
     if (url.pathname === "/api/google-spend") return googleSpend(url, env);
     if (url.pathname === "/api/watchlist") return TOOLS_LIB.toolsApi(url, env);
     if (url.pathname === "/api/list-sizes") return listSizes(url, env);
