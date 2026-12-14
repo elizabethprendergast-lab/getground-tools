@@ -4334,15 +4334,34 @@ async function keysMonth(url, env) {
       const mDeals = new Set(ds.filter((d) => d.properties.pipeline === "412732646" && ["852712910", "958692561"].includes(d.properties.dealstage)).map((d) => d.id));
       for (const r of cd) if ((r.to || []).some((x) => mDeals.has(String(x.toObjectId)))) managed.add(String(r.from.id));
     }
-    const ids = [...new Set([...onTracker, ...candIds])], names = {};
+    // Pipeline (Beth, 14 Dec): open Complete Plans deals with a close date on or before the end of this UK month
+    // (overdue close dates included: still open, could still close) whose contact isn't on the tracker yet.
+    // Counted in properties (plans___number_of_properties, 1 if unset) so you can see if the target is reachable.
+    const monthEnd = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1) - 3600e3).toISOString();
+    const PIPE_STAGES = { "2561311954": ["Discovery", 0], "2561311955": ["Engaging", 1], "2561311956": ["Progressing", 2] };
+    const open = ((await hsFetch(`${API}/crm/v3/objects/deals/search`, { method: "POST", headers: H, body: JSON.stringify({ filterGroups: [{ filters: [
+      { propertyName: "pipeline", operator: "EQ", value: PLANS_PIPELINE_ID }, { propertyName: "dealstage", operator: "IN", values: Object.keys(PIPE_STAGES) },
+      { propertyName: "closedate", operator: "LT", value: monthEnd }] }], properties: ["dealname", "plans___product_type", "closedate", "hubspot_owner_id", "plans___number_of_properties", "dealstage"], limit: 200 }) })).results || [])
+      .filter((d) => /complete/i.test(`${d.properties.plans___product_type || ""} ${d.properties.dealname || ""}`));
+    const pc = open.length ? (await hsFetch(`${API}/crm/v4/associations/deals/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ inputs: open.map((d) => ({ id: d.id })) }) })).results || [] : [];
+    const pipeContact = {}; for (const r of pc) pipeContact[r.from.id] = (r.to || []).map((x) => String(x.toObjectId));
+    const pipeline = open.map((d) => ({ dealId: d.id, closeDate: d.properties.closedate, stage: (PIPE_STAGES[d.properties.dealstage] || ["?"])[0], stageNo: (PIPE_STAGES[d.properties.dealstage] || [0, 0])[1],
+      props: Number(d.properties.plans___number_of_properties) > 0 ? Number(d.properties.plans___number_of_properties) : null, ownerId: d.properties.hubspot_owner_id || "", contactIds: pipeContact[d.id] || [] }))
+      // Customer partly on the tracker (e.g. Ken: 1 of ~8 properties in): count only the properties not on it yet.
+      .map((c) => { const inT = t.rows.filter((r) => c.contactIds.includes(String(r.contactId))).length; return { ...c, onTracker: inT, props: inT ? (c.props || 0) - inT : c.props }; })
+      .filter((c) => !c.onTracker || c.props > 0);
+    const pipeIds = pipeline.flatMap((c) => c.contactIds);
+    const ids = [...new Set([...onTracker, ...candIds, ...pipeIds])], names = {};
     const cOwner = {};
-    if (ids.length) for (const c of (await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ properties: ["firstname", "lastname", "hubspot_owner_id"], inputs: ids.slice(0, 100).map((id) => ({ id })) }) })).results || []) {
+    for (let i = 0; i < ids.length; i += 100) for (const c of (await hsFetch(`${API}/crm/v3/objects/contacts/batch/read`, { method: "POST", headers: H, body: JSON.stringify({ properties: ["firstname", "lastname", "hubspot_owner_id"], inputs: ids.slice(i, i + 100).map((id) => ({ id })) }) })).results || []) {
       names[c.id] = [c.properties.firstname, c.properties.lastname].filter(Boolean).join(" ") || "(no name)"; cOwner[c.id] = c.properties.hubspot_owner_id || ""; }
     const owners = {}; try { for (const o of (await hsFetch(`${API}/crm/v3/owners?limit=500`, { headers: H })).results || []) owners[o.id] = [o.firstName, o.lastName].filter(Boolean).join(" "); } catch (_) {}
     return json({ generatedAt: new Date().toISOString(), trackerUpdatedAt: t.updatedAt, targets: t.targets, stages: t.stages,
       rows: t.rows.map((r) => ({ ...r, name: names[r.contactId] || "", owner: owners[cOwner[r.contactId]] || "Unassigned" })),
       notOnTracker: candidates.map((c) => ({ dealId: c.dealId, closed: c.closed, props: c.props, owner: owners[c.ownerId] || "Unassigned", contactId: c.contactIds[0] || "",
-        name: c.contactIds.map((id) => names[id]).filter(Boolean).join(", ") || "(no contact)", managed: c.contactIds.some((id) => managed.has(id)) })) });
+        name: c.contactIds.map((id) => names[id]).filter(Boolean).join(", ") || "(no contact)", managed: c.contactIds.some((id) => managed.has(id)) })),
+      pipeline: pipeline.map((c) => ({ dealId: c.dealId, closeDate: c.closeDate, stage: c.stage, stageNo: c.stageNo, props: c.props, onTracker: c.onTracker, owner: owners[c.ownerId] || "Unassigned", contactId: c.contactIds[0] || "",
+        name: c.contactIds.map((id) => names[id]).filter(Boolean).join(", ") || "(no contact)" })) });
   } catch (e) {
     return json({ error: String(e).slice(0, 300) }, 502);
   }
