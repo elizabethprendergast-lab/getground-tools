@@ -65,7 +65,11 @@
   .toptabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
   .toptabs a { font-family: "Rethink Sans", Inter, sans-serif; font-weight: 600; font-size: 14px; padding: 10px 14px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .toptabs a:first-child { padding-left: 0; }
-  .toptabs a.on { color: #c98500; border-bottom-color: #f2a516; }
+  .toptabs a.on { color: #0e7f83; border-bottom-color: #18b8bc; }
+  .toptabs { margin-bottom: 0; }
+  .l2tabs { display: flex; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .l2tabs a { font-family: "Rethink Sans", Inter, sans-serif; font-weight: 600; font-size: 14px; padding: 6px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+  .l2tabs a.on { color: #fff; background: #18b8bc; }
   .tabs button.on { border-bottom-color: #f2a516; }
   .item { box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 6px 20px rgba(16,24,40,0.05); }
   main { max-width: 1000px; padding: 20px clamp(16px, 4vw, 40px) 64px; }
@@ -74,7 +78,8 @@
 <body>
 <header>
   <div class="brandbar"><span class="mark"></span><a href="/">Growth Reports</a></div>
-  <nav class="toptabs"><a href="/?section=campaigns">Campaigns</a><a href="/?section=calls">Call tasks</a><a href="/tools/" class="on">Tools</a></nav>
+  <nav class="toptabs"><a href="/?section=campaigns" class="on">Growth</a><a href="/?section=revenue">Sales</a><a href="/?section=ads">Ads</a></nav>
+  <nav class="l2tabs"><a href="/?section=campaigns">Campaigns</a><a href="/tools/" class="on">Tools</a></nav>
   <p class="sub">Always-on tools and processes, live from HubSpot.</p>
   <div class="bar">
     <div class="tabs" id="tabs"></div>

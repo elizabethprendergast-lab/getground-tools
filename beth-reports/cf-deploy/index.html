@@ -76,6 +76,15 @@
   .tabs a.on { color: var(--text-primary); border-bottom-color: var(--series-1); }
   .tabs a .count { font-size: 11px; font-weight: 600; color: var(--text-muted); background: var(--accent-soft); border-radius: 999px; padding: 1px 7px; }
   /* Sub-nav (18 Nov): one line per group, chips wrap — nothing hidden behind a sideways scroll. */
+  .nav-l2 { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .nav-l2 a { font-family: var(--head-font, inherit); font-size: 14px; font-weight: 600; padding: 6px 14px; border-radius: 8px; text-decoration: none; color: var(--text-secondary); }
+  .nav-l2 a:hover { color: var(--text-primary); background: var(--surface-2, #f2f4f7); }
+  .nav-l2 a.on { color: #fff; background: var(--sec, #18B8BC); }
+  .nav-l2 a .count { margin-left: 6px; font-size: 11px; border-radius: 999px; padding: 1px 7px; background: var(--accent-soft); color: var(--text-muted); }
+  .nav-l2 a.on .count { background: rgba(255,255,255,.25); color: #fff; }
+  .nav-l3 { padding-top: 0; border-top: 0; }
+  .nav-l3 a { font-size: 13px; padding: 5px 12px; }
+  .nav-l3 a.on { color: var(--sec-ink, #094C51); background: var(--sec-soft, var(--accent-soft)); }
   .subnav { border-top: 1px solid var(--border); padding: 10px 0 12px; display: flex; flex-direction: column; gap: 8px; }
   .sub-group { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center; }
   @media (max-width: 700px) { .sub-group { grid-template-columns: 1fr; gap: 4px; } }
@@ -4915,7 +4924,7 @@ const SECTIONS = [
   { key: "revenue", label: "Revenue", desc: "Plans closed won, MRR added and keys — this month vs last, by rep." },
   // Order (Adam, 27 Nov): Acquisition before Reengage, then the SDR overview tab (the rep pages).
   // One Acquisition tab, its campaigns in two rows: Platform (Plans) on top, Property below (Adam, 27 Nov).
-  { key: "acquisition", label: "Acquisition", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the two Lettings Saving pages (S5, S6), the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
+  { key: "acquisition", label: "Paid leads", desc: "New-customer calling queues. Platform: Black Friday, the Landlord savings calculator, the two Lettings Saving pages (S5, S6), the Accounting VSL and Unprofitable Landlord. Property: the new Meta BTL form, the Ltd company lead magnet, Best Budget For BTL and the two property VSLs." },
   { key: "calls", label: "Re-engage", desc: "Calling queues — tasks done vs left, call outcomes, meetings and deals." },
   // Tab names (Adam, 3 Dec): "Acquisition", "Re-engage" (were "Call tasks - …"), "Sales Overview" (was "SDR overview"): SDRs on top, Investment + Property Consultants below.
   { key: "reps", label: "Sales Overview", desc: "One page per salesperson: SDRs (today's plan), Investment Consultants and Property Consultants — tasks done, meetings booked and call outcomes." },
@@ -4948,6 +4957,14 @@ const PROP_KEYS = PROP_GROUPS.flatMap((g) => g.keys);
 const TOOLS = [
   { key: "consultant-ticket-tool", label: "Consultant ticket tool" },
   // complete-post-purchase archived 8 Dec (status "archived" in tools/tools.json); re-add here to bring it back.
+];
+// Top nav (Beth, 14 Dec): three areas — Growth / Sales / Ads — each with its own bar of pages; Sales → Calls opens
+// a third bar (Paid leads / Re-engage). Each section key belongs to one area; the area tab opens its first page.
+const NAV_AREAS = [
+  { key: "growth", label: "Growth", items: [{ key: "campaigns", label: "Campaigns", href: "/?section=campaigns" }, { key: "tools", label: "Tools", href: "/tools/" }] },
+  { key: "sales", label: "Sales", items: [{ key: "revenue", label: "Revenue", href: "/?section=revenue" }, { key: "reps", label: "Sales overview", href: "/?section=reps" },
+    { key: "calls-grp", label: "Calls", href: "/?section=acquisition", children: [{ key: "acquisition", label: "Paid leads", href: "/?section=acquisition" }, { key: "calls", label: "Re-engage", href: "/?section=calls" }] }] },
+  { key: "ads", label: "Ads", items: [{ key: "ads", label: "Ads overview", href: "/?section=ads" }, { key: "files", label: "Files", href: "/?section=files" }] },
 ];
 const SECTION_COLOR = { liquidity: "var(--purple)", ads: "var(--teal)", creatives: "var(--teal)", spend: "var(--teal)", campaigns: "var(--teal)", calls: "var(--purple)", acquisition: "var(--purple)", reps: "var(--purple)", revenue: "var(--teal)", files: "var(--text-secondary)", reports: "var(--teal-ink)" };
 const SECTION_OF = {};
@@ -5421,10 +5438,14 @@ function renderNav(stats, activeKey) {
   const sec = currentSection(stats);
   document.body.dataset.sec = sec || "home";
   const liveIn = (k) => projects.filter((p) => !isClosed(p) && inSection(p, k));
-  const top = [].concat(SECTIONS.map((x) => {
-    const n = x.key === "campaigns" ? initiativesList(stats).length : x.key === "reps" ? REPS_LINKS.length : x.key === "revenue" || x.key === "files" || x.key === "creatives" || x.key === "ads" || x.key === "spend" || x.key === "liquidity" ? null : liveIn(x.key).length;
-    return `<a href="/?section=${x.key}" class="${sec === x.key ? "on" : ""}">${x.label}${stats.noStats || n === null ? "" : `<span class="count">${n}</span>`}</a>`;
-  })).concat([`<a href="/tools/">Tools<span class="count">${TOOLS.length}</span></a>`]).join("");
+  const cnt = (k) => { const n = k === "campaigns" ? initiativesList(stats).length : k === "tools" ? TOOLS.length : k === "acquisition" || k === "calls" ? liveIn(k).length : null;
+    return (stats.noStats && k !== "tools") || n === null ? "" : `<span class="count">${n}</span>`; };
+  const hasSec = (it) => it.key === sec || (it.children || []).some((c) => c.key === sec);
+  const area = NAV_AREAS.find((a) => a.items.some(hasSec));
+  const top = NAV_AREAS.map((a) => `<a href="${a.items[0].href}" class="${a === area ? "on" : ""}">${a.label}</a>`).join("");
+  const l2It = area && area.items.find(hasSec);
+  const l2 = area ? `<div class="nav-l2">${area.items.map((it) => `<a href="${it.href}" class="${it === l2It ? "on" : ""}">${it.label}${it.children ? "" : cnt(it.key)}</a>`).join("")}</div>` : "";
+  const l3 = l2It && l2It.children ? `<div class="nav-l2 nav-l3">${l2It.children.map((c) => `<a href="${c.href}" class="${c.key === sec ? "on" : ""}">${c.label}${cnt(c.key)}</a>`).join("")}</div>` : "";
   let sub = "";
   if (sec === "campaigns") {
     const iniKey = currentInitiativeKey();
@@ -5467,7 +5488,7 @@ function renderNav(stats, activeKey) {
       <summary class="${closedActive ? "active" : ""}">Closed (${closed.length})</summary>
       <div class="nav-closed-menu">${closed.map((p) => `<a href="${projectHref(p, sec)}" class="${p.key === activeKey ? "on" : ""}">${esc(p.label)}</a>`).join("")}</div>
     </details>` : "";
-  nav.innerHTML = `<div class="tabs-row"><div class="tabs">${top}</div></div>`
+  nav.innerHTML = `<div class="tabs-row"><div class="tabs">${top}</div></div>` + l2 + l3
     + (sub || closedMenu ? `<div class="subnav">${sub}${closedMenu ? `<div class="sub-group sub-closed"><div class="sub-items">${closedMenu}</div></div>` : ""}</div>` : "");
 }
 
